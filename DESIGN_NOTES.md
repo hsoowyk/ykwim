@@ -67,6 +67,8 @@ Sketch: `docs/sketches/player-v1.jpg` (rotated; the first player on `home-search
   - Thumb = **I-beam pin** (vertical bar with short caps top and bottom) standing on the waves, its foot touching the control pill. Time bubble above it only while dragging.
   - Control pill at the bottom: a `^` button on the left end that pops up a small menu with **like** and **lyrics** (chevron flips, springy pop), an inner raised capsule with previous · **big round play/pause** · next in the middle, `⋮` on the right end.
 - No "playing from" label and no handle on the full player; swipe down to minimize.
+- Cover size: keep the current mockup size (260 px on a 390 px wide screen).
+- **Queue opens from `⋮`.**
 
 ### Audio-reactive background
 - Blurred two-color gradient that reacts to the music, oscilloscope-like.
@@ -90,6 +92,15 @@ Sketch: `docs/sketches/player-v1.jpg` (rotated; the first player on `home-search
 - **Auto-hide**: both time labels and the little bubble above the thumb fade out after **3 s** without dragging the thumb or touching the playback controls; they fade back in on interaction.
 - Time labels font: **condensed**, with tabular (fixed-width) digits so the numbers do not jitter.
 - Thumb shape: from sketch.
+
+## Other screens (sketch `docs/sketches/screens-v2.jpg`, first read, to confirm)
+
+- **Album / Playlist**: cover top-left, title, `⋮` on the right, a chevron under the header; tracks as song banners.
+- **Settings**: category pills on top; setting cards with a toggle on the right; a bigger card below (preview?).
+- **Queue** (opened from `⋮`): slides over the player, cover peeking at the top with a `⌄` handle; rows = cover, title/artist, drag handle (6 dots) to reorder.
+- **Artist**: wide banner image on top with the artist picture (artist shape) overlapping its bottom-left, `⋮` on the right; name; `⌄⌄` to expand; "Popular" row of round song covers; "Singles" row.
+- **Lyrics (full)**: big lyrics where the cover was, title/artist under them, then the same controls.
+- **Library**: "YouTube" group (liked songs, a second tile), "Cached" tile, "ykwim" group (favorites, downloads).
 
 ## Palette
 
