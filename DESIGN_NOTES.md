@@ -93,14 +93,16 @@ Sketch: `docs/sketches/player-v1.jpg` (rotated; the first player on `home-search
 - Time labels font: **condensed**, with tabular (fixed-width) digits so the numbers do not jitter.
 - Thumb shape: from sketch.
 
-## Other screens (sketch `docs/sketches/screens-v2.jpg`, first read, to confirm)
+## Other screens (sketch `docs/sketches/screens-v2.jpg`)
 
-- **Album / Playlist**: cover top-left, title, `⋮` on the right, a chevron under the header; tracks as song banners.
-- **Settings**: category pills on top; setting cards with a toggle on the right; a bigger card below (preview?).
-- **Queue** (opened from `⋮`): slides over the player, cover peeking at the top with a `⌄` handle; rows = cover, title/artist, drag handle (6 dots) to reorder.
-- **Artist**: wide banner image on top with the artist picture (artist shape) overlapping its bottom-left, `⋮` on the right; name; `⌄⌄` to expand; "Popular" row of round song covers; "Singles" row.
-- **Lyrics (full)**: big lyrics where the cover was, title/artist under them, then the same controls.
-- **Library**: "YouTube" group (liked songs, a second tile), "Cached" tile, "ykwim" group (favorites, downloads).
+- **Library**: "YouTube" group (Liked songs, Your playlists), a "Cached" card (recently played, kept offline), "ykwim" group (Favorites = app-only list, Downloads = offline).
+- **Album / Playlist**: back + `⋮` on top, cover, type/year, title, artist · count · length, big play button; a chevron opens the description; tracks as banners.
+- **Artist**: wide banner image on top, artist picture (artist shape) overlapping its bottom-left, back + `⋮`; name and listeners; `⌄⌄` opens the bio; "Trending" row (round covers); "Singles" row (album shape).
+- **Queue** (from `⋮`): sheet over the player with the cover peeking at the top and a `⌄` to close; "Now playing" then "Up next"; rows = round cover, title/artist, 6-dot handle to drag and reorder.
+- **Lyrics (full)**: small spinning cover (back to player) + font button on top; lyrics where the cover was, title/artist under them, the same seek bar and controls.
+  - **The sung syllable stretches**: variable font (Roboto Flex `wdth`/`wght` axes, animated with a spring). Android supports this from API 26 (`fontVariationSettings`).
+  - **Lyrics font is user-selectable** (Stretch / Rounded / Handwritten / any Google Font, fetched on demand through Android downloadable fonts so the APK stays small).
+- **Settings — super customizable**: a row of category icons on top (Look, Player, Lyrics, Audio, Storage, Account), setting cards with switches or values. Look has a live preview and accent color swatches.
 
 ## Palette
 
