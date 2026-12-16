@@ -26,6 +26,21 @@ Shown in this order:
 | 4 | Refine your taste | Genres the user has never heard, close to their taste | Genre tags (MusicBrainz, cached per artist) of artists in history → adjacent unseen genres → YTM "Moods & genres" playlists |
 | 5 | Get cultured | Songs & artists from the user's region | YTM charts + new releases for the Android system region (no location permission) |
 
+## Player
+
+### Audio-reactive background
+- Blurred two-color gradient that reacts to the music, oscilloscope-like.
+- **Color 1 (primary) = bass**: pushes down from the top in heavy, very blurred waves ("BEEEEM").
+- **Color 2 (secondary) = treble**: pushes up from the bottom, fighting against color 1.
+- Audio data: custom Media3 `AudioProcessor` taps the decoded PCM → small FFT (1024) → smoothed bass/treble energy. No `RECORD_AUDIO` permission (Android `Visualizer` would need it).
+- Rendering: AGSL `RuntimeShader` on API 33+; fallback on API 26–32 with large soft radial gradients on Canvas.
+- Only runs while the full player is visible; eases to calm when paused.
+
+### Seek bar
+- Animated wave seek bar, flowing ribbon/sea-wave style (reference photo pending).
+- On pause the wave slows down gradually until still; on resume it speeds back up gradually.
+- Canvas path of layered sines; phase speed and amplitude driven by a spring tied to play state.
+
 ## Palette
 
 - Pastel red as the accent color
