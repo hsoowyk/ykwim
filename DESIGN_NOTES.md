@@ -6,9 +6,13 @@ Running list of design decisions. Source of truth until the paper sketches arriv
 
 | Element | Shape | Compose |
 |---|---|---|
-| Song cover art | Circle | `CircleShape` |
+| Song cover art | Circle — **spins like a vinyl record while playing** | `CircleShape` |
+| Album cover | Sharp square, like a vinyl sleeve | `RoundedCornerShape(1.dp)` |
+| Playlist cover | Rounded square | `RoundedCornerShape(12.dp)` |
 | Artist profile picture | Circle with the **top-left corner square** | `RoundedCornerShape(topStart = 0, topEnd = 50%, bottomEnd = 50%, bottomStart = 50%)` |
-| Video thumbnail | Rounded rectangle | `RoundedCornerShape(n.dp)` — radius TBD |
+| Video thumbnail | Slightly rounded rectangle | `RoundedCornerShape(8.dp)` |
+
+Spinning cover: rotation via `graphicsLayer` (no recomposition), slow (~8 s per turn), eases to a stop on pause and spins back up on play, keeps its angle, only animates while visible.
 
 ## Home sections
 
