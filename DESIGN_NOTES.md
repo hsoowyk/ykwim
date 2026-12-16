@@ -41,11 +41,14 @@ Shown in this order:
 - Only runs while the full player is visible; eases to calm when paused.
 
 ### Seek bar
-- Animated wave seek bar, flowing ribbon/sea-wave style (reference photo pending).
+- Sketch: `docs/sketches/player-seekbar-v1.png` (rough; detailed Ibis version coming).
+- Wave = 2–3 intertwined sine strands crossing each other, like a braid. The strand ends are **slightly blurred** where they meet the time labels.
+- Current time on the left, total duration on the right (in the sketch the total looks bigger, to confirm).
 - On pause the wave slows down gradually until still; on resume it speeds back up gradually.
 - The wave only flows; it does not react to the audio.
 - Canvas path of layered sines; phase speed driven by a spring tied to play state.
-- Time labels: current time at the start, where the wave fades in; total duration at the end, where the wave fades out (to confirm with sketch).
+- **Auto-hide**: both time labels and the little bubble above the thumb fade out after **3 s** without dragging the thumb or touching the playback controls; they fade back in on interaction.
+- Time labels font: **condensed**, with tabular (fixed-width) digits so the numbers do not jitter.
 - Thumb shape: from sketch.
 
 ## Palette
