@@ -1,0 +1,48 @@
+# ykwim — Design notes
+
+Running list of design decisions. Source of truth until the paper sketches arrive.
+
+## Shapes
+
+| Element | Shape | Compose |
+|---|---|---|
+| Song cover art | Circle | `CircleShape` |
+| Artist profile picture | Circle with the **top-left corner square** | `RoundedCornerShape(topStart = 0, topEnd = 50%, bottomEnd = 50%, bottomStart = 50%)` |
+| Video thumbnail | Rounded rectangle | `RoundedCornerShape(n.dp)` — radius TBD |
+
+## Home sections
+
+Shown in this order:
+
+| # | Title | Content | Data source |
+|---|---|---|---|
+| 1 | Just like you | User's recommendations | YTM home feed recommendation shelves ("Mixed for you", recommended albums/playlists) |
+| 2 | One more time | Listen again | YTM home "Listen again" shelf |
+| 3 | Stylish like you | Artists with a similar style to Quick Picks | Quick Picks artists → their "Fans might also like" → dedupe, drop artists already in library |
+| 4 | Refine your taste | Genres the user has never heard, close to their taste | Genre tags (MusicBrainz, cached per artist) of artists in history → adjacent unseen genres → YTM "Moods & genres" playlists |
+| 5 | Get cultured | Songs & artists from the user's region | YTM charts + new releases for the Android system region (no location permission) |
+
+## Palette
+
+- Pastel red as the accent color
+- Near-black with very soft whites
+- Gradients
+- Light and dark themes
+
+## Feel
+
+- Cute, satisfying, addictive
+- UI sounds + haptics, both on by default, toggleable in Settings
+- Spring animations, squish on press
+
+## Product decisions
+
+- English only, min Android 8.0 (API 26), personal use only
+- Google account login (WebView cookie, encrypted storage)
+- Offline downloads, crossfade, optional local files
+- Streams: NewPipe Extractor. Browse/library: own InnerTube client
+- Lyrics (queried in parallel, first word-synced result wins, cached locally):
+  1. Word-synced: Better Lyrics → QQ Music (QRC) → Kugou (KRC) → Musixmatch Richsync → NetEase (YRC)
+  2. Line-synced: lrc.red (to verify) → LRCLIB
+  3. Plain: YouTube Music → Genius
+  - Sources can be toggled/reordered; manual lyric pick + offset adjust in the player
