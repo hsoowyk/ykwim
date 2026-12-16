@@ -49,7 +49,7 @@ import com.ykwim.ui.theme.Yk
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
-enum class SongListKind(val title: String) { Favorites("Favorites"), Cached("Cached") }
+enum class SongListKind(val title: String) { Favorites("Favorites"), Cached("Cached"), Downloads("Downloads") }
 
 @Composable
 fun LibraryScreen(bottomPad: Dp, onOpenList: (SongListKind) -> Unit) {
@@ -71,7 +71,8 @@ fun LibraryScreen(bottomPad: Dp, onOpenList: (SongListKind) -> Unit) {
         Group("ykwim")
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             Tile(YkIcons.heartFilled, "Favorites", "${favorites.size} songs", true, Modifier.weight(1f), accent = true) { onOpenList(SongListKind.Favorites) }
-            Tile(YkIcons.download, "Downloads", "Coming soon", false, Modifier.weight(1f)) {}
+            val dl by com.ykwim.playback.Downloads.done.collectAsState()
+            Tile(YkIcons.download, "Downloads", "${dl.size} songs offline", true, Modifier.weight(1f)) { onOpenList(SongListKind.Downloads) }
         }
     }
 }
@@ -116,7 +117,8 @@ fun SongListScreen(kind: SongListKind, bottomPad: Dp, currentId: String?, onBack
     val c = Yk.colors
     val favorites by LocalStore.favorites.collectAsState()
     val cached = rememberCached()
-    val songs = if (kind == SongListKind.Favorites) favorites else cached
+    val downloads by com.ykwim.playback.Downloads.done.collectAsState()
+    val songs = when (kind) { SongListKind.Favorites -> favorites; SongListKind.Cached -> cached; SongListKind.Downloads -> downloads }
     LazyColumn(
         Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.statusBars),
         contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = bottomPad),
@@ -135,11 +137,19 @@ fun SongListScreen(kind: SongListKind, bottomPad: Dp, currentId: String?, onBack
         }
         if (songs.isEmpty()) item {
             Column(Modifier.padding(top = 8.dp)) {
-                EmptyNote("Empty for now", if (kind == SongListKind.Favorites) "Tap ^ then the heart in the player to keep a song here." else "Songs you play get cached automatically.")
+                EmptyNote("Empty for now", when (kind) {
+                    SongListKind.Favorites -> "Tap ^ then the heart in the player to keep a song here."
+                    SongListKind.Cached -> "Songs you play get cached automatically."
+                    SongListKind.Downloads -> "Download from the player's ⋮ menu or an album page."
+                })
             }
         }
         itemsIndexed(songs, key = { _, s -> s.id }) { i, s ->
-            SongBanner(s, { PlayerConnection.play(songs, i) }, highlight = s.id == currentId)
+            SongBanner(s, { PlayerConnection.play(songs, i) }, highlight = s.id == currentId) {
+                if (kind == SongListKind.Downloads) Box(Modifier.size(40.dp).press { com.ykwim.playback.Downloads.remove(s) }, contentAlignment = Alignment.Center) {
+                    Icon(YkIcons.close, c.muted, size = 16.dp, contentDescription = "Remove download")
+                }
+            }
         }
     }
 }

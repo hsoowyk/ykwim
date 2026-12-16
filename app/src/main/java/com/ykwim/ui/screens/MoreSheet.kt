@@ -83,8 +83,18 @@ fun MoreSheet(ui: PlayerUi, onClose: () -> Unit, onQueue: () -> Unit) {
                 contentAlignment = Alignment.Center,
             ) { Box(Modifier.width(40.dp).height(4.dp).clip(CircleShape).background(c.muted.copy(alpha = 0.5f))) }
 
+            val dlDone by com.ykwim.playback.Downloads.done.collectAsState()
+            val dlProg by com.ykwim.playback.Downloads.progress.collectAsState()
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 BigAction(YkIcons.queue, "Queue", Modifier.weight(1f)) { onQueue() }
+                val id = ui.current?.id
+                val label = when {
+                    id == null -> "Download"
+                    dlDone.any { it.id == id } -> "Offline ✓"
+                    id in dlProg -> "${((dlProg[id] ?: 0f) * 100).toInt()}%"
+                    else -> "Download"
+                }
+                BigAction(YkIcons.download, label, Modifier.weight(1f)) { ui.current?.let { com.ykwim.playback.Downloads.add(listOf(it)) } }
                 BigAction(YkIcons.share, "Share", Modifier.weight(1f)) {
                     ui.current?.let { s ->
                         ctx.startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain")

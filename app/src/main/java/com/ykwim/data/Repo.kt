@@ -8,6 +8,7 @@ import org.schabi.newpipe.extractor.Image
 import org.schabi.newpipe.extractor.InfoItem
 import org.schabi.newpipe.extractor.ServiceList
 import org.schabi.newpipe.extractor.channel.ChannelInfoItem
+import org.schabi.newpipe.extractor.channel.ChannelInfo
 import org.schabi.newpipe.extractor.playlist.PlaylistInfo
 import org.schabi.newpipe.extractor.playlist.PlaylistInfoItem
 import org.schabi.newpipe.extractor.search.SearchInfo
@@ -85,6 +86,30 @@ object Repo {
                     .thenByDescending { it.format == MediaFormat.WEBMA_OPUS }
             )
             .firstOrNull()
+
+    /** Artist page: channel header from YouTube plus their songs and releases from music search. */
+    suspend fun artist(a: Artist): ArtistPage = coroutineScope {
+        val channel = async(Dispatchers.IO) { runCatching { ChannelInfo.getInfo(yt, a.url) }.getOrNull() }
+        fun items(filter: String) = async(Dispatchers.IO) {
+            runCatching { SearchInfo.getInfo(yt, yt.searchQHFactory.fromQuery(a.name, listOf(filter), "")).relatedItems }.getOrDefault(emptyList())
+        }
+        val songs = items(Q.MUSIC_SONGS)
+        val albums = items(Q.MUSIC_ALBUMS)
+        val key = a.name.lowercase()
+        val mine = { s: String -> s.lowercase().contains(key) }
+        val ch = channel.await()
+        val releases = albums.await().filterIsInstance<PlaylistInfoItem>().filter { mine(it.uploaderName.orEmpty()) }
+        ArtistPage(
+            name = ch?.name ?: a.name,
+            avatar = ch?.avatars?.let { bigThumb(it) }?.ifBlank { null } ?: a.thumb,
+            banner = ch?.banners?.maxByOrNull { it.width }?.url.orEmpty(),
+            description = ch?.description.orEmpty(),
+            subscribers = ch?.subscriberCount ?: -1,
+            top = songs.await().filterIsInstance<StreamInfoItem>().map { it.toSong() }.filter { mine(it.artist) }.take(10),
+            albums = releases.filter { it.streamCount < 0 || it.streamCount > 3 }.map { it.toAlbum(true) },
+            singles = releases.filter { it.streamCount in 0..3 }.map { it.toAlbum(true) },
+        )
+    }
 
     fun idFromUrl(url: String): String =
         runCatching { YoutubeStreamLinkHandlerFactory.getInstance().getId(url) }.getOrDefault(url)

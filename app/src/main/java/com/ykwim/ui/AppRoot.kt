@@ -66,6 +66,7 @@ sealed interface Page {
     data class AlbumPage(val album: Album) : Page
     data class List(val kind: SongListKind) : Page
     data object Settings : Page
+    data class ArtistP(val artist: com.ykwim.data.Artist) : Page
 }
 
 @Composable
@@ -109,9 +110,10 @@ fun AppRoot() {
             when (target) {
                 Tab.Home -> HomeScreen(bottomPad, currentId) { stack.add(Page.Settings) }
                 Tab.Library -> LibraryScreen(bottomPad) { stack.add(Page.List(it)) }
-                Tab.Search -> SearchScreen(bottomPad, currentId) { stack.add(Page.AlbumPage(it)) }
+                Tab.Search -> SearchScreen(bottomPad, currentId, { stack.add(Page.AlbumPage(it)) }, { stack.add(Page.ArtistP(it)) })
                 is Page.AlbumPage -> AlbumScreen(target.album, bottomPad, currentId) { stack.removeAt(stack.lastIndex) }
                 is Page.List -> SongListScreen(target.kind, bottomPad, currentId) { stack.removeAt(stack.lastIndex) }
+                is Page.ArtistP -> com.ykwim.ui.screens.ArtistScreen(target.artist, bottomPad, { stack.removeAt(stack.lastIndex) }) { stack.add(Page.AlbumPage(it)) }
                 Page.Settings -> com.ykwim.ui.screens.SettingsScreen(bottomPad) { stack.removeAt(stack.lastIndex) }
             }
         }

@@ -75,7 +75,7 @@ object SearchState {
 }
 
 @Composable
-fun SearchScreen(bottomPad: Dp, currentId: String?, onOpenAlbum: (Album) -> Unit) {
+fun SearchScreen(bottomPad: Dp, currentId: String?, onOpenAlbum: (Album) -> Unit, onOpenArtist: (com.ykwim.data.Artist) -> Unit) {
     val c = Yk.colors
     val s = SearchState
     val scope = rememberCoroutineScope()
@@ -142,19 +142,19 @@ fun SearchScreen(bottomPad: Dp, currentId: String?, onOpenAlbum: (Album) -> Unit
                 s.loading -> item { Txt("Looking…", size = 15.sp, color = c.muted, modifier = Modifier.padding(20.dp)) }
                 s.error != null -> item { EmptyNote("Hmm, that didn't work", s.error!!) }
                 r != null && r.isEmpty -> item { EmptyNote("Nothing found", "Try different words?") }
-                r != null -> results(r, currentId, onOpenAlbum) { submit(it) }
+                r != null -> results(r, currentId, onOpenAlbum, onOpenArtist)
             }
         }
     }
 }
 
-private fun androidx.compose.foundation.lazy.LazyListScope.results(r: SearchResults, currentId: String?, onOpenAlbum: (Album) -> Unit, onArtist: (String) -> Unit) {
+private fun androidx.compose.foundation.lazy.LazyListScope.results(r: SearchResults, currentId: String?, onOpenAlbum: (Album) -> Unit, onArtist: (com.ykwim.data.Artist) -> Unit) {
     if (r.artists.isNotEmpty()) {
         item { SectionTitle("Artists") }
         item {
             LazyRow(contentPadding = PaddingValues(horizontal = 20.dp), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
                 items(r.artists) { a ->
-                    Column(Modifier.width(96.dp).press { onArtist(a.name) }, horizontalAlignment = Alignment.CenterHorizontally) {
+                    Column(Modifier.width(96.dp).press { onArtist(a) }, horizontalAlignment = Alignment.CenterHorizontally) {
                         Cover(a.thumb, Shapes.artist, 96.dp)
                         Spacer(Modifier.height(6.dp))
                         Txt(a.name, size = 13.sp, weight = FontWeight.ExtraBold)

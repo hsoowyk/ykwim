@@ -14,6 +14,7 @@ import androidx.media3.database.StandaloneDatabaseProvider
 import androidx.media3.datasource.ResolvingDataSource
 import androidx.media3.datasource.cache.CacheDataSource
 import androidx.media3.datasource.cache.LeastRecentlyUsedCacheEvictor
+import androidx.media3.datasource.cache.NoOpCacheEvictor
 import androidx.media3.datasource.cache.SimpleCache
 import androidx.media3.datasource.okhttp.OkHttpDataSource
 import androidx.media3.exoplayer.DefaultRenderersFactory
@@ -44,13 +45,42 @@ import java.io.File
 @OptIn(UnstableApi::class)
 object AudioCache {
     @Volatile private var cache: SimpleCache? = null
+    @Volatile private var downloads: SimpleCache? = null
+    @Volatile private var db: StandaloneDatabaseProvider? = null
+    private fun db(context: Context) = db ?: synchronized(this) { db ?: StandaloneDatabaseProvider(context.applicationContext).also { db = it } }
+
+    /** Songs streamed recently, evicted least-recently-used. */
     fun get(context: Context): SimpleCache = cache ?: synchronized(this) {
         cache ?: SimpleCache(
             File(context.cacheDir, "audio"),
-            LeastRecentlyUsedCacheEvictor((com.ykwim.data.Prefs.cacheGb.value * 1024 * 1024 * 1024).toLong()),
-            StandaloneDatabaseProvider(context),
+            LeastRecentlyUsedCacheEvictor((Prefs.cacheGb.value * 1024 * 1024 * 1024).toLong()),
+            db(context),
         ).also { cache = it }
     }
+
+    /** Songs the user downloaded on purpose: never evicted. */
+    fun downloads(context: Context): SimpleCache = downloads ?: synchronized(this) {
+        downloads ?: SimpleCache(File(context.filesDir, "downloads"), NoOpCacheEvictor(), db(context)).also { downloads = it }
+    }
+
+    /** Network → stream cache, resolving ykwim://song/<id> to a real audio URL. */
+    fun streamFactory(context: Context): CacheDataSource.Factory {
+        val upstream = ResolvingDataSource.Factory(OkHttpDataSource.Factory(Http.client)) { spec ->
+            if (spec.uri.scheme == "ykwim") spec.withUri(Uri.parse(Repo.resolveBlocking(spec.uri.lastPathSegment!!)))
+            else spec
+        }
+        return CacheDataSource.Factory()
+            .setCache(get(context))
+            .setUpstreamDataSourceFactory(upstream)
+            .setFlags(CacheDataSource.FLAG_IGNORE_CACHE_ON_ERROR)
+    }
+
+    /** What the player reads from: downloads first (read-only), then the stream cache. */
+    fun playerFactory(context: Context): CacheDataSource.Factory = CacheDataSource.Factory()
+        .setCache(downloads(context))
+        .setUpstreamDataSourceFactory(streamFactory(context))
+        .setCacheWriteDataSinkFactory(null)
+        .setFlags(CacheDataSource.FLAG_IGNORE_CACHE_ON_ERROR)
 }
 
 @OptIn(UnstableApi::class)
@@ -61,14 +91,7 @@ class PlaybackService : MediaSessionService() {
 
     override fun onCreate() {
         super.onCreate()
-        val upstream = ResolvingDataSource.Factory(OkHttpDataSource.Factory(Http.client)) { spec ->
-            if (spec.uri.scheme == "ykwim") spec.withUri(Uri.parse(Repo.resolveBlocking(spec.uri.lastPathSegment!!)))
-            else spec
-        }
-        val dataSource = CacheDataSource.Factory()
-            .setCache(AudioCache.get(this))
-            .setUpstreamDataSourceFactory(upstream)
-            .setFlags(CacheDataSource.FLAG_IGNORE_CACHE_ON_ERROR)
+        val dataSource = AudioCache.playerFactory(this)
 
         val renderers = object : DefaultRenderersFactory(this) {
             override fun buildAudioSink(

@@ -56,6 +56,7 @@ import com.ykwim.ui.theme.Yk
 @Composable
 fun AlbumScreen(album: Album, bottomPad: Dp, currentId: String?, onBack: () -> Unit) {
     val c = Yk.colors
+    val ctx = androidx.compose.ui.platform.LocalContext.current
     val page by produceState<Result<AlbumPage>?>(null, album.url) { value = runCatching { Repo.album(album.url) } }
     var showDesc by remember { mutableStateOf(false) }
     val p = page?.getOrNull()
@@ -96,6 +97,10 @@ fun AlbumScreen(album: Album, bottomPad: Dp, currentId: String?, onBack: () -> U
                             Box(Modifier.height(58.dp).clip(CircleShape).background(c.surface).press { PlayerConnection.play(songs.shuffled()) }.padding(horizontal = 22.dp), contentAlignment = Alignment.Center) {
                                 Txt("Shuffle", size = 15.sp, weight = FontWeight.ExtraBold)
                             }
+                            Box(Modifier.size(58.dp).clip(CircleShape).background(c.surface).press {
+                                com.ykwim.playback.Downloads.add(songs)
+                                android.widget.Toast.makeText(ctx, "Downloading ${songs.size} songs", android.widget.Toast.LENGTH_SHORT).show()
+                            }, contentAlignment = Alignment.Center) { Icon(YkIcons.download, c.text, size = 24.dp, contentDescription = "Download all") }
                         }
                         Spacer(Modifier.height(8.dp))
                     }

@@ -25,6 +25,11 @@ data class SearchResults(
     val isEmpty get() = artists.isEmpty() && songs.isEmpty() && albums.isEmpty() && playlists.isEmpty() && videos.isEmpty()
 }
 
+data class ArtistPage(
+    val name: String, val avatar: String, val banner: String, val description: String, val subscribers: Long,
+    val top: List<Song>, val albums: List<Album>, val singles: List<Album>,
+)
+
 data class AlbumPage(val title: String, val subtitle: String, val thumb: String, val description: String, val songs: List<Song>)
 
 fun Long.formatTime(): String {
