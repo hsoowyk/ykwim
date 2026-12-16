@@ -43,7 +43,7 @@ Shown in this order:
 ### Seek bar
 - Sketch: `docs/sketches/player-seekbar-v1.png` (rough; detailed Ibis version coming).
 - Wave = 2–3 intertwined sine strands crossing each other, like a braid. The strand ends are **slightly blurred** where they meet the time labels.
-- Current time on the left, total duration on the right (in the sketch the total looks bigger, to confirm).
+- Elapsed time on the left, total duration on the right (e.g. 1:22 … 3:51), same size. The stray dash under the left label in the sketch is a mistake.
 - On pause the wave slows down gradually until still; on resume it speeds back up gradually.
 - The wave only flows; it does not react to the audio.
 - Canvas path of layered sines; phase speed driven by a spring tied to play state.
