@@ -59,11 +59,14 @@ Shown in this order:
 
 Sketch: `docs/sketches/player-v1.jpg` (rotated; the first player on `home-search-v1.jpg` is crossed out).
 
-### Layout (top to bottom)
-- Big round spinning cover.
-- Title and artist, left-aligned.
-- Braided wave seek bar, full width. Thumb = thin vertical pin. A time bubble (e.g. "1:59") sits above the thumb **only while dragging**.
-- Pill-shaped control bar: **like · lyrics** · previous · **big round play/pause** · next · `⋮` (less-used options).
+### Layout (top to bottom, exactly as the sketch)
+- Big round spinning cover, **left-aligned** (not centered).
+- Title and artist, left-aligned, under the cover.
+- Bottom panel (square-ish top corners, rounded bottom) holding:
+  - The braided wave seek bar across the full width, at the top of the panel.
+  - Thumb = **I-beam pin** (vertical bar with short caps top and bottom) standing on the waves, its foot touching the control pill. Time bubble above it only while dragging.
+  - Control pill at the bottom: **like · lyrics** on the left end, an inner raised capsule with previous · **big round play/pause** · next in the middle, `⋮` on the right end.
+- No "playing from" label and no handle on the full player; swipe down to minimize.
 
 ### Audio-reactive background
 - Blurred two-color gradient that reacts to the music, oscilloscope-like.
@@ -83,7 +86,7 @@ Sketch: `docs/sketches/player-v1.jpg` (rotated; the first player on `home-search
 - Elapsed time on the left, total duration on the right (e.g. 1:22 … 3:51), same size. The stray dash under the left label in the sketch is a mistake.
 - On pause the wave slows down gradually until still; on resume it speeds back up gradually.
 - The wave only flows; it does not react to the audio.
-- Canvas path of layered sines; phase speed driven by a spring tied to play state.
+- **Snake motion**: the strands undulate in place like a snake (each point moves, the shape travels along the line); the line itself never slides sideways. Amplitude tapers to the ends. Speed eases with play state (gradual stop / gradual start); the cover spin uses the same easing.
 - **Auto-hide**: both time labels and the little bubble above the thumb fade out after **3 s** without dragging the thumb or touching the playback controls; they fade back in on interaction.
 - Time labels font: **condensed**, with tabular (fixed-width) digits so the numbers do not jitter.
 - Thumb shape: from sketch.
