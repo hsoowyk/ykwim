@@ -65,7 +65,7 @@ Sketch: `docs/sketches/player-v1.jpg` (rotated; the first player on `home-search
 - Bottom panel (square-ish top corners, rounded bottom) holding:
   - The braided wave seek bar across the full width, at the top of the panel.
   - Thumb = **I-beam pin** (vertical bar with short caps top and bottom) standing on the waves, its foot touching the control pill. Time bubble above it only while dragging.
-  - Control pill at the bottom: **like · lyrics** on the left end, an inner raised capsule with previous · **big round play/pause** · next in the middle, `⋮` on the right end.
+  - Control pill at the bottom: a `^` button on the left end that pops up a small menu with **like** and **lyrics** (chevron flips, springy pop), an inner raised capsule with previous · **big round play/pause** · next in the middle, `⋮` on the right end.
 - No "playing from" label and no handle on the full player; swipe down to minimize.
 
 ### Audio-reactive background
