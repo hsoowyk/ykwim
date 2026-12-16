@@ -30,6 +30,10 @@ Shown in this order:
 
 ### Audio-reactive background
 - Blurred two-color gradient that reacts to the music, oscilloscope-like.
+- Colors extracted per track from the cover art (primary, secondary, tertiary):
+  - Color 1 = primary blended with tertiary
+  - Color 2 = primary blended with secondary
+  - Crossfades smoothly to the new colors on track change.
 - **Color 1 (primary) = bass**: pushes down from the top in heavy, very blurred waves ("BEEEEM").
 - **Color 2 (secondary) = treble**: pushes up from the bottom, fighting against color 1.
 - Audio data: custom Media3 `AudioProcessor` taps the decoded PCM → small FFT (1024) → smoothed bass/treble energy. No `RECORD_AUDIO` permission (Android `Visualizer` would need it).
@@ -39,7 +43,10 @@ Shown in this order:
 ### Seek bar
 - Animated wave seek bar, flowing ribbon/sea-wave style (reference photo pending).
 - On pause the wave slows down gradually until still; on resume it speeds back up gradually.
-- Canvas path of layered sines; phase speed and amplitude driven by a spring tied to play state.
+- The wave only flows; it does not react to the audio.
+- Canvas path of layered sines; phase speed driven by a spring tied to play state.
+- Time labels: current time at the start, where the wave fades in; total duration at the end, where the wave fades out (to confirm with sketch).
+- Thumb shape: from sketch.
 
 ## Palette
 
