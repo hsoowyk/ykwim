@@ -83,7 +83,7 @@ private enum class Cat(val label: String, val icon: ImageVector) {
 private fun <T> Pref<T>.v(): T = state.collectAsState().value
 
 @Composable
-fun SettingsScreen(bottomPad: Dp, onLogin: () -> Unit, onBack: () -> Unit) {
+fun SettingsScreen(bottomPad: Dp, onLogin: () -> Unit, onDiscord: () -> Unit, onBack: () -> Unit) {
     val c = Yk.colors
     var cat by rememberSaveable { mutableIntStateOf(0) }
     Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.statusBars)) {
@@ -114,7 +114,7 @@ fun SettingsScreen(bottomPad: Dp, onLogin: () -> Unit, onBack: () -> Unit) {
                     Cat.Lyrics -> LyricsSettings()
                     Cat.Audio -> AudioSettings()
                     Cat.Storage -> StorageSettings()
-                    Cat.Account -> AccountSettings(onLogin)
+                    Cat.Account -> AccountSettings(onLogin, onDiscord)
                 }
             }
         }
@@ -172,6 +172,7 @@ private fun LookSettings() {
 private fun PlayerSettings() {
     SettingCard("Feel") {
         SwitchRow("Haptics", "Tiny taps on every press", Prefs.haptics.v()) { Prefs.haptics.set(it) }
+        SwitchRow("UI sounds", "Soft pops and ticks", Prefs.uiSounds.v()) { Prefs.uiSounds.set(it) }
         SliderRow("Hide time labels after", Prefs.labelsHideSec.v(), 1f..10f, 1f, { "${it.toInt()} s" }) { Prefs.labelsHideSec.set(it) }
     }
     SettingCard("Queue") {
@@ -202,6 +203,7 @@ private fun AudioSettings() {
     SettingCard("Sound") {
         SwitchRow("Normalize volume", "Every song at about the same loudness", Prefs.normalize.v()) { Prefs.normalize.set(it) }
         SwitchRow("Skip silence", "Trim quiet gaps", Prefs.skipSilence.v()) { Prefs.skipSilence.set(it) }
+        SliderRow("Fade between songs", Prefs.fadeSec.v(), 0f..12f, 1f, { if (it == 0f) "Off" else "${it.toInt()} s" }) { Prefs.fadeSec.set(it) }
     }
     SettingCard("Tempo") {
         SliderRow("Speed", Prefs.speed.v(), 0.5f..2f, 0.05f, { "%.2fx".format(it) }) { Prefs.speed.set(it) }
@@ -232,7 +234,7 @@ private fun StorageSettings() {
 }
 
 @Composable
-private fun AccountSettings(onLogin: () -> Unit) {
+private fun AccountSettings(onLogin: () -> Unit, onDiscord: () -> Unit) {
     val ctx = LocalContext.current
     val scope = rememberCoroutineScope()
     val save = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
@@ -258,6 +260,14 @@ private fun AccountSettings(onLogin: () -> Unit) {
         else {
             SettingRow("Signed in", me?.name ?: "YouTube Music")
             SettingRow("Sign out", "Forget the account on this phone", onClick = { com.ykwim.data.Account.signOut() })
+        }
+    }
+    SettingCard("Discord") {
+        val dt by com.ykwim.playback.Discord.token.collectAsState()
+        if (dt == null) SettingRow("Show what you're listening to", "Log in to Discord. Discord doesn't officially allow apps to use your account this way — use at your own risk.", onClick = onDiscord)
+        else {
+            SwitchRow("Rich presence", "\"Listening to YouTube Music\" on your profile", Prefs.discord.v()) { Prefs.discord.set(it) }
+            SettingRow("Disconnect Discord", null, onClick = { com.ykwim.playback.Discord.signOut() })
         }
     }
     SettingCard("Listen together") {

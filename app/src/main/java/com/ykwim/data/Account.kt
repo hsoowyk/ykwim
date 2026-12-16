@@ -64,13 +64,13 @@ object Account {
         return gen.generateKey()
     }
 
-    private fun encrypt(text: String): String {
+    internal fun encrypt(text: String): String {
         val c = Cipher.getInstance("AES/GCM/NoPadding").apply { init(Cipher.ENCRYPT_MODE, key()) }
         val out = c.iv + c.doFinal(text.toByteArray())
         return Base64.encodeToString(out, Base64.NO_WRAP)
     }
 
-    private fun decrypt(b64: String): String {
+    internal fun decrypt(b64: String): String {
         val all = Base64.decode(b64, Base64.NO_WRAP)
         val c = Cipher.getInstance("AES/GCM/NoPadding").apply { init(Cipher.DECRYPT_MODE, key(), GCMParameterSpec(128, all, 0, 12)) }
         return String(c.doFinal(all, 12, all.size - 12))

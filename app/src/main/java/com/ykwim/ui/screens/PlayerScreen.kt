@@ -232,7 +232,7 @@ private fun ControlsPanel(ui: PlayerUi, motion: Motion, glow: Color, onOpenMore:
                     RoundButton(YkIcons.prev, c.text, 44.dp, "Previous") { PlayerConnection.previous(); touch() }
                     Box(
                         Modifier.size(64.dp).clip(CircleShape).background(c.accent).press(scaleTo = 0.86f) {
-                            PlayerConnection.toggle(); touch()
+                            com.ykwim.ui.components.Sounds.pop(); PlayerConnection.toggle(); touch()
                         },
                         contentAlignment = Alignment.Center,
                     ) { Icon(if (ui.playing) YkIcons.pause else YkIcons.play, c.onAccent, size = 28.dp, contentDescription = if (ui.playing) "Pause" else "Play") }
@@ -265,6 +265,7 @@ private fun ControlsPanel(ui: PlayerUi, motion: Motion, glow: Color, onOpenMore:
                         kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.IO).launch { runCatching { com.ykwim.data.InnerTube.like(song.id, on) } }
                     }
                     view.performHapticFeedback(HapticFeedbackConstants.CONFIRM)
+                    if (LocalStore.isFavorite(song.id)) com.ykwim.ui.components.Sounds.chime()
                     touch()
                 }
                 RoundButton(YkIcons.lyrics, c.text, 44.dp, "Lyrics") {

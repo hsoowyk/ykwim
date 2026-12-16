@@ -61,6 +61,7 @@ fun Modifier.press(enabled: Boolean = true, scaleTo: Float = 0.92f, onClick: () 
         .graphicsLayer { scaleX = scale; scaleY = scale }
         .clickable(source, indication = null, enabled = enabled) {
             if (com.ykwim.data.Prefs.haptics.value) view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
+            Sounds.tick()
             onClick()
         }
 }
@@ -113,7 +114,7 @@ fun SongBanner(song: Song, onClick: () -> Unit, modifier: Modifier = Modifier, h
         if (song.thumb.isNotBlank()) {
             AsyncImage(
                 model = song.thumb, contentDescription = null, contentScale = ContentScale.Crop,
-                modifier = Modifier.matchParentSize().blur(24.dp).graphicsLayer { alpha = if (highlight) 0.75f else 0.5f },
+                modifier = Modifier.matchParentSize().graphicsLayer { scaleX = 1.5f; scaleY = 1.5f }.blur(24.dp).graphicsLayer { alpha = if (highlight) 0.75f else 0.5f },
             )
         }
         Box(Modifier.matchParentSize().background(Brush.horizontalGradient(listOf(c.bg.copy(alpha = .3f), c.bg.copy(alpha = .82f)))))

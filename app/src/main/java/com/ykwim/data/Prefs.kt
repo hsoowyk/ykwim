@@ -36,6 +36,9 @@ object Prefs {
     val normalize = pref("normalize", true)
     val speed = pref("speed", 1f)
     val pitch = pref("pitch", 1f)
+    val fadeSec = pref("fadeSec", 0f)
+    val uiSounds = pref("uiSounds", true)
+    val discord = pref("discord", false)
     // Lyrics
     val lyricsSources = pref("lyricsSources", "better,lrclib,netease,ytm")
     val lyricsSize = pref("lyricsSize", 30f)

@@ -87,6 +87,7 @@ object AudioCache {
 class PlaybackService : MediaSessionService() {
     private var session: MediaSession? = null
     private var player: ExoPlayer? = null
+    @Volatile private var sleepVol = 1f
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
 
     override fun onCreate() {
@@ -135,10 +136,27 @@ class PlaybackService : MediaSessionService() {
                 if (end <= 0) return@collectLatest
                 delay(end - System.currentTimeMillis())
                 // Fade out over 8 s instead of cutting the song off.
-                for (i in 20 downTo 0) { player.volume = i / 20f; delay(400) }
-                player.pause(); player.volume = 1f; SleepTimer.cancel()
+                for (i in 20 downTo 0) { sleepVol = i / 20f; delay(400) }
+                player.pause(); sleepVol = 1f; SleepTimer.cancel()
             }
         }
+        // Volume mixer: song fade in/out × sleep-timer fade.
+        scope.launch {
+            while (true) {
+                val fade = Prefs.fadeSec.value * 1000
+                var v = 1f
+                if (fade > 0 && player.isPlaying) {
+                    val pos = player.currentPosition
+                    val dur = player.duration
+                    if (pos < fade) v = (pos / fade).coerceIn(0f, 1f)
+                    if (dur > 0 && dur - pos < fade && player.hasNextMediaItem()) v = minOf(v, ((dur - pos) / fade).coerceIn(0f, 1f))
+                    v = v * v * (3 - 2 * v) // smoothstep
+                }
+                player.volume = (0.04f + 0.96f * v) * sleepVol
+                delay(50)
+            }
+        }
+        scope.launch { com.ykwim.playback.Discord.follow(player) }
         this.player = player
 
         val open = PendingIntent.getActivity(

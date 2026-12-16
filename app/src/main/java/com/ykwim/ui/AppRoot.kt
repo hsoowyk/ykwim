@@ -67,6 +67,7 @@ sealed interface Page {
     data class List(val kind: SongListKind) : Page
     data object Settings : Page
     data object Login : Page
+    data object DiscordLogin : Page
     data object Playlists : Page
     data class ArtistP(val artist: com.ykwim.data.Artist) : Page
 }
@@ -116,16 +117,18 @@ fun AppRoot() {
                 is Page.AlbumPage -> AlbumScreen(target.album, bottomPad, currentId) { stack.removeAt(stack.lastIndex) }
                 is Page.List -> SongListScreen(target.kind, bottomPad, currentId) { stack.removeAt(stack.lastIndex) }
                 is Page.ArtistP -> com.ykwim.ui.screens.ArtistScreen(target.artist, bottomPad, { stack.removeAt(stack.lastIndex) }) { stack.add(Page.AlbumPage(it)) }
+                Page.DiscordLogin -> com.ykwim.ui.screens.DiscordLoginScreen { stack.removeAt(stack.lastIndex) }
                 Page.Login -> com.ykwim.ui.screens.LoginScreen { stack.removeAt(stack.lastIndex) }
                 Page.Playlists -> com.ykwim.ui.screens.PlaylistsScreen(bottomPad, { stack.removeAt(stack.lastIndex) }) { stack.add(Page.AlbumPage(it)) }
-                Page.Settings -> com.ykwim.ui.screens.SettingsScreen(bottomPad, onLogin = { stack.add(Page.Login) }) { stack.removeAt(stack.lastIndex) }
+                Page.Settings -> com.ykwim.ui.screens.SettingsScreen(bottomPad, onLogin = { stack.add(Page.Login) }, onDiscord = { stack.add(Page.DiscordLogin) }) { stack.removeAt(stack.lastIndex) }
             }
         }
 
         // Soft fade so content melts under the floating mini player and nav bar.
-        Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(bottomPad).background(Brush.verticalGradient(listOf(c.bg.copy(alpha = 0f), c.bg.copy(alpha = 0.92f)))))
+        if (top !is Page.Login && top !is Page.DiscordLogin) Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(bottomPad).background(Brush.verticalGradient(listOf(c.bg.copy(alpha = 0f), c.bg.copy(alpha = 0.92f)))))
 
-        Column(Modifier.align(Alignment.BottomCenter).windowInsetsPadding(WindowInsets.navigationBars).padding(bottom = 10.dp)) {
+        val immersive = top is Page.Login || top is Page.DiscordLogin
+        if (!immersive) Column(Modifier.align(Alignment.BottomCenter).windowInsetsPadding(WindowInsets.navigationBars).padding(bottom = 10.dp)) {
             AnimatedVisibility(ui.current != null, enter = slideInVertically { it } + fadeIn(), exit = slideOutVertically { it } + fadeOut()) {
                 MiniPlayer(ui, onOpen = { playerOpen = true }, modifier = Modifier.padding(bottom = 10.dp))
             }
