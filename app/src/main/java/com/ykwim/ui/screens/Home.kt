@@ -46,10 +46,13 @@ import com.ykwim.ui.theme.Yk
 import java.util.Calendar
 
 @Composable
-fun HomeScreen(bottomPad: androidx.compose.ui.unit.Dp, currentId: String?, onSettings: () -> Unit) {
+fun HomeScreen(bottomPad: androidx.compose.ui.unit.Dp, currentId: String?, onSettings: () -> Unit, onOpenAlbum: (com.ykwim.data.Album) -> Unit, onOpenArtist: (com.ykwim.data.Artist) -> Unit) {
     val c = Yk.colors
     val history by LocalStore.history.collectAsState()
-    val favorites by LocalStore.favorites.collectAsState()
+    val feed by com.ykwim.data.Feed.home.collectAsState()
+    val me by com.ykwim.data.Account.me.collectAsState()
+    val cookie by com.ykwim.data.Account.cookie.collectAsState()
+    androidx.compose.runtime.LaunchedEffect(cookie) { com.ykwim.data.Feed.refresh() }
     val greeting = remember {
         when (Calendar.getInstance().get(Calendar.HOUR_OF_DAY)) {
             in 5..11 -> "Good morning"
@@ -65,7 +68,7 @@ fun HomeScreen(bottomPad: androidx.compose.ui.unit.Dp, currentId: String?, onSet
         item {
             Row(Modifier.padding(start = 20.dp, end = 12.dp, top = 18.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
-                    Txt(greeting, size = 30.sp, weight = FontWeight.Black, color = c.accent)
+                    Txt(greeting + (me?.name?.substringBefore(' ')?.let { ",\n$it" } ?: ""), size = 30.sp, weight = FontWeight.Black, color = c.accent, maxLines = 2)
                     Txt("what are we feeling today?", size = 15.sp, weight = FontWeight.SemiBold, color = c.muted)
                 }
                 Box(Modifier.size(46.dp).clip(CircleShape).background(c.surface).press(onClick = onSettings), contentAlignment = Alignment.Center) {
@@ -73,27 +76,64 @@ fun HomeScreen(bottomPad: androidx.compose.ui.unit.Dp, currentId: String?, onSet
                 }
             }
         }
-        if (history.isEmpty() && favorites.isEmpty()) {
-            item {
-                EmptyNote("Nothing here yet", "Search for something you love. Your home fills up as you listen — the full YouTube feed arrives once sign-in lands.")
-            }
-        }
-        if (history.isNotEmpty()) {
+        val quick = feed.justLikeYou.ifEmpty { history.take(12) }
+        if (quick.isNotEmpty()) {
             item { SectionTitle("Just like you") }
             item {
                 LazyRow(contentPadding = PaddingValues(horizontal = 20.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    itemsIndexed(history.take(12), key = { _, s -> s.id }) { i, s -> SmallCard(s) { PlayerConnection.play(history.take(12), i) } }
+                    itemsIndexed(quick, key = { _, s -> s.id }) { i, s -> SmallCard(s) { PlayerConnection.play(quick, i) } }
                 }
             }
+        }
+        val again = feed.oneMoreTime.filterIsInstance<com.ykwim.data.FeedItem.S>().map { it.song }.ifEmpty { history.take(8) }
+        if (again.isNotEmpty()) {
             item { Spacer(Modifier.height(6.dp)); SectionTitle("One more time") }
-            itemsIndexed(history.take(8), key = { _, s -> "h" + s.id }) { i, s ->
-                SongBanner(s, { PlayerConnection.play(history, i) }, Modifier.padding(horizontal = 16.dp), highlight = s.id == currentId)
+            itemsIndexed(again.take(6), key = { _, s -> "h" + s.id }) { i, s ->
+                SongBanner(s, { PlayerConnection.play(again, i) }, Modifier.padding(horizontal = 16.dp), highlight = s.id == currentId)
             }
         }
-        if (favorites.isNotEmpty()) {
-            item { Spacer(Modifier.height(6.dp)); SectionTitle("Your favorites") }
-            itemsIndexed(favorites.take(6), key = { _, s -> "f" + s.id }) { i, s ->
-                SongBanner(s, { PlayerConnection.play(favorites, i) }, Modifier.padding(horizontal = 16.dp), highlight = s.id == currentId)
+        val againOther = feed.oneMoreTime.filter { it !is com.ykwim.data.FeedItem.S }
+        if (againOther.isNotEmpty()) item { FeedRow(againOther, onOpenAlbum, onOpenArtist) }
+        if (feed.stylish.isNotEmpty()) {
+            item { Spacer(Modifier.height(6.dp)); SectionTitle("Stylish like you") }
+            item { FeedRow(feed.stylish.map { com.ykwim.data.FeedItem.R(it) }, onOpenAlbum, onOpenArtist) }
+        }
+        if (feed.refine.isNotEmpty()) {
+            item { Spacer(Modifier.height(6.dp)); SectionTitle("Refine your taste") }
+            feed.refine.take(6).forEach { shelf ->
+                item { Txt(shelf.title, size = 14.sp, weight = FontWeight.ExtraBold, color = c.muted, modifier = Modifier.padding(horizontal = 20.dp)) }
+                item { FeedRow(shelf.items, onOpenAlbum, onOpenArtist) }
+            }
+        }
+        if (feed.cultured.isNotEmpty()) {
+            item { Spacer(Modifier.height(6.dp)); SectionTitle("Get cultured") }
+            item { FeedRow(feed.cultured, onOpenAlbum, onOpenArtist) }
+        }
+        if (feed.loading && quick.isEmpty()) item { Txt("Warming up your feed…", size = 15.sp, color = c.muted, modifier = Modifier.padding(20.dp)) }
+        if (!feed.loading && feed.error != null && quick.isEmpty()) item { EmptyNote("Feed didn't load", feed.error ?: "") }
+    }
+}
+
+/** A row mixing songs, albums, playlists and artists, each in its own shape. */
+@Composable
+fun FeedRow(items: List<com.ykwim.data.FeedItem>, onOpenAlbum: (com.ykwim.data.Album) -> Unit, onOpenArtist: (com.ykwim.data.Artist) -> Unit) {
+    val c = Yk.colors
+    val songs = items.filterIsInstance<com.ykwim.data.FeedItem.S>().map { it.song }
+    LazyRow(contentPadding = PaddingValues(horizontal = 20.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        items(items) { it ->
+            when (it) {
+                is com.ykwim.data.FeedItem.S -> SmallCard(it.song) { PlayerConnection.play(songs, songs.indexOf(it.song).coerceAtLeast(0)) }
+                is com.ykwim.data.FeedItem.A -> Column(Modifier.width(132.dp).press { onOpenAlbum(it.album) }) {
+                    Cover(it.album.thumb, if (it.album.isAlbum) Shapes.album else Shapes.playlist, 132.dp)
+                    Spacer(Modifier.height(6.dp))
+                    Txt(it.album.title, size = 13.sp, weight = FontWeight.ExtraBold)
+                    Txt(it.album.subtitle, size = 12.sp, weight = FontWeight.SemiBold, color = c.muted)
+                }
+                is com.ykwim.data.FeedItem.R -> Column(Modifier.width(112.dp).press { onOpenArtist(it.artist) }, horizontalAlignment = Alignment.CenterHorizontally) {
+                    Cover(it.artist.thumb, Shapes.artist, 112.dp)
+                    Spacer(Modifier.height(6.dp))
+                    Txt(it.artist.name, size = 13.sp, weight = FontWeight.ExtraBold)
+                }
             }
         }
     }

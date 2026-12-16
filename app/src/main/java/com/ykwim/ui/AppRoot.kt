@@ -66,6 +66,8 @@ sealed interface Page {
     data class AlbumPage(val album: Album) : Page
     data class List(val kind: SongListKind) : Page
     data object Settings : Page
+    data object Login : Page
+    data object Playlists : Page
     data class ArtistP(val artist: com.ykwim.data.Artist) : Page
 }
 
@@ -108,13 +110,15 @@ fun AppRoot() {
             label = "page",
         ) { target ->
             when (target) {
-                Tab.Home -> HomeScreen(bottomPad, currentId) { stack.add(Page.Settings) }
-                Tab.Library -> LibraryScreen(bottomPad) { stack.add(Page.List(it)) }
+                Tab.Home -> HomeScreen(bottomPad, currentId, { stack.add(Page.Settings) }, { stack.add(Page.AlbumPage(it)) }, { stack.add(Page.ArtistP(it)) })
+                Tab.Library -> LibraryScreen(bottomPad, { stack.add(Page.List(it)) }, onLogin = { stack.add(Page.Login) }, onPlaylists = { stack.add(Page.Playlists) })
                 Tab.Search -> SearchScreen(bottomPad, currentId, { stack.add(Page.AlbumPage(it)) }, { stack.add(Page.ArtistP(it)) })
                 is Page.AlbumPage -> AlbumScreen(target.album, bottomPad, currentId) { stack.removeAt(stack.lastIndex) }
                 is Page.List -> SongListScreen(target.kind, bottomPad, currentId) { stack.removeAt(stack.lastIndex) }
                 is Page.ArtistP -> com.ykwim.ui.screens.ArtistScreen(target.artist, bottomPad, { stack.removeAt(stack.lastIndex) }) { stack.add(Page.AlbumPage(it)) }
-                Page.Settings -> com.ykwim.ui.screens.SettingsScreen(bottomPad) { stack.removeAt(stack.lastIndex) }
+                Page.Login -> com.ykwim.ui.screens.LoginScreen { stack.removeAt(stack.lastIndex) }
+                Page.Playlists -> com.ykwim.ui.screens.PlaylistsScreen(bottomPad, { stack.removeAt(stack.lastIndex) }) { stack.add(Page.AlbumPage(it)) }
+                Page.Settings -> com.ykwim.ui.screens.SettingsScreen(bottomPad, onLogin = { stack.add(Page.Login) }) { stack.removeAt(stack.lastIndex) }
             }
         }
 

@@ -83,7 +83,7 @@ private enum class Cat(val label: String, val icon: ImageVector) {
 private fun <T> Pref<T>.v(): T = state.collectAsState().value
 
 @Composable
-fun SettingsScreen(bottomPad: Dp, onBack: () -> Unit) {
+fun SettingsScreen(bottomPad: Dp, onLogin: () -> Unit, onBack: () -> Unit) {
     val c = Yk.colors
     var cat by rememberSaveable { mutableIntStateOf(0) }
     Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.statusBars)) {
@@ -114,7 +114,7 @@ fun SettingsScreen(bottomPad: Dp, onBack: () -> Unit) {
                     Cat.Lyrics -> LyricsSettings()
                     Cat.Audio -> AudioSettings()
                     Cat.Storage -> StorageSettings()
-                    Cat.Account -> AccountSettings()
+                    Cat.Account -> AccountSettings(onLogin)
                 }
             }
         }
@@ -232,7 +232,7 @@ private fun StorageSettings() {
 }
 
 @Composable
-private fun AccountSettings() {
+private fun AccountSettings(onLogin: () -> Unit) {
     val ctx = LocalContext.current
     val scope = rememberCoroutineScope()
     val save = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
@@ -252,7 +252,13 @@ private fun AccountSettings() {
         }
     }
     SettingCard("YouTube account") {
-        SettingRow("Sign in with Google", "Coming in the next build: your feed, likes and playlists")
+        val me by com.ykwim.data.Account.me.collectAsState()
+        val cookie by com.ykwim.data.Account.cookie.collectAsState()
+        if (cookie == null) SettingRow("Sign in with Google", "Your feed, likes and playlists", onClick = onLogin)
+        else {
+            SettingRow("Signed in", me?.name ?: "YouTube Music")
+            SettingRow("Sign out", "Forget the account on this phone", onClick = { com.ykwim.data.Account.signOut() })
+        }
     }
     SettingCard("Listen together") {
         com.ykwim.ui.components.NameField()

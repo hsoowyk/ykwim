@@ -49,10 +49,11 @@ import com.ykwim.ui.theme.Yk
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
-enum class SongListKind(val title: String) { Favorites("Favorites"), Cached("Cached"), Downloads("Downloads") }
+enum class SongListKind(val title: String) { Favorites("Favorites"), Cached("Cached"), Downloads("Downloads"), Liked("Liked songs") }
 
 @Composable
-fun LibraryScreen(bottomPad: Dp, onOpenList: (SongListKind) -> Unit) {
+fun LibraryScreen(bottomPad: Dp, onOpenList: (SongListKind) -> Unit, onLogin: () -> Unit, onPlaylists: () -> Unit) {
+    val signed = com.ykwim.data.Account.cookie.collectAsState().value != null
     val c = Yk.colors
     val favorites by LocalStore.favorites.collectAsState()
     val cached = rememberCached()
@@ -64,8 +65,8 @@ fun LibraryScreen(bottomPad: Dp, onOpenList: (SongListKind) -> Unit) {
         Txt("Library", size = 30.sp, weight = FontWeight.Black, modifier = Modifier.padding(start = 4.dp))
         Group("YouTube")
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            Tile(YkIcons.thumbUp, "Liked songs", "Sign-in next build", false, Modifier.weight(1f)) {}
-            Tile(YkIcons.playlist, "Your playlists", "Sign-in next build", false, Modifier.weight(1f)) {}
+            Tile(YkIcons.thumbUp, "Liked songs", if (signed) "From YouTube Music" else "Tap to sign in", true, Modifier.weight(1f)) { if (signed) onOpenList(SongListKind.Liked) else onLogin() }
+            Tile(YkIcons.playlist, "Your playlists", if (signed) "From YouTube Music" else "Tap to sign in", true, Modifier.weight(1f)) { if (signed) onPlaylists() else onLogin() }
         }
         Tile(YkIcons.cache, "Cached", "${cached.size} songs ready offline-ish", true, Modifier.fillMaxWidth()) { onOpenList(SongListKind.Cached) }
         Group("ykwim")
@@ -118,7 +119,8 @@ fun SongListScreen(kind: SongListKind, bottomPad: Dp, currentId: String?, onBack
     val favorites by LocalStore.favorites.collectAsState()
     val cached = rememberCached()
     val downloads by com.ykwim.playback.Downloads.done.collectAsState()
-    val songs = when (kind) { SongListKind.Favorites -> favorites; SongListKind.Cached -> cached; SongListKind.Downloads -> downloads }
+    val liked by produceState<List<Song>?>(null, kind) { if (kind == SongListKind.Liked) value = runCatching { com.ykwim.data.InnerTube.likedSongs() }.getOrDefault(emptyList()) }
+    val songs = when (kind) { SongListKind.Favorites -> favorites; SongListKind.Cached -> cached; SongListKind.Downloads -> downloads; SongListKind.Liked -> liked.orEmpty() }
     LazyColumn(
         Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.statusBars),
         contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = bottomPad),
@@ -137,10 +139,11 @@ fun SongListScreen(kind: SongListKind, bottomPad: Dp, currentId: String?, onBack
         }
         if (songs.isEmpty()) item {
             Column(Modifier.padding(top = 8.dp)) {
-                EmptyNote("Empty for now", when (kind) {
+                EmptyNote(if (kind == SongListKind.Liked && liked == null) "One sec" else "Empty for now", when (kind) {
                     SongListKind.Favorites -> "Tap ^ then the heart in the player to keep a song here."
                     SongListKind.Cached -> "Songs you play get cached automatically."
                     SongListKind.Downloads -> "Download from the player's ⋮ menu or an album page."
+                    SongListKind.Liked -> if (liked == null) "Loading…" else "Nothing liked yet on YouTube Music."
                 })
             }
         }
@@ -148,6 +151,40 @@ fun SongListScreen(kind: SongListKind, bottomPad: Dp, currentId: String?, onBack
             SongBanner(s, { PlayerConnection.play(songs, i) }, highlight = s.id == currentId) {
                 if (kind == SongListKind.Downloads) Box(Modifier.size(40.dp).press { com.ykwim.playback.Downloads.remove(s) }, contentAlignment = Alignment.Center) {
                     Icon(YkIcons.close, c.muted, size = 16.dp, contentDescription = "Remove download")
+                }
+            }
+        }
+    }
+}
+
+@Composable
+fun PlaylistsScreen(bottomPad: Dp, onBack: () -> Unit, onOpen: (com.ykwim.data.Album) -> Unit) {
+    val c = Yk.colors
+    val lists by produceState<Result<List<com.ykwim.data.Album>>?>(null) { value = runCatching { com.ykwim.data.InnerTube.libraryPlaylists() } }
+    LazyColumn(
+        Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.statusBars),
+        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = bottomPad),
+        verticalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        item {
+            Row(Modifier.padding(vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                Box(Modifier.size(44.dp).press(onClick = onBack), contentAlignment = Alignment.Center) { Icon(YkIcons.back, c.text, contentDescription = "Back") }
+                Txt("Your playlists", size = 26.sp, weight = FontWeight.Black)
+            }
+        }
+        val r = lists
+        when {
+            r == null -> item { Txt("Loading…", color = c.muted, modifier = Modifier.padding(8.dp)) }
+            r.isFailure -> item { EmptyNote("Couldn't load playlists", r.exceptionOrNull()?.message ?: "") }
+            r.getOrThrow().isEmpty() -> item { EmptyNote("No playlists yet", "Make one on YouTube Music and it shows up here.") }
+            else -> itemsIndexed(r.getOrThrow()) { _, p ->
+                Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(c.surface).press(scaleTo = 0.97f) { onOpen(p) }.padding(10.dp), verticalAlignment = Alignment.CenterVertically) {
+                    com.ykwim.ui.components.Cover(p.thumb, com.ykwim.ui.theme.Shapes.playlist, 56.dp)
+                    Spacer(Modifier.width(12.dp))
+                    Column(Modifier.weight(1f)) {
+                        Txt(p.title, size = 15.sp, weight = FontWeight.ExtraBold)
+                        Txt(p.subtitle, size = 12.sp, weight = FontWeight.SemiBold, color = c.muted)
+                    }
                 }
             }
         }

@@ -57,6 +57,7 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.ykwim.data.LocalStore
+import kotlinx.coroutines.launch
 import com.ykwim.data.formatTime
 import com.ykwim.playback.PlayerConnection
 import com.ykwim.playback.PlayerUi
@@ -259,6 +260,10 @@ private fun ControlsPanel(ui: PlayerUi, motion: Motion, glow: Color, onOpenMore:
             ) {
                 RoundButton(if (liked) YkIcons.heartFilled else YkIcons.heart, if (liked) c.accent else c.text, 44.dp, "Like") {
                     LocalStore.toggleFavorite(song)
+                    if (com.ykwim.data.Account.signedIn) {
+                        val on = LocalStore.isFavorite(song.id)
+                        kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.IO).launch { runCatching { com.ykwim.data.InnerTube.like(song.id, on) } }
+                    }
                     view.performHapticFeedback(HapticFeedbackConstants.CONFIRM)
                     touch()
                 }
