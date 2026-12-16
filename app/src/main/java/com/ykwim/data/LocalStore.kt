@@ -1,0 +1,46 @@
+package com.ykwim.data
+
+import android.content.Context
+import android.content.SharedPreferences
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.serialization.json.Json
+
+/** Tiny on-device store: listening history and ykwim-only favorites. */
+object LocalStore {
+    private lateinit var prefs: SharedPreferences
+    private val json = Json { ignoreUnknownKeys = true }
+
+    private val _history = MutableStateFlow<List<Song>>(emptyList())
+    val history: StateFlow<List<Song>> = _history
+    private val _favorites = MutableStateFlow<List<Song>>(emptyList())
+    val favorites: StateFlow<List<Song>> = _favorites
+
+    fun init(context: Context) {
+        prefs = context.getSharedPreferences("ykwim", Context.MODE_PRIVATE)
+        _history.value = read("history")
+        _favorites.value = read("favorites")
+    }
+
+    fun addToHistory(song: Song) {
+        val list = (listOf(song) + _history.value.filterNot { it.id == song.id }).take(40)
+        _history.value = list
+        write("history", list)
+    }
+
+    fun isFavorite(id: String) = _favorites.value.any { it.id == id }
+
+    fun toggleFavorite(song: Song) {
+        val list = if (isFavorite(song.id)) _favorites.value.filterNot { it.id == song.id }
+        else listOf(song) + _favorites.value
+        _favorites.value = list
+        write("favorites", list)
+    }
+
+    private fun read(key: String): List<Song> =
+        prefs.getString(key, null)?.let { runCatching { json.decodeFromString<List<Song>>(it) }.getOrNull() }.orEmpty()
+
+    private fun write(key: String, list: List<Song>) {
+        prefs.edit().putString(key, json.encodeToString(list)).apply()
+    }
+}

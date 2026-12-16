@@ -1,0 +1,150 @@
+package com.ykwim.ui.components
+
+import android.view.HapticFeedbackConstants
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicText
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.composed
+import androidx.compose.ui.draw.blur
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.TextUnit
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import coil3.compose.AsyncImage
+import com.ykwim.data.Song
+import com.ykwim.ui.theme.Nunito
+import com.ykwim.ui.theme.Shapes
+import com.ykwim.ui.theme.Yk
+
+/** Squishy press: the element shrinks with a springy overshoot and gives a tiny haptic tick. */
+fun Modifier.press(enabled: Boolean = true, scaleTo: Float = 0.92f, onClick: () -> Unit): Modifier = composed {
+    val source = remember { MutableInteractionSource() }
+    val pressed by source.collectIsPressedAsState()
+    val scale by animateFloatAsState(
+        if (pressed) scaleTo else 1f,
+        spring(dampingRatio = 0.42f, stiffness = Spring.StiffnessMediumLow),
+        label = "press",
+    )
+    val view = LocalView.current
+    this
+        .graphicsLayer { scaleX = scale; scaleY = scale }
+        .clickable(source, indication = null, enabled = enabled) {
+            view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
+            onClick()
+        }
+}
+
+@Composable
+fun Txt(
+    text: String,
+    size: TextUnit = 15.sp,
+    weight: FontWeight = FontWeight.Bold,
+    color: Color = Yk.colors.text,
+    modifier: Modifier = Modifier,
+    maxLines: Int = 1,
+    family: FontFamily = Nunito,
+    letterSpacing: TextUnit = TextUnit.Unspecified,
+) {
+    BasicText(
+        text = text,
+        modifier = modifier,
+        style = TextStyle(color = color, fontSize = size, fontWeight = weight, fontFamily = family, letterSpacing = letterSpacing),
+        maxLines = maxLines,
+        overflow = TextOverflow.Ellipsis,
+    )
+}
+
+@Composable
+fun Cover(url: String, shape: Shape, size: Dp, modifier: Modifier = Modifier) {
+    val c = Yk.colors
+    Box(modifier.size(size).clip(shape).background(Brush.linearGradient(listOf(c.accent, c.surfaceHigh)))) {
+        if (url.isNotBlank()) AsyncImage(model = url, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.matchParentSize())
+    }
+}
+
+@Composable
+fun SectionTitle(text: String, modifier: Modifier = Modifier) {
+    Txt(text, size = 19.sp, weight = FontWeight.Black, modifier = modifier.padding(horizontal = 20.dp))
+}
+
+/** A song shown as a banner: blurred cover glow behind, round cover, title and artist. */
+@Composable
+fun SongBanner(song: Song, onClick: () -> Unit, modifier: Modifier = Modifier, highlight: Boolean = false, trailing: @Composable () -> Unit = {}) {
+    val c = Yk.colors
+    Box(
+        modifier
+            .fillMaxWidth()
+            .height(68.dp)
+            .clip(RoundedCornerShape(20.dp))
+            .background(c.surface)
+            .press(scaleTo = 0.96f, onClick = onClick)
+    ) {
+        if (song.thumb.isNotBlank()) {
+            AsyncImage(
+                model = song.thumb, contentDescription = null, contentScale = ContentScale.Crop,
+                modifier = Modifier.matchParentSize().blur(24.dp).graphicsLayer { alpha = if (highlight) 0.75f else 0.5f },
+            )
+        }
+        Box(Modifier.matchParentSize().background(Brush.horizontalGradient(listOf(c.bg.copy(alpha = .3f), c.bg.copy(alpha = .82f)))))
+        Row(Modifier.matchParentSize().padding(start = 10.dp, end = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+            Cover(song.thumb, Shapes.song, 48.dp)
+            Spacer(Modifier.width(12.dp))
+            Column(Modifier.weight(1f)) {
+                Txt(song.title, size = 15.sp, weight = FontWeight.ExtraBold, color = if (highlight) c.accent else c.text)
+                Txt(song.artist, size = 13.sp, weight = FontWeight.SemiBold, color = c.textSoft)
+            }
+            trailing()
+        }
+    }
+}
+
+@Composable
+fun Pill(text: String, modifier: Modifier = Modifier, onClick: () -> Unit) {
+    val c = Yk.colors
+    Box(
+        modifier.clip(RoundedCornerShape(22.dp)).background(c.surface).press(onClick = onClick).padding(horizontal = 16.dp, vertical = 10.dp)
+    ) { Txt(text, size = 14.sp, weight = FontWeight.ExtraBold, color = c.textSoft) }
+}
+
+@Composable
+fun EmptyNote(title: String, body: String, modifier: Modifier = Modifier) {
+    val c = Yk.colors
+    Column(
+        modifier.fillMaxWidth().padding(horizontal = 20.dp).clip(RoundedCornerShape(24.dp)).background(c.surface).padding(20.dp)
+    ) {
+        Txt(title, size = 17.sp, weight = FontWeight.Black)
+        Spacer(Modifier.height(4.dp))
+        Txt(body, size = 14.sp, weight = FontWeight.SemiBold, color = c.muted, maxLines = 4)
+    }
+}

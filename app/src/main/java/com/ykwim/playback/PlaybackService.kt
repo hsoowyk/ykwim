@@ -1,0 +1,139 @@
+package com.ykwim.playback
+
+import android.app.PendingIntent
+import android.content.Context
+import android.content.Intent
+import android.net.Uri
+import androidx.annotation.OptIn
+import androidx.media3.common.AudioAttributes
+import androidx.media3.common.C
+import androidx.media3.common.MediaItem
+import androidx.media3.common.Player
+import androidx.media3.common.util.UnstableApi
+import androidx.media3.database.StandaloneDatabaseProvider
+import androidx.media3.datasource.ResolvingDataSource
+import androidx.media3.datasource.cache.CacheDataSource
+import androidx.media3.datasource.cache.LeastRecentlyUsedCacheEvictor
+import androidx.media3.datasource.cache.SimpleCache
+import androidx.media3.datasource.okhttp.OkHttpDataSource
+import androidx.media3.exoplayer.DefaultRenderersFactory
+import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.exoplayer.audio.AudioSink
+import androidx.media3.exoplayer.audio.DefaultAudioSink
+import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
+import androidx.media3.session.MediaSession
+import androidx.media3.session.MediaSessionService
+import com.google.common.util.concurrent.Futures
+import com.google.common.util.concurrent.ListenableFuture
+import com.ykwim.data.Http
+import com.ykwim.data.LocalStore
+import com.ykwim.data.Repo
+import com.ykwim.ui.MainActivity
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.launch
+import java.io.File
+
+@OptIn(UnstableApi::class)
+object AudioCache {
+    @Volatile private var cache: SimpleCache? = null
+    fun get(context: Context): SimpleCache = cache ?: synchronized(this) {
+        cache ?: SimpleCache(
+            File(context.cacheDir, "audio"),
+            LeastRecentlyUsedCacheEvictor(1024L * 1024 * 1024),
+            StandaloneDatabaseProvider(context),
+        ).also { cache = it }
+    }
+}
+
+@OptIn(UnstableApi::class)
+class PlaybackService : MediaSessionService() {
+    private var session: MediaSession? = null
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
+
+    override fun onCreate() {
+        super.onCreate()
+        val upstream = ResolvingDataSource.Factory(OkHttpDataSource.Factory(Http.client)) { spec ->
+            if (spec.uri.scheme == "ykwim") spec.withUri(Uri.parse(Repo.resolveBlocking(spec.uri.lastPathSegment!!)))
+            else spec
+        }
+        val dataSource = CacheDataSource.Factory()
+            .setCache(AudioCache.get(this))
+            .setUpstreamDataSourceFactory(upstream)
+            .setFlags(CacheDataSource.FLAG_IGNORE_CACHE_ON_ERROR)
+
+        val renderers = object : DefaultRenderersFactory(this) {
+            override fun buildAudioSink(
+                context: Context,
+                enableFloatOutput: Boolean,
+                enableAudioTrackPlaybackParams: Boolean,
+            ): AudioSink = DefaultAudioSink.Builder(context)
+                .setAudioProcessors(arrayOf(AudioLevels))
+                .build()
+        }
+
+        val player = ExoPlayer.Builder(this, renderers)
+            .setMediaSourceFactory(DefaultMediaSourceFactory(dataSource))
+            .setAudioAttributes(
+                AudioAttributes.Builder().setUsage(C.USAGE_MEDIA).setContentType(C.AUDIO_CONTENT_TYPE_MUSIC).build(),
+                true,
+            )
+            .setHandleAudioBecomingNoisy(true)
+            .setWakeMode(C.WAKE_MODE_NETWORK)
+            .build()
+
+        player.addListener(object : Player.Listener {
+            override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
+                mediaItem ?: return
+                LocalStore.addToHistory(mediaItem.toSong())
+                if (player.mediaItemCount - player.currentMediaItemIndex <= 2) extendRadio(player, mediaItem.mediaId)
+            }
+        })
+
+        val open = PendingIntent.getActivity(
+            this, 0, Intent(this, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP),
+            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+        )
+        session = MediaSession.Builder(this, player)
+            .setSessionActivity(open)
+            .setCallback(object : MediaSession.Callback {
+                override fun onAddMediaItems(
+                    mediaSession: MediaSession,
+                    controller: MediaSession.ControllerInfo,
+                    mediaItems: MutableList<MediaItem>,
+                ): ListenableFuture<MutableList<MediaItem>> =
+                    Futures.immediateFuture(mediaItems.map { it.playable() }.toMutableList())
+            })
+            .build()
+    }
+
+    /** Keeps the music going: when the queue runs low, append songs related to the current one. */
+    private fun extendRadio(player: ExoPlayer, id: String) = scope.launch {
+        val present = (0 until player.mediaItemCount).map { player.getMediaItemAt(it).mediaId }.toSet()
+        val more = Repo.related(id).filter { it.id !in present }.take(10)
+        if (more.isNotEmpty()) player.addMediaItems(more.map { it.toMediaItem().playable() })
+    }
+
+    override fun onGetSession(controllerInfo: MediaSession.ControllerInfo): MediaSession? = session
+
+    override fun onTaskRemoved(rootIntent: Intent?) {
+        val player = session?.player
+        if (player == null || !player.playWhenReady || player.mediaItemCount == 0) stopSelf()
+    }
+
+    override fun onDestroy() {
+        scope.cancel()
+        session?.run {
+            player.release()
+            release()
+        }
+        session = null
+        super.onDestroy()
+    }
+}
+
+/** Restores the playable URI that is stripped when items cross from controller to session. */
+fun MediaItem.playable(): MediaItem =
+    buildUpon().setUri("ykwim://song/$mediaId").setCustomCacheKey(mediaId).build()

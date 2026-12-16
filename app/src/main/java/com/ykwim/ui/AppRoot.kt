@@ -1,0 +1,156 @@
+package com.ykwim.ui
+
+import android.widget.Toast
+import androidx.activity.compose.BackHandler
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
+import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.ykwim.data.Album
+import com.ykwim.playback.PlayerConnection
+import com.ykwim.ui.components.Icon
+import com.ykwim.ui.components.Txt
+import com.ykwim.ui.components.YkIcons
+import com.ykwim.ui.components.press
+import com.ykwim.ui.components.rememberMotion
+import com.ykwim.ui.screens.AlbumScreen
+import com.ykwim.ui.screens.HomeScreen
+import com.ykwim.ui.screens.LibraryScreen
+import com.ykwim.ui.screens.MiniPlayer
+import com.ykwim.ui.screens.PlayerScreen
+import com.ykwim.ui.screens.QueueSheet
+import com.ykwim.ui.screens.SearchScreen
+import com.ykwim.ui.screens.SongListKind
+import com.ykwim.ui.screens.SongListScreen
+import com.ykwim.ui.theme.Yk
+
+enum class Tab(val label: String, val icon: ImageVector) { Home("Home", YkIcons.home), Library("Library", YkIcons.library), Search("Search", YkIcons.search) }
+
+/** A pushed page on top of a tab. Tiny hand-rolled back stack: no navigation library needed. */
+sealed interface Page {
+    data class AlbumPage(val album: Album) : Page
+    data class List(val kind: SongListKind) : Page
+}
+
+@Composable
+fun AppRoot() {
+    val c = Yk.colors
+    val ui by PlayerConnection.ui.collectAsState()
+    val motion = rememberMotion(ui.playing)
+    var tab by rememberSaveable { mutableStateOf(Tab.Home) }
+    val stack = remember { mutableStateListOf<Page>() }
+    var playerOpen by rememberSaveable { mutableStateOf(false) }
+    var queueOpen by rememberSaveable { mutableStateOf(false) }
+    val ctx = LocalContext.current
+
+    LaunchedEffect(ui.error) { ui.error?.let { Toast.makeText(ctx, it, Toast.LENGTH_SHORT).show() } }
+    LaunchedEffect(ui.current == null) { if (ui.current == null) { playerOpen = false; queueOpen = false } }
+
+    BackHandler(queueOpen || playerOpen || stack.isNotEmpty() || tab != Tab.Home) {
+        when {
+            queueOpen -> queueOpen = false
+            playerOpen -> playerOpen = false
+            stack.isNotEmpty() -> stack.removeAt(stack.lastIndex)
+            else -> tab = Tab.Home
+        }
+    }
+
+    val bottomPad = if (ui.current != null) 250.dp else 110.dp
+    val currentId = ui.current?.id
+
+    Box(Modifier.fillMaxSize().background(c.bg)) {
+        val top = stack.lastOrNull()
+        AnimatedContent(
+            targetState = top ?: tab,
+            transitionSpec = { (fadeIn(tween(180)) + slideInVertically(tween(220)) { it / 24 }) togetherWith fadeOut(tween(120)) },
+            label = "page",
+        ) { target ->
+            when (target) {
+                Tab.Home -> HomeScreen(bottomPad, currentId)
+                Tab.Library -> LibraryScreen(bottomPad) { stack.add(Page.List(it)) }
+                Tab.Search -> SearchScreen(bottomPad, currentId) { stack.add(Page.AlbumPage(it)) }
+                is Page.AlbumPage -> AlbumScreen(target.album, bottomPad, currentId) { stack.removeAt(stack.lastIndex) }
+                is Page.List -> SongListScreen(target.kind, bottomPad, currentId) { stack.removeAt(stack.lastIndex) }
+            }
+        }
+
+        // Soft fade so content melts under the floating mini player and nav bar.
+        Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(bottomPad).background(Brush.verticalGradient(listOf(c.bg.copy(alpha = 0f), c.bg.copy(alpha = 0.92f)))))
+
+        Column(Modifier.align(Alignment.BottomCenter).windowInsetsPadding(WindowInsets.navigationBars).padding(bottom = 10.dp)) {
+            AnimatedVisibility(ui.current != null, enter = slideInVertically { it } + fadeIn(), exit = slideOutVertically { it } + fadeOut()) {
+                MiniPlayer(ui, onOpen = { playerOpen = true }, modifier = Modifier.padding(bottom = 10.dp))
+            }
+            NavBar(tab) { t -> if (t == tab) stack.clear() else { stack.clear(); tab = t } }
+        }
+
+        AnimatedVisibility(
+            playerOpen,
+            enter = slideInVertically(spring(dampingRatio = 0.85f, stiffness = 380f)) { it },
+            exit = slideOutVertically(tween(260)) { it },
+        ) {
+            PlayerScreen(ui, motion, onClose = { playerOpen = false }, onOpenQueue = { queueOpen = true })
+        }
+        AnimatedVisibility(
+            queueOpen,
+            enter = slideInVertically(spring(dampingRatio = 0.85f, stiffness = 380f)) { it } + fadeIn(),
+            exit = slideOutVertically(tween(240)) { it } + fadeOut(),
+        ) {
+            QueueSheet(ui) { queueOpen = false }
+        }
+    }
+}
+
+@Composable
+private fun NavBar(selected: Tab, onSelect: (Tab) -> Unit) {
+    val c = Yk.colors
+    Row(
+        Modifier.padding(horizontal = 40.dp).fillMaxWidth().height(62.dp).clip(RoundedCornerShape(31.dp)).background(c.surface).padding(horizontal = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Tab.entries.forEach { t ->
+            val on = t == selected
+            Box(Modifier.weight(if (on) 1.6f else 1f).height(46.dp).clip(RoundedCornerShape(23.dp)).background(if (on) c.accent.copy(alpha = 0.18f) else c.surface).press { onSelect(t) }, contentAlignment = Alignment.Center) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Icon(t.icon, if (on) c.accent else c.muted, size = 22.dp, contentDescription = t.label)
+                    if (on) Txt(t.label, size = 14.sp, weight = FontWeight.Black, color = c.accent, modifier = Modifier.padding(start = 8.dp))
+                }
+            }
+        }
+    }
+}

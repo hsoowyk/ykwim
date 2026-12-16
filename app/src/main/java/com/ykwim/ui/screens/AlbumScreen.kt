@@ -1,0 +1,113 @@
+package com.ykwim.ui.screens
+
+import androidx.compose.animation.animateContentSize
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.blur
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import coil3.compose.AsyncImage
+import com.ykwim.data.Album
+import com.ykwim.data.AlbumPage
+import com.ykwim.data.Repo
+import com.ykwim.playback.PlayerConnection
+import com.ykwim.ui.components.Cover
+import com.ykwim.ui.components.EmptyNote
+import com.ykwim.ui.components.Icon
+import com.ykwim.ui.components.SongBanner
+import com.ykwim.ui.components.Txt
+import com.ykwim.ui.components.YkIcons
+import com.ykwim.ui.components.press
+import com.ykwim.ui.theme.Shapes
+import com.ykwim.ui.theme.Yk
+
+@Composable
+fun AlbumScreen(album: Album, bottomPad: Dp, currentId: String?, onBack: () -> Unit) {
+    val c = Yk.colors
+    val page by produceState<Result<AlbumPage>?>(null, album.url) { value = runCatching { Repo.album(album.url) } }
+    var showDesc by remember { mutableStateOf(false) }
+    val p = page?.getOrNull()
+    val songs = p?.songs.orEmpty()
+    val thumb = p?.thumb?.takeIf { it.isNotBlank() } ?: album.thumb
+
+    Box(Modifier.fillMaxSize()) {
+        if (thumb.isNotBlank()) {
+            AsyncImage(thumb, null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxWidth().height(380.dp).blur(60.dp).graphicsLayer { alpha = 0.5f })
+            Box(Modifier.fillMaxWidth().height(380.dp).background(Brush.verticalGradient(listOf(c.bg.copy(alpha = 0f), c.bg))))
+        }
+        LazyColumn(
+            Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.statusBars),
+            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = bottomPad),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            item {
+                Box(Modifier.padding(vertical = 8.dp).size(44.dp).press(onClick = onBack), contentAlignment = Alignment.Center) { Icon(YkIcons.back, c.text, contentDescription = "Back") }
+            }
+            item {
+                Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
+                    Cover(thumb, if (album.isAlbum) Shapes.album else Shapes.playlist, 210.dp)
+                    Spacer(Modifier.height(16.dp))
+                    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.press(enabled = !p?.description.isNullOrBlank()) { showDesc = !showDesc }) {
+                        Txt(p?.title ?: album.title, size = 24.sp, weight = FontWeight.Black, maxLines = 2, modifier = Modifier.weight(1f, fill = false))
+                        if (!p?.description.isNullOrBlank()) Icon(YkIcons.down, c.muted, size = 22.dp, modifier = Modifier.rotate(if (showDesc) 180f else 0f))
+                    }
+                    Txt(p?.subtitle ?: album.subtitle, size = 14.sp, weight = FontWeight.SemiBold, color = c.muted)
+                    if (showDesc && p != null) {
+                        Txt(p.description, size = 14.sp, weight = FontWeight.SemiBold, color = c.textSoft, maxLines = 30, modifier = Modifier.padding(top = 10.dp).animateContentSize())
+                    }
+                    Spacer(Modifier.height(16.dp))
+                    if (songs.isNotEmpty()) {
+                        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                            Box(Modifier.size(58.dp).clip(CircleShape).background(c.accent).press { PlayerConnection.play(songs) }, contentAlignment = Alignment.Center) {
+                                Icon(YkIcons.play, c.onAccent, size = 28.dp, contentDescription = "Play")
+                            }
+                            Box(Modifier.height(58.dp).clip(CircleShape).background(c.surface).press { PlayerConnection.play(songs.shuffled()) }.padding(horizontal = 22.dp), contentAlignment = Alignment.Center) {
+                                Txt("Shuffle", size = 15.sp, weight = FontWeight.ExtraBold)
+                            }
+                        }
+                        Spacer(Modifier.height(8.dp))
+                    }
+                }
+            }
+            when {
+                page == null -> item { Txt("Loading…", color = c.muted, modifier = Modifier.padding(8.dp)) }
+                page!!.isFailure -> item { EmptyNote("Couldn't load this", page!!.exceptionOrNull()?.message ?: "Try again later.") }
+                else -> itemsIndexed(songs, key = { i, s -> "$i${s.id}" }) { i, s ->
+                    SongBanner(s, { PlayerConnection.play(songs, i) }, highlight = s.id == currentId)
+                }
+            }
+        }
+    }
+}
