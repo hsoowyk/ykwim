@@ -14,6 +14,33 @@ Running list of design decisions. Source of truth until the paper sketches arriv
 
 Spinning cover: rotation via `graphicsLayer` (no recomposition), slow (~8 s per turn), eases to a stop on pause and spins back up on play, keeps its angle, only animates while visible.
 
+## Navigation & mini player
+
+Sketch: `docs/sketches/miniplayer-nav-v1.jpg` (crossed-out parts ignored, incl. the floating pill nav at the bottom).
+
+- Bottom nav, 3 tabs: **Home** (house) · **Library** (folder) · **Search** (magnifier).
+- Mini player card sits right above the nav. **Hidden when nothing is playing.**
+- Two sizes:
+  - **Expanded**: album cover (square) on the left + blurred cover on the right with **live synced lyrics** inside it, then title/artist below.
+  - **Small**: title + artist only.
+- A small toggle at the top-left and a `⌄⌄` handle at the top center (behavior to confirm).
+
+## Home layout
+
+Sketch: `docs/sketches/home-search-v1.jpg` (left).
+
+- Header greeting with the account name: "Good morning / afternoon / evening, <name>".
+- "Just like you": one big rounded card with the recommendation.
+- "One more time": card below (sketch says Quick Picks; decision stays Listen again).
+- Remaining sections continue below on scroll.
+
+## Search layout
+
+Sketch: `docs/sketches/home-search-v1.jpg` (middle).
+
+- Search bar on top with the magnifier button inside, on the right.
+- Results grouped in horizontal rows: **Artists** (artist shape + name), **Songs** (round covers + name), **Videos** (rounded thumbnails).
+
 ## Home sections
 
 Shown in this order:
@@ -27,6 +54,14 @@ Shown in this order:
 | 5 | Get cultured | Songs & artists from the user's region | YTM charts + new releases for the Android system region (no location permission) |
 
 ## Player
+
+Sketch: `docs/sketches/player-v1.jpg` (rotated; the first player on `home-search-v1.jpg` is crossed out).
+
+### Layout (top to bottom)
+- Big round spinning cover.
+- Title and artist, left-aligned.
+- Braided wave seek bar, full width. Thumb = thin vertical pin. A time bubble (e.g. "1:59") sits above the thumb **only while dragging**.
+- Pill-shaped control bar: [left slot, TBD] · previous · **big round play/pause** · next · `⋮` more.
 
 ### Audio-reactive background
 - Blurred two-color gradient that reacts to the music, oscilloscope-like.
