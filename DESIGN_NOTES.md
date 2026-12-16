@@ -23,15 +23,16 @@ Sketch: `docs/sketches/miniplayer-nav-v1.jpg` (crossed-out parts ignored, incl. 
 - Two sizes:
   - **Expanded**: album cover (square) on the left + blurred cover on the right with **live synced lyrics** inside it, then title/artist below.
   - **Small**: title + artist only.
-- A small toggle at the top-left and a `⌄⌄` handle at the top center (behavior to confirm).
+- A `=` drag handle on top. Drag down → small, drag up → expanded, drag all the way to the top → full-screen player.
 
 ## Home layout
 
 Sketch: `docs/sketches/home-search-v1.jpg` (left).
 
 - Header greeting with the account name: "Good morning / afternoon / evening, <name>".
-- "Just like you": one big rounded card with the recommendation.
-- "One more time": card below (sketch says Quick Picks; decision stays Listen again).
+- "Just like you": a row of smaller cards (the paper is look only; content follows the section table).
+- "One more time": Listen again.
+- **Songs are shown as banners** everywhere: wide rounded card, blurred cover behind, round cover on the left, title + artist, play on the right.
 - Remaining sections continue below on scroll.
 
 ## Search layout
@@ -39,7 +40,8 @@ Sketch: `docs/sketches/home-search-v1.jpg` (left).
 Sketch: `docs/sketches/home-search-v1.jpg` (middle).
 
 - Search bar on top with the magnifier button inside, on the right.
-- Results grouped in horizontal rows: **Artists** (artist shape + name), **Songs** (round covers + name), **Videos** (rounded thumbnails).
+- Before typing: search history.
+- Results: **Artists** (artist shape), **Songs** (banners), **Albums** (1dp squares), **Playlists** (12dp), **Videos** (8dp thumbnails).
 
 ## Home sections
 
@@ -61,7 +63,7 @@ Sketch: `docs/sketches/player-v1.jpg` (rotated; the first player on `home-search
 - Big round spinning cover.
 - Title and artist, left-aligned.
 - Braided wave seek bar, full width. Thumb = thin vertical pin. A time bubble (e.g. "1:59") sits above the thumb **only while dragging**.
-- Pill-shaped control bar: [left slot, TBD] · previous · **big round play/pause** · next · `⋮` more.
+- Pill-shaped control bar: **like · lyrics** · previous · **big round play/pause** · next · `⋮` (less-used options).
 
 ### Audio-reactive background
 - Blurred two-color gradient that reacts to the music, oscilloscope-like.
