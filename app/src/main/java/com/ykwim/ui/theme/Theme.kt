@@ -4,6 +4,8 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.staticCompositionLocalOf
@@ -63,7 +65,25 @@ object Shapes {
     val artist = RoundedCornerShape(topStartPercent = 0, topEndPercent = 50, bottomEndPercent = 50, bottomStartPercent = 50)
 }
 
+/** Accent swatches: (dark-theme tone, light-theme tone, secondary). */
+val Accents = listOf(
+    Triple(Color(0xFFFF9AA2), Color(0xFFD9566A), Color(0xFFFFC2B4)), // pastel red
+    Triple(Color(0xFFFFB38A), Color(0xFFD06A2E), Color(0xFFFFD6A5)), // peach
+    Triple(Color(0xFFC8A2FF), Color(0xFF7D4FD0), Color(0xFFFFB3E6)), // lilac
+    Triple(Color(0xFF8FD3FF), Color(0xFF2F7FB8), Color(0xFFB8F2E6)), // sky
+    Triple(Color(0xFF9BE7A8), Color(0xFF2F9A4A), Color(0xFFE8F5A5)), // mint
+    Triple(Color(0xFFFFE08A), Color(0xFFB08800), Color(0xFFFFB38A)), // butter
+)
+
 @Composable
 fun YkTheme(content: @Composable () -> Unit) {
-    CompositionLocalProvider(LocalColors provides if (isSystemInDarkTheme()) DarkColors else LightColors, content = content)
+    val mode by com.ykwim.data.Prefs.theme.state.collectAsState()
+    val accentIx by com.ykwim.data.Prefs.accent.state.collectAsState()
+    val pure by com.ykwim.data.Prefs.pureBlack.state.collectAsState()
+    val dark = when (mode) { 1 -> true; 2 -> false; else -> isSystemInDarkTheme() }
+    val (ad, al, a2) = Accents[accentIx.coerceIn(0, Accents.lastIndex)]
+    val base = if (dark) DarkColors else LightColors
+    var colors = base.copy(accent = if (dark) ad else al, accent2 = a2)
+    if (dark && pure) colors = colors.copy(bg = Color.Black, surface = Color(0xFF151214), surfaceHigh = Color(0xFF241F21))
+    CompositionLocalProvider(LocalColors provides colors, content = content)
 }

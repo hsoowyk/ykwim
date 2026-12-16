@@ -65,6 +65,7 @@ enum class Tab(val label: String, val icon: ImageVector) { Home("Home", YkIcons.
 sealed interface Page {
     data class AlbumPage(val album: Album) : Page
     data class List(val kind: SongListKind) : Page
+    data object Settings : Page
 }
 
 @Composable
@@ -76,14 +77,19 @@ fun AppRoot() {
     val stack = remember { mutableStateListOf<Page>() }
     var playerOpen by rememberSaveable { mutableStateOf(false) }
     var queueOpen by rememberSaveable { mutableStateOf(false) }
+    var lyricsOpen by rememberSaveable { mutableStateOf(false) }
+    var moreOpen by rememberSaveable { mutableStateOf(false) }
+    LaunchedEffect(ui.current?.id) { com.ykwim.lyrics.Lyrics.load(ui.current) }
     val ctx = LocalContext.current
 
     LaunchedEffect(ui.error) { ui.error?.let { Toast.makeText(ctx, it, Toast.LENGTH_SHORT).show() } }
-    LaunchedEffect(ui.current == null) { if (ui.current == null) { playerOpen = false; queueOpen = false } }
+    LaunchedEffect(ui.current == null) { if (ui.current == null) { playerOpen = false; queueOpen = false; lyricsOpen = false; moreOpen = false } }
 
-    BackHandler(queueOpen || playerOpen || stack.isNotEmpty() || tab != Tab.Home) {
+    BackHandler(queueOpen || moreOpen || lyricsOpen || playerOpen || stack.isNotEmpty() || tab != Tab.Home) {
         when {
             queueOpen -> queueOpen = false
+            moreOpen -> moreOpen = false
+            lyricsOpen -> lyricsOpen = false
             playerOpen -> playerOpen = false
             stack.isNotEmpty() -> stack.removeAt(stack.lastIndex)
             else -> tab = Tab.Home
@@ -101,11 +107,12 @@ fun AppRoot() {
             label = "page",
         ) { target ->
             when (target) {
-                Tab.Home -> HomeScreen(bottomPad, currentId)
+                Tab.Home -> HomeScreen(bottomPad, currentId) { stack.add(Page.Settings) }
                 Tab.Library -> LibraryScreen(bottomPad) { stack.add(Page.List(it)) }
                 Tab.Search -> SearchScreen(bottomPad, currentId) { stack.add(Page.AlbumPage(it)) }
                 is Page.AlbumPage -> AlbumScreen(target.album, bottomPad, currentId) { stack.removeAt(stack.lastIndex) }
                 is Page.List -> SongListScreen(target.kind, bottomPad, currentId) { stack.removeAt(stack.lastIndex) }
+                Page.Settings -> com.ykwim.ui.screens.SettingsScreen(bottomPad) { stack.removeAt(stack.lastIndex) }
             }
         }
 
@@ -124,7 +131,17 @@ fun AppRoot() {
             enter = slideInVertically(spring(dampingRatio = 0.85f, stiffness = 380f)) { it },
             exit = slideOutVertically(tween(260)) { it },
         ) {
-            PlayerScreen(ui, motion, onClose = { playerOpen = false }, onOpenQueue = { queueOpen = true })
+            PlayerScreen(ui, motion, onClose = { playerOpen = false }, onOpenMore = { moreOpen = true }, onOpenLyrics = { lyricsOpen = true })
+        }
+        AnimatedVisibility(
+            lyricsOpen,
+            enter = slideInVertically(spring(dampingRatio = 0.85f, stiffness = 380f)) { it } + fadeIn(),
+            exit = slideOutVertically(tween(240)) { it } + fadeOut(),
+        ) {
+            com.ykwim.ui.screens.LyricsScreen(ui, motion) { lyricsOpen = false }
+        }
+        AnimatedVisibility(moreOpen, enter = fadeIn(tween(160)) + slideInVertically { it / 3 }, exit = fadeOut(tween(160)) + slideOutVertically { it / 3 }) {
+            com.ykwim.ui.screens.MoreSheet(ui, onClose = { moreOpen = false }, onQueue = { moreOpen = false; queueOpen = true })
         }
         AnimatedVisibility(
             queueOpen,

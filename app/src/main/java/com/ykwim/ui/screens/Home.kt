@@ -46,7 +46,7 @@ import com.ykwim.ui.theme.Yk
 import java.util.Calendar
 
 @Composable
-fun HomeScreen(bottomPad: androidx.compose.ui.unit.Dp, currentId: String?) {
+fun HomeScreen(bottomPad: androidx.compose.ui.unit.Dp, currentId: String?, onSettings: () -> Unit) {
     val c = Yk.colors
     val history by LocalStore.history.collectAsState()
     val favorites by LocalStore.favorites.collectAsState()
@@ -63,9 +63,14 @@ fun HomeScreen(bottomPad: androidx.compose.ui.unit.Dp, currentId: String?) {
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         item {
-            Column(Modifier.padding(start = 20.dp, end = 20.dp, top = 18.dp, bottom = 8.dp)) {
-                Txt(greeting, size = 30.sp, weight = FontWeight.Black, color = c.accent)
-                Txt("what are we feeling today?", size = 15.sp, weight = FontWeight.SemiBold, color = c.muted)
+            Row(Modifier.padding(start = 20.dp, end = 12.dp, top = 18.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Txt(greeting, size = 30.sp, weight = FontWeight.Black, color = c.accent)
+                    Txt("what are we feeling today?", size = 15.sp, weight = FontWeight.SemiBold, color = c.muted)
+                }
+                Box(Modifier.size(46.dp).clip(CircleShape).background(c.surface).press(onClick = onSettings), contentAlignment = Alignment.Center) {
+                    com.ykwim.ui.components.Icon(com.ykwim.ui.components.YkIcons.settings, c.textSoft, size = 22.dp, contentDescription = "Settings")
+                }
             }
         }
         if (history.isEmpty() && favorites.isEmpty()) {

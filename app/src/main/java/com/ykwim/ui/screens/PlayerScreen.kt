@@ -43,6 +43,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
@@ -74,7 +75,7 @@ import com.ykwim.ui.theme.Yk
 import kotlin.math.roundToInt
 
 @Composable
-fun PlayerScreen(ui: PlayerUi, motion: Motion, onClose: () -> Unit, onOpenQueue: () -> Unit) {
+fun PlayerScreen(ui: PlayerUi, motion: Motion, onClose: () -> Unit, onOpenMore: () -> Unit, onOpenLyrics: () -> Unit) {
     val c = Yk.colors
     val song = ui.current ?: return
     val tint by rememberCoverTint(song.thumb)
@@ -94,7 +95,7 @@ fun PlayerScreen(ui: PlayerUi, motion: Motion, onClose: () -> Unit, onOpenQueue:
                 ) { _, d -> dragY = (dragY + d).coerceAtLeast(0f) }
             }
     ) {
-        ReactiveBackground(tint, motion, Modifier.fillMaxSize())
+        if (com.ykwim.data.Prefs.reactiveBg.state.collectAsState().value) ReactiveBackground(tint, motion, Modifier.fillMaxSize())
         BoxWithConstraints(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing)) {
             val coverSize = minOf(maxWidth * 0.66f, maxHeight * 0.34f)
             Column(Modifier.fillMaxSize()) {
@@ -109,7 +110,7 @@ fun PlayerScreen(ui: PlayerUi, motion: Motion, onClose: () -> Unit, onOpenQueue:
                     Txt(song.artist, size = 17.sp, weight = FontWeight.Bold, color = c.textSoft)
                 }
                 Spacer(Modifier.weight(1f))
-                ControlsPanel(ui, motion, tint.primary, onOpenQueue)
+                ControlsPanel(ui, motion, tint.primary, onOpenMore, onOpenLyrics)
                 Spacer(Modifier.height(24.dp))
             }
         }
@@ -117,7 +118,7 @@ fun PlayerScreen(ui: PlayerUi, motion: Motion, onClose: () -> Unit, onOpenQueue:
 }
 
 @Composable
-private fun ControlsPanel(ui: PlayerUi, motion: Motion, glow: Color, onOpenQueue: () -> Unit) {
+private fun ControlsPanel(ui: PlayerUi, motion: Motion, glow: Color, onOpenMore: () -> Unit, onOpenLyrics: () -> Unit) {
     val c = Yk.colors
     val context = LocalContext.current
     val view = LocalView.current
@@ -141,7 +142,7 @@ private fun ControlsPanel(ui: PlayerUi, motion: Motion, glow: Color, onOpenQueue
         }
     }
     fun touch() { lastTouch = System.currentTimeMillis() }
-    val showLabels = scrubbing || now - lastTouch < 3000
+    val showLabels = scrubbing || now - lastTouch < com.ykwim.data.Prefs.labelsHideSec.value * 1000
     val labelAlpha by animateFloatAsState(if (showLabels) 1f else 0f, tween(500), label = "labels")
     val frac = if (scrubbing) scrubFrac else (position.toFloat() / durMs).coerceIn(0f, 1f)
 
@@ -181,14 +182,26 @@ private fun ControlsPanel(ui: PlayerUi, motion: Motion, glow: Color, onOpenQueue
                 )
                 TimeLabel(position.div(1000).formatTime(), labelAlpha, Modifier.align(Alignment.CenterStart).padding(start = 12.dp))
                 TimeLabel((ui.durationMs / 1000).formatTime(), labelAlpha, Modifier.align(Alignment.CenterEnd).padding(end = 12.dp))
+                val pinAlpha by animateFloatAsState(if (scrubbing) 1f else 0f, tween(if (scrubbing) 140 else 600), label = "pin")
                 Canvas(Modifier.fillMaxSize()) {
                     val x = frac * size.width
-                    val cap = 7.dp.toPx()
-                    val sw = 3.dp.toPx()
-                    drawLine(glow.copy(alpha = 0.6f), Offset(x, 0f), Offset(x, size.height), strokeWidth = sw * 3)
-                    drawLine(c.text, Offset(x, 0f), Offset(x, size.height), strokeWidth = sw)
-                    drawLine(c.text, Offset(x - cap, sw / 2), Offset(x + cap, sw / 2), strokeWidth = sw)
-                    drawLine(c.text, Offset(x - cap, size.height - sw / 2), Offset(x + cap, size.height - sw / 2), strokeWidth = sw)
+                    // Always on: a barely-there glow that marks where the song is.
+                    val r = 34.dp.toPx()
+                    drawCircle(
+                        Brush.radialGradient(listOf(glow.copy(alpha = 0.16f), glow.copy(alpha = 0f)), center = Offset(x, size.height / 2), radius = r),
+                        radius = r, center = Offset(x, size.height / 2),
+                    )
+                    if (pinAlpha > 0.01f) {
+                        val half = size.height * 0.3f
+                        val top = size.height / 2 - half
+                        val bottom = size.height / 2 + half
+                        val cap = 5.dp.toPx()
+                        val sw = 2.5.dp.toPx()
+                        drawLine(glow.copy(alpha = 0.5f * pinAlpha), Offset(x, top), Offset(x, bottom), strokeWidth = sw * 3)
+                        drawLine(c.text.copy(alpha = pinAlpha), Offset(x, top), Offset(x, bottom), strokeWidth = sw)
+                        drawLine(c.text.copy(alpha = pinAlpha), Offset(x - cap, top), Offset(x + cap, top), strokeWidth = sw)
+                        drawLine(c.text.copy(alpha = pinAlpha), Offset(x - cap, bottom), Offset(x + cap, bottom), strokeWidth = sw)
+                    }
                 }
             }
             // Control pill.
@@ -225,7 +238,7 @@ private fun ControlsPanel(ui: PlayerUi, motion: Motion, glow: Color, onOpenQueue
                     RoundButton(YkIcons.next, c.text, 44.dp, "Next") { PlayerConnection.next(); touch() }
                 }
                 Box(Modifier.weight(1f), contentAlignment = Alignment.CenterEnd) {
-                    RoundButton(YkIcons.more, c.text, 44.dp, "More options") { onOpenQueue(); touch() }
+                    RoundButton(YkIcons.more, c.text, 44.dp, "More options") { onOpenMore(); touch() }
                 }
             }
         }
@@ -250,7 +263,7 @@ private fun ControlsPanel(ui: PlayerUi, motion: Motion, glow: Color, onOpenQueue
                     touch()
                 }
                 RoundButton(YkIcons.lyrics, c.text, 44.dp, "Lyrics") {
-                    Toast.makeText(context, "Lyrics arrive in the next build", Toast.LENGTH_SHORT).show()
+                    menuOpen = false; onOpenLyrics()
                 }
             }
         }

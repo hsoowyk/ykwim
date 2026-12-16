@@ -37,6 +37,13 @@ object LocalStore {
         write("favorites", list)
     }
 
+    fun clearHistory() { _history.value = emptyList(); write("history", emptyList()) }
+
+    fun restore(history: List<Song>, favorites: List<Song>) {
+        _history.value = history; write("history", history)
+        _favorites.value = favorites; write("favorites", favorites)
+    }
+
     private fun read(key: String): List<Song> =
         prefs.getString(key, null)?.let { runCatching { json.decodeFromString<List<Song>>(it) }.getOrNull() }.orEmpty()
 

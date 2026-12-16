@@ -88,6 +88,7 @@ object PlayerConnection {
         if (c.isPlaying) c.pause() else c.play()
     }
 
+    fun setPlaying(on: Boolean) { controller?.let { if (on) it.play() else it.pause() } }
     fun next() { controller?.seekToNextMediaItem() }
     fun previous() { controller?.seekToPrevious() }
     fun seekTo(ms: Long) { controller?.seekTo(ms) }

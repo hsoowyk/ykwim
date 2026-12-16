@@ -1,0 +1,94 @@
+package com.ykwim.data
+
+import android.content.Context
+import android.content.SharedPreferences
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+
+/** A single persisted setting exposed as a StateFlow. */
+class Pref<T>(val key: String, val default: T) {
+    internal val flow = MutableStateFlow(default)
+    val state: StateFlow<T> get() = flow
+    val value: T get() = flow.value
+    fun set(v: T) { flow.value = v; Prefs.save(this, v) }
+}
+
+/** Everything the user can tune. SharedPreferences-backed, readable from UI and service alike. */
+object Prefs {
+    private lateinit var sp: SharedPreferences
+    private val all = mutableListOf<Pref<*>>()
+    private fun <T> pref(key: String, default: T) = Pref(key, default).also { all += it }
+
+    // Look
+    val theme = pref("theme", 0)                 // 0 system, 1 dark, 2 light
+    val accent = pref("accent", 0)               // index into Accents
+    val spin = pref("spin", true)
+    val spinSeconds = pref("spinSeconds", 14f)    // seconds per full turn of the disc
+    val reactiveBg = pref("reactiveBg", true)
+    val pureBlack = pref("pureBlack", false)
+    // Player
+    val haptics = pref("haptics", true)
+    val autoRadio = pref("autoRadio", true)
+    val privateSession = pref("privateSession", false)
+    val labelsHideSec = pref("labelsHideSec", 3f)
+    // Audio
+    val skipSilence = pref("skipSilence", false)
+    val normalize = pref("normalize", true)
+    val speed = pref("speed", 1f)
+    val pitch = pref("pitch", 1f)
+    // Lyrics
+    val lyricsSources = pref("lyricsSources", "better,lrclib,netease,ytm")
+    val lyricsSize = pref("lyricsSize", 30f)
+    val lyricsStretch = pref("lyricsStretch", true)
+    // Storage
+    val cacheGb = pref("cacheGb", 1f)
+    // Listen together
+    val nickname = pref("nickname", "")
+
+    fun init(context: Context) {
+        sp = context.getSharedPreferences("ykwim_prefs", Context.MODE_PRIVATE)
+        all.forEach { load(it) }
+    }
+
+    @Suppress("UNCHECKED_CAST")
+    private fun <T> load(p: Pref<T>) {
+        if (!sp.contains(p.key)) return
+        p.flow.value = when (val d = p.default) {
+            is Boolean -> sp.getBoolean(p.key, d)
+            is Int -> sp.getInt(p.key, d)
+            is Float -> sp.getFloat(p.key, d)
+            is String -> sp.getString(p.key, d)
+            else -> d
+        } as T
+    }
+
+    internal fun <T> save(p: Pref<T>, v: T) {
+        sp.edit().apply {
+            when (v) {
+                is Boolean -> putBoolean(p.key, v)
+                is Int -> putInt(p.key, v)
+                is Float -> putFloat(p.key, v)
+                is String -> putString(p.key, v)
+            }
+        }.apply()
+    }
+
+    /** Snapshot for backups. */
+    fun export(): Map<String, Any?> = all.associate { it.key to it.value }
+
+    fun import(map: Map<String, Any?>) {
+        all.forEach { p -> map[p.key]?.let { setAny(p, it) } }
+    }
+
+    @Suppress("UNCHECKED_CAST")
+    private fun <T> setAny(p: Pref<T>, raw: Any) {
+        val v: Any? = when (p.default) {
+            is Boolean -> raw as? Boolean ?: raw.toString().toBooleanStrictOrNull()
+            is Int -> (raw as? Number)?.toInt() ?: raw.toString().toIntOrNull()
+            is Float -> (raw as? Number)?.toFloat() ?: raw.toString().toFloatOrNull()
+            is String -> raw.toString()
+            else -> null
+        }
+        if (v != null) p.set(v as T)
+    }
+}

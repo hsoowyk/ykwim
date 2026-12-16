@@ -95,7 +95,7 @@ fun MiniPlayer(ui: PlayerUi, onOpen: () -> Unit, modifier: Modifier = Modifier) 
                     }
                     Box(Modifier.matchParentSize().background(c.bg.copy(alpha = 0.35f)))
                     Txt(
-                        song.title, size = 16.sp, weight = FontWeight.Black, color = c.accent, maxLines = 2,
+                        liveLyric() ?: song.title, size = 16.sp, weight = FontWeight.Black, color = c.accent, maxLines = 2,
                         modifier = Modifier.align(Alignment.CenterStart).padding(horizontal = 14.dp),
                     )
                 }

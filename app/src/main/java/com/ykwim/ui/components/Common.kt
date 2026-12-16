@@ -60,7 +60,7 @@ fun Modifier.press(enabled: Boolean = true, scaleTo: Float = 0.92f, onClick: () 
     this
         .graphicsLayer { scaleX = scale; scaleY = scale }
         .clickable(source, indication = null, enabled = enabled) {
-            view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
+            if (com.ykwim.data.Prefs.haptics.value) view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
             onClick()
         }
 }

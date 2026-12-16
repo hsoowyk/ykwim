@@ -56,6 +56,19 @@ object YkIcons {
     val drag = icon(dot(9f, 6f, 1.7f), dot(15f, 6f, 1.7f), dot(9f, 12f, 1.7f), dot(15f, 12f, 1.7f), dot(9f, 18f, 1.7f), dot(15f, 18f, 1.7f), fill = true)
     val close = icon("M6 6l12 12M18 6L6 18", width = 2.4f)
     val playNext = icon("M4 7h10M4 12h10M4 17h6", "M16 14v6l5-3z")
+    val palette = icon("M12 3.5a8.5 8.5 0 1 0 0 17c1.2 0 1.8-.8 1.8-1.7 0-1.2-1-1.5-1-2.6 0-1 .8-1.7 1.8-1.7h2.2a3.7 3.7 0 0 0 3.7-3.7C20.5 6.6 16.7 3.5 12 3.5z", "M7.5 11.5h.01M10 7.5h.01M14.5 7.5h.01", width = 2.4f)
+    val tune = icon("M4 7h9M17 7h3M4 17h3M11 17h9", "M15 5v4M9 15v4")
+    val wave = icon("M3 12h2M7 8v8M11 5v14M15 9v6M19 11v2")
+    val storage = icon("M5 6.5C5 5 8 4 12 4s7 1 7 2.5v11c0 1.5-3 2.5-7 2.5s-7-1-7-2.5z", "M5 6.5c0 1.5 3 2.5 7 2.5s7-1 7-2.5")
+    val person = icon("M12 4.5a3.5 3.5 0 1 0 0 7a3.5 3.5 0 1 0 0-7z", "M5 20c.8-3.5 3.6-5.5 7-5.5s6.2 2 7 5.5")
+    val moon = icon("M19.5 14.5A8 8 0 0 1 9.5 4.5a8 8 0 1 0 10 10z")
+    val speed = icon("M4.5 17a8 8 0 1 1 15 0", "M12 13l4-4.5")
+    val people = icon("M9 5a3 3 0 1 0 0 6a3 3 0 1 0 0-6z", "M3 19c.6-3 3-4.8 6-4.8s5.4 1.8 6 4.8", "M16 5.3a3 3 0 0 1 0 5.4M18 14.5c1.6.6 2.7 2.2 3 4.5")
+    val queue = icon("M4 6h12M4 11h12M4 16h7", "M15 14v6l5-3z")
+    val share = icon("M12 4v11", "M8 8l4-4 4 4", "M5 13v5.5A1.5 1.5 0 0 0 6.5 20h11a1.5 1.5 0 0 0 1.5-1.5V13")
+    val check = icon("M5 12.5l4.5 4.5L19 7.5", width = 2.6f)
+    val plus = icon("M12 5v14M5 12h14")
+    val minus = icon("M5 12h14")
 }
 
 @Composable

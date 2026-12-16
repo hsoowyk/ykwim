@@ -27,6 +27,11 @@ import com.google.common.util.concurrent.Futures
 import com.google.common.util.concurrent.ListenableFuture
 import com.ykwim.data.Http
 import com.ykwim.data.LocalStore
+import com.ykwim.data.Prefs
+import androidx.media3.common.PlaybackParameters
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.combine
 import com.ykwim.data.Repo
 import com.ykwim.ui.MainActivity
 import kotlinx.coroutines.CoroutineScope
@@ -42,7 +47,7 @@ object AudioCache {
     fun get(context: Context): SimpleCache = cache ?: synchronized(this) {
         cache ?: SimpleCache(
             File(context.cacheDir, "audio"),
-            LeastRecentlyUsedCacheEvictor(1024L * 1024 * 1024),
+            LeastRecentlyUsedCacheEvictor((com.ykwim.data.Prefs.cacheGb.value * 1024 * 1024 * 1024).toLong()),
             StandaloneDatabaseProvider(context),
         ).also { cache = it }
     }
@@ -51,6 +56,7 @@ object AudioCache {
 @OptIn(UnstableApi::class)
 class PlaybackService : MediaSessionService() {
     private var session: MediaSession? = null
+    private var player: ExoPlayer? = null
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
 
     override fun onCreate() {
@@ -70,7 +76,7 @@ class PlaybackService : MediaSessionService() {
                 enableFloatOutput: Boolean,
                 enableAudioTrackPlaybackParams: Boolean,
             ): AudioSink = DefaultAudioSink.Builder(context)
-                .setAudioProcessors(arrayOf(AudioLevels))
+                .setAudioProcessors(arrayOf(Normalizer, AudioLevels))
                 .build()
         }
 
@@ -87,10 +93,30 @@ class PlaybackService : MediaSessionService() {
         player.addListener(object : Player.Listener {
             override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
                 mediaItem ?: return
-                LocalStore.addToHistory(mediaItem.toSong())
-                if (player.mediaItemCount - player.currentMediaItemIndex <= 2) extendRadio(player, mediaItem.mediaId)
+                if (!Prefs.privateSession.value) LocalStore.addToHistory(mediaItem.toSong())
+                if (Prefs.autoRadio.value && player.mediaItemCount - player.currentMediaItemIndex <= 2) extendRadio(player, mediaItem.mediaId)
+                if (reason == Player.MEDIA_ITEM_TRANSITION_REASON_AUTO && SleepTimer.endOfTrack.value) {
+                    player.pause(); SleepTimer.cancel()
+                }
             }
         })
+
+        // Settings take effect live.
+        scope.launch { Prefs.skipSilence.state.collect { player.skipSilenceEnabled = it } }
+        scope.launch {
+            combine(Prefs.speed.state, Prefs.pitch.state) { s, p -> PlaybackParameters(s, p) }
+                .collect { player.playbackParameters = it }
+        }
+        scope.launch {
+            SleepTimer.endsAt.collectLatest { end ->
+                if (end <= 0) return@collectLatest
+                delay(end - System.currentTimeMillis())
+                // Fade out over 8 s instead of cutting the song off.
+                for (i in 20 downTo 0) { player.volume = i / 20f; delay(400) }
+                player.pause(); player.volume = 1f; SleepTimer.cancel()
+            }
+        }
+        this.player = player
 
         val open = PendingIntent.getActivity(
             this, 0, Intent(this, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP),
