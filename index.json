@@ -35,6 +35,34 @@
     },
     {
       "kind": "plugin",
+      "id": "spotify-links",
+      "name": "Spotify links",
+      "version": "1.0.0",
+      "author": "ykwim",
+      "description": "Open Spotify playlist, album and track links in ykwim (share them to ykwim or paste them in search). Songs play through your YouTube source plugin.",
+      "types": [
+        "src"
+      ],
+      "runtime": "script",
+      "url": "spotify_links.yk.src",
+      "recommended": false
+    },
+    {
+      "kind": "plugin",
+      "id": "lastfm",
+      "name": "Last.fm",
+      "version": "1.0.0",
+      "author": "ykwim",
+      "description": "Scrobbles what you listen to on Last.fm and shows it as \"now playing\". Needs your own API key and secret (free at last.fm/api/account/create) and your Last.fm login.",
+      "types": [
+        "evt"
+      ],
+      "runtime": "script",
+      "url": "lastfm.yk.evt",
+      "recommended": false
+    },
+    {
+      "kind": "plugin",
       "id": "deezer",
       "name": "Deezer (search & charts)",
       "version": "1.0.0",

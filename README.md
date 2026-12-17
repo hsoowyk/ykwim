@@ -12,6 +12,8 @@ https://raw.githubusercontent.com/hsoowyk/ykwim/plugins/index.json
 |---|---|
 | `youtube_music.yk.src` ★ | YouTube Music: search, home, radio, artists, albums, streams (NewPipe Extractor + YouTube clients), sign-in |
 | `ykwim_lyrics.yk.fnt` ★ | Word-synced lyrics (Better Lyrics, Kugou, NetEase) and LRCLIB |
+| `spotify_links.yk.src` | Opens Spotify playlist, album and track links (played through YouTube Music) |
+| `lastfm.yk.evt` | Scrobbles to Last.fm (your own API key) |
 | `deezer.yk.src` | Deezer search and charts (played through YouTube Music) |
 | `radio_browser.yk.src` | Thousands of internet radios |
 | `listenbrainz.yk.evt` | Scrobbles to ListenBrainz |
