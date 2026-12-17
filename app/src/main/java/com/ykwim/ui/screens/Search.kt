@@ -100,7 +100,7 @@ fun SearchScreen(bottomPad: Dp, currentId: String?, onOpenAlbum: (Album) -> Unit
         val query = q.trim()
         if (query.isEmpty()) return
         // A pasted YouTube / YouTube Music link opens directly.
-        if (query.startsWith("http") && Repo.parseLink(query) != null) { com.ykwim.ui.Links.pending.value = query; s.query = ""; focus.clearFocus(); return }
+        if (query.startsWith("http") && (Repo.parseLink(query) != null || query.contains("metrolist.cc/listen"))) { com.ykwim.ui.Links.pending.value = query; s.query = ""; focus.clearFocus(); return }
         s.query = query; s.submitted = query; s.loading = true; s.error = null; suggestions = emptyList()
         s.history.remove(query); s.history.add(0, query); if (s.history.size > 15) s.history.removeAt(s.history.lastIndex)
         focus.clearFocus()

@@ -39,6 +39,7 @@
                 <data android:host="youtube.com" />
                 <data android:host="m.youtube.com" />
                 <data android:host="youtu.be" />
+                <data android:host="metrolist.cc" />
             </intent-filter>
             <!-- "Share to ykwim" from any app. -->
             <intent-filter>

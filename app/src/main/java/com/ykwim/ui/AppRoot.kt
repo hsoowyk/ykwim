@@ -104,6 +104,13 @@ fun AppRoot() {
     LaunchedEffect(link) {
         val raw = link ?: return@LaunchedEffect
         Links.pending.value = null
+        // Listen Together invite (Metrolist / SimpMusic / meofishes / ykwim).
+        if (raw.contains("metrolist.cc/listen") || raw.contains("code=") && !raw.contains("youtu")) {
+            com.ykwim.playback.Together.join(raw)
+            Toast.makeText(ctx, "Asking to join the room…", Toast.LENGTH_SHORT).show()
+            if (ui.current != null) { playerOpen = true; moreOpen = true }
+            return@LaunchedEffect
+        }
         when (val l = com.ykwim.data.Repo.parseLink(raw)) {
             is com.ykwim.data.Repo.Link.Track -> com.ykwim.data.Repo.song(l.id)?.let { PlayerConnection.radio(it); playerOpen = true }
                 ?: Toast.makeText(ctx, "Couldn't open that link", Toast.LENGTH_SHORT).show()

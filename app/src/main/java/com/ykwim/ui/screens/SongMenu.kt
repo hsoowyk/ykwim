@@ -156,6 +156,7 @@ fun SongMenuSheet(onArtist: (Artist) -> Unit) {
                         .putExtra(Intent.EXTRA_TEXT, "${song.title} — ${song.artist}\nhttps://music.youtube.com/watch?v=${song.id}"), null))
                     done()
                 }
+                if (com.ykwim.playback.Together.isGuest) Action(YkIcons.people, "Suggest to room", w) { com.ykwim.playback.Together.suggest(song); done("Sent to the host") }
                 Action(YkIcons.youtube, "Copy link", w) {
                     val cm = ctx.getSystemService(android.content.ClipboardManager::class.java)
                     cm.setPrimaryClip(android.content.ClipData.newPlainText("link", "https://music.youtube.com/watch?v=${song.id}"))

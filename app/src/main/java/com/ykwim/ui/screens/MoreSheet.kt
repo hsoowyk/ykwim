@@ -228,8 +228,9 @@ private fun TogetherPanel() {
     val ctx = LocalContext.current
     val room by Together.room.collectAsState()
     val r = room
-    if (r == null) {
+    if (r == null || r.code.isEmpty() && !r.connected) {
         var code by remember { mutableStateOf("") }
+        r?.status?.takeIf { it.isNotBlank() }?.let { Txt(it, size = 13.sp, weight = FontWeight.Bold, color = c.accent, maxLines = 3, modifier = Modifier.padding(bottom = 8.dp)) }
         NameField()
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.clip(RoundedCornerShape(18.dp)).background(c.accent).press { Together.host() }.padding(horizontal = 18.dp, vertical = 14.dp)) {
@@ -240,42 +241,69 @@ private fun TogetherPanel() {
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Box(Modifier.weight(1f).padding(vertical = 14.dp)) {
-                    if (code.isEmpty()) Txt("CODE", size = 14.sp, weight = FontWeight.Black, color = c.muted)
+                    if (code.isEmpty()) Txt("Code or link", size = 14.sp, weight = FontWeight.Black, color = c.muted)
                     BasicTextField(
-                        code, { code = it.uppercase().filter { ch -> ch.isLetterOrDigit() }.take(6) }, singleLine = true,
-                        textStyle = TextStyle(color = c.text, fontSize = 14.sp, fontWeight = FontWeight.Black, fontFamily = Nunito, letterSpacing = 2.sp),
+                        code, { code = it.trim().take(80) }, singleLine = true,
+                        textStyle = TextStyle(color = c.text, fontSize = 14.sp, fontWeight = FontWeight.Black, fontFamily = Nunito, letterSpacing = 1.sp),
                         cursorBrush = SolidColor(c.accent),
                         keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Characters),
                     )
                 }
-                Box(Modifier.clip(RoundedCornerShape(14.dp)).background(if (code.length == 6) c.accent else c.surface).press(enabled = code.length == 6) { Together.join(code) }.padding(horizontal = 12.dp, vertical = 10.dp)) {
-                    Txt("Join", size = 13.sp, weight = FontWeight.Black, color = if (code.length == 6) c.onAccent else c.muted)
+                val ok = code.length >= 4
+                Box(Modifier.clip(RoundedCornerShape(14.dp)).background(if (ok) c.accent else c.surface).press(enabled = ok) { Together.join(code) }.padding(horizontal = 12.dp, vertical = 10.dp)) {
+                    Txt("Join", size = 13.sp, weight = FontWeight.Black, color = if (ok) c.onAccent else c.muted)
                 }
             }
         }
-        Txt("Rooms use a free public relay. Only the song and timing are shared — anyone with the code can tune in.", size = 12.sp, color = c.muted, maxLines = 3, modifier = Modifier.padding(top = 8.dp))
-    } else {
-        Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp)).background(c.surfaceHigh).padding(16.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Column(Modifier.weight(1f)) {
-                    Txt(if (r.hosting) "You're hosting" else "Listening with ${r.hostName.ifBlank { "the host" }}", size = 13.sp, weight = FontWeight.Bold, color = c.textSoft)
-                    Txt(r.code, size = 30.sp, weight = FontWeight.Black, color = c.accent, letterSpacing = 4.sp)
-                }
-                Box(Modifier.size(10.dp).clip(CircleShape).background(if (r.connected) c.accent else c.muted))
+        Txt("Works with Metrolist, SimpMusic and meofishes rooms. Only the song, timing and your name are shared.", size = 12.sp, color = c.muted, maxLines = 3, modifier = Modifier.padding(top = 8.dp))
+        return
+    }
+    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp)).background(c.surfaceHigh).padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Txt(
+                    when { r.code.isEmpty() -> r.status; r.hosting -> "You're hosting"; else -> "Listening with ${r.hostName.ifBlank { "the host" }}" },
+                    size = 13.sp, weight = FontWeight.Bold, color = c.textSoft, maxLines = 2,
+                )
+                if (r.code.isNotEmpty()) Txt(r.code, size = 30.sp, weight = FontWeight.Black, color = c.accent, letterSpacing = 4.sp)
             }
-            Txt(
-                if (r.members.isEmpty()) "Nobody else here yet" else "With: " + r.members.values.joinToString(", "),
-                size = 13.sp, weight = FontWeight.Bold, color = c.textSoft, maxLines = 2,
-            )
-            Spacer(Modifier.height(12.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                if (r.hosting) Box(Modifier.clip(RoundedCornerShape(16.dp)).background(c.accent).press {
-                    ctx.startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain")
-                        .putExtra(Intent.EXTRA_TEXT, "Listen with me on ykwim — room code ${r.code}"), null))
-                }.padding(horizontal = 16.dp, vertical = 10.dp)) { Txt("Invite", size = 13.sp, weight = FontWeight.Black, color = c.onAccent) }
-                Box(Modifier.clip(RoundedCornerShape(16.dp)).background(c.surface).press { Together.leave() }.padding(horizontal = 16.dp, vertical = 10.dp)) {
-                    Txt("Leave", size = 13.sp, weight = FontWeight.Black)
+            Box(Modifier.size(10.dp).clip(CircleShape).background(if (r.connected) c.accent else c.muted))
+        }
+        if (r.code.isNotEmpty() && r.status.isNotBlank()) Txt(r.status, size = 12.sp, weight = FontWeight.Bold, color = c.accent, maxLines = 2)
+        if (r.users.isNotEmpty()) Txt(
+            r.users.joinToString(" · ") { (if (it.host) "★ " else "") + it.name + (if (!it.connected) " (away)" else "") },
+            size = 13.sp, weight = FontWeight.Bold, color = c.textSoft, maxLines = 3,
+        )
+        if (r.hosting && r.users.size <= 1 && r.code.isNotEmpty()) Txt("Nobody else here yet — send the invite.", size = 12.sp, color = c.muted)
+        // Host: people knocking.
+        r.pending.forEach { u ->
+            Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(c.accent.copy(alpha = 0.14f)).padding(start = 12.dp, end = 6.dp, top = 6.dp, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                Txt("${u.name} wants in", size = 13.sp, weight = FontWeight.ExtraBold, modifier = Modifier.weight(1f))
+                Pill("Let in", true) { Together.approve(u.id) }
+                Spacer(Modifier.width(6.dp))
+                Pill("No", false) { Together.reject(u.id) }
+            }
+        }
+        // Host: suggestions from listeners.
+        r.suggestions.forEach { sg ->
+            Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(c.surface).padding(start = 12.dp, end = 6.dp, top = 6.dp, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Txt(sg.song.title, size = 13.sp, weight = FontWeight.ExtraBold)
+                    Txt("suggested by ${sg.from}", size = 11.sp, weight = FontWeight.Bold, color = c.muted)
                 }
+                Pill("Play next", true) { Together.approveSuggestion(sg) }
+                Spacer(Modifier.width(6.dp))
+                Pill("✕", false) { Together.rejectSuggestion(sg) }
+            }
+        }
+        if (!r.hosting && r.code.isNotEmpty()) Txt("The host controls the music. Suggest songs from any song's ⋮ menu.", size = 12.sp, color = c.muted, maxLines = 2)
+        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            if (r.code.isNotEmpty()) Box(Modifier.clip(RoundedCornerShape(16.dp)).background(c.accent).press {
+                ctx.startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain")
+                    .putExtra(Intent.EXTRA_TEXT, "Listen with me — room ${r.code}\n${r.link}"), null))
+            }.padding(horizontal = 16.dp, vertical = 10.dp)) { Txt("Invite", size = 13.sp, weight = FontWeight.Black, color = c.onAccent) }
+            Box(Modifier.clip(RoundedCornerShape(16.dp)).background(c.surface).press { Together.leave() }.padding(horizontal = 16.dp, vertical = 10.dp)) {
+                Txt("Leave", size = 13.sp, weight = FontWeight.Black)
             }
         }
     }
