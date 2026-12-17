@@ -56,7 +56,7 @@ import com.ykwim.ui.theme.Yk
 fun AlbumScreen(album: Album, bottomPad: Dp, currentId: String?, onBack: () -> Unit) {
     val c = Yk.colors
     val ctx = androidx.compose.ui.platform.LocalContext.current
-    val page by produceState<Result<AlbumPage>?>(null, album.url) { value = runCatching { Repo.album(album.url) } }
+    val page by produceState<Result<AlbumPage>?>(null, album.url) { value = runCatching { if (album.url.startsWith("p:")) com.ykwim.plugins.Plugins.open(album.url) ?: error("Plugin couldn't open this") else Repo.album(album.url) } }
     var showDesc by remember { mutableStateOf(false) }
     val p = page?.getOrNull()
     val songs = p?.songs.orEmpty()

@@ -73,6 +73,7 @@ object SearchState {
     var error by mutableStateOf<String?>(null)
     val history = mutableListOf<String>()
     var filter by mutableStateOf(0)
+    var plugins by mutableStateOf<List<com.ykwim.plugins.PluginSection>>(emptyList())
     var page by mutableStateOf<Repo.Page?>(null)
     var pageKey by mutableStateOf("")
     var more by mutableStateOf(false)
@@ -104,6 +105,8 @@ fun SearchScreen(bottomPad: Dp, currentId: String?, onOpenAlbum: (Album) -> Unit
         s.query = query; s.submitted = query; s.loading = true; s.error = null; suggestions = emptyList()
         s.history.remove(query); s.history.add(0, query); if (s.history.size > 15) s.history.removeAt(s.history.lastIndex)
         focus.clearFocus()
+        s.plugins = emptyList()
+        scope.launch { s.plugins = com.ykwim.plugins.Plugins.search(query) }
         scope.launch {
             runCatching { Repo.search(query) }
                 .onSuccess { s.results = it }
@@ -183,7 +186,19 @@ fun SearchScreen(bottomPad: Dp, currentId: String?, onOpenAlbum: (Album) -> Unit
                             itemsIndexed(FILTERS) { i, (label, _) -> Pill(label, s.filter == i) { s.filter = i } }
                         }
                     }
-                    if (s.filter == 0) results(r, currentId, onOpenAlbum, onOpenArtist)
+                    if (s.filter == 0) {
+                        results(r, currentId, onOpenAlbum, onOpenArtist)
+                        // Sections from enabled source plugins (Deezer, Subsonic, radio…).
+                        s.plugins.forEach { sec ->
+                            if (sec.songs.isNotEmpty()) {
+                                item { SectionTitle(sec.title) }
+                                itemsIndexed(sec.songs.take(8), key = { i, x -> "p${sec.pluginId}$i" + x.id }) { i, x ->
+                                    SongBanner(x, { PlayerConnection.play(sec.songs, i) }, Modifier.padding(horizontal = 16.dp), highlight = x.id == currentId)
+                                }
+                            }
+                            albumRow(if (sec.songs.isEmpty()) sec.title else "${sec.title} · albums", sec.albums, Shapes.playlist, onOpenAlbum)
+                        }
+                    }
                     else {
                         val p = s.page
                         if (p == null) item { Txt("Looking…", size = 15.sp, color = c.muted, modifier = Modifier.padding(20.dp)) }

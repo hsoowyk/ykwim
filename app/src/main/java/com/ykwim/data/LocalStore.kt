@@ -35,6 +35,7 @@ object LocalStore {
         else listOf(song) + _favorites.value
         _favorites.value = list
         write("favorites", list)
+        com.ykwim.plugins.Plugins.emit("track.like", mapOf("track" to song, "liked" to isFavorite(song.id)))
     }
 
     fun clearHistory() { _history.value = emptyList(); write("history", emptyList()) }

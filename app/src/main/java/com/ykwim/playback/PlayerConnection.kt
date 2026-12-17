@@ -144,7 +144,7 @@ object PlayerConnection {
     fun setPlaying(on: Boolean) { controller?.let { if (on) it.play() else it.pause() } }
     fun next() { controller?.seekToNextMediaItem() }
     fun previous() { controller?.seekToPrevious() }
-    fun seekTo(ms: Long) { controller?.seekTo(ms); Together.onLocalSeek(ms) }
+    fun seekTo(ms: Long) { controller?.seekTo(ms); Together.onLocalSeek(ms); com.ykwim.plugins.Plugins.emit("playback.seek", mapOf("positionMs" to ms)) }
     fun skipTo(index: Int) { controller?.seekToDefaultPosition(index) }
     fun move(from: Int, to: Int) { controller?.moveMediaItem(from, to) }
     fun remove(index: Int) { controller?.removeMediaItem(index) }

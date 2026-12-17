@@ -79,6 +79,7 @@ object Lyrics {
         if (currentId != song.id) return
         _state.value = if (doc != null) {
             runCatching { cached.writeText(json.encodeToString(LyricsDoc.serializer(), doc)) }
+            com.ykwim.plugins.Plugins.emit("lyrics.found", mapOf("track" to song, "provider" to doc.source, "sync" to if (doc.wordSynced) "word" else if (doc.synced) "line" else "none"))
             LyricsState.Ready(doc)
         } else LyricsState.NotFound
     }
@@ -91,7 +92,7 @@ object Lyrics {
     private suspend fun fetch(song: Song): LyricsDoc? = coroutineScope {
         val q = Query(cleanTitle(song.title), cleanArtist(song.artist), song.durationSec)
         val enabled = Prefs.lyricsSources.value.split(',')
-        val jobs = sources.map { it.first }.filter { it in enabled }.map { key ->
+        val jobs = (sources + com.ykwim.plugins.Plugins.lyricSources()).map { it.first }.filter { it in enabled }.map { key ->
             key to async {
                 val t0 = System.currentTimeMillis()
                 val r = withTimeoutOrNull(9000) {

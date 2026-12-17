@@ -76,6 +76,7 @@ sealed interface Page {
     data object Stats : Page
     data object Logs : Page
     data object Blocked : Page
+    data object Plugins : Page
 }
 
 /** Links shared into the app (YouTube / YouTube Music URLs) waiting to be opened. */
@@ -156,10 +157,11 @@ fun AppRoot() {
                 Page.Login -> com.ykwim.ui.screens.LoginScreen { stack.removeAt(stack.lastIndex) }
                 Page.Playlists -> com.ykwim.ui.screens.PlaylistsScreen(bottomPad, { stack.removeAt(stack.lastIndex) }) { stack.add(Page.AlbumPage(it)) }
                 Page.Settings -> com.ykwim.ui.screens.SettingsScreen(bottomPad, onLogin = { stack.add(Page.Login) }, onDiscord = { stack.add(Page.DiscordLogin) },
-                    onLogs = { stack.add(Page.Logs) }, onBlocked = { stack.add(Page.Blocked) }, onStats = { stack.add(Page.Stats) }) { stack.removeAt(stack.lastIndex) }
+                    onPlugins = { stack.add(Page.Plugins) }, onLogs = { stack.add(Page.Logs) }, onBlocked = { stack.add(Page.Blocked) }, onStats = { stack.add(Page.Stats) }) { stack.removeAt(stack.lastIndex) }
                 is Page.LocalList -> com.ykwim.ui.screens.LocalPlaylistScreen(target.id, bottomPad, currentId) { stack.removeAt(stack.lastIndex) }
                 Page.Stats -> com.ykwim.ui.screens.StatsScreen(bottomPad) { stack.removeAt(stack.lastIndex) }
                 Page.Logs -> com.ykwim.ui.screens.LogsScreen(bottomPad) { stack.removeAt(stack.lastIndex) }
+                Page.Plugins -> com.ykwim.ui.screens.PluginsScreen(bottomPad) { stack.removeAt(stack.lastIndex) }
                 Page.Blocked -> com.ykwim.ui.screens.BlockedScreen(bottomPad) { stack.removeAt(stack.lastIndex) }
             }
         }

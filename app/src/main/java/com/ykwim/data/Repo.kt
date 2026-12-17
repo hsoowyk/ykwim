@@ -64,6 +64,7 @@ object Repo {
 
     /** Called from the player's loading thread: returns a playable audio URL for a video id. */
     fun resolveBlocking(id: String): String {
+        if (id.startsWith("p:")) return kotlinx.coroutines.runBlocking { com.ykwim.plugins.Plugins.resolve(id) } ?: error("plugin could not resolve $id")
         resolved[id]?.takeIf { it.expiresAt > System.currentTimeMillis() }?.let { return it.url }
         val info = com.ykwim.util.Log.timed("stream", "Resolve $id") { StreamInfo.getInfo(yt, "https://www.youtube.com/watch?v=$id") }
         val best = pickAudio(info.audioStreams) ?: run {

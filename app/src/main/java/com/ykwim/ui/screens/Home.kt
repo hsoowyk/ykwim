@@ -64,6 +64,7 @@ fun HomeScreen(bottomPad: androidx.compose.ui.unit.Dp, currentId: String?, onSet
     val capsule = remember(brain.log.size / 20) { com.ykwim.data.Brain.timeCapsule() }
     val onRepeat = remember(brain.stats.size, brain.log.size / 10) { com.ykwim.data.Brain.mostPlayed(12) }
     val forgotten = remember(brain.stats.size) { com.ykwim.data.Brain.forgotten(6) }
+    val pluginHome by androidx.compose.runtime.produceState(emptyList<com.ykwim.plugins.PluginSection>()) { value = com.ykwim.plugins.Plugins.home() }
     LazyColumn(
         Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.statusBars),
         contentPadding = PaddingValues(bottom = bottomPad),
@@ -143,6 +144,15 @@ fun HomeScreen(bottomPad: androidx.compose.ui.unit.Dp, currentId: String?, onSet
         if (feed.cultured.isNotEmpty()) {
             item { Spacer(Modifier.height(6.dp)); SectionTitle("Get cultured") }
             item { FeedRow(feed.cultured, onOpenAlbum, onOpenArtist) }
+        }
+        pluginHome.forEach { sec ->
+            item { Spacer(Modifier.height(6.dp)); SectionTitle(sec.title) }
+            if (sec.songs.isNotEmpty()) item {
+                LazyRow(contentPadding = PaddingValues(horizontal = 20.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    itemsIndexed(sec.songs, key = { i, s -> "ph$i" + s.id }) { i, s -> SmallCard(s) { PlayerConnection.play(sec.songs, i) } }
+                }
+            }
+            if (sec.albums.isNotEmpty()) item { FeedRow(sec.albums.map { com.ykwim.data.FeedItem.A(it) }, onOpenAlbum, onOpenArtist) }
         }
         if (feed.loading && quick.isEmpty()) item { Txt("Warming up your feed…", size = 15.sp, color = c.muted, modifier = Modifier.padding(20.dp)) }
         if (!feed.loading && feed.error != null && quick.isEmpty()) item { EmptyNote("Feed didn't load", feed.error ?: "") }

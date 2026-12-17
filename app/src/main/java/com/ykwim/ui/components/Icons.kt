@@ -81,6 +81,13 @@ object YkIcons {
     val playlistAdd = icon("M4 6h11M4 11h11M4 16h6", "M17 13v7M13.5 16.5h7")
     val artist = icon("M12 4a3.5 3.5 0 1 0 0 7a3.5 3.5 0 1 0 0-7z", "M5 20c.8-3.5 3.6-5.5 7-5.5s6.2 2 7 5.5")
     val pin = icon("M9 4h6l-1 5 3 3v1.5H7V12l3-3z", "M12 13.5V20")
+    // plugins
+    val plugin = icon("M9 3v5M15 3v5", "M6 8h12v3a6 6 0 0 1-12 0z", "M12 17v4")
+    val link = icon("M10 14a4.5 4.5 0 0 0 6.4 0l3-3a4.5 4.5 0 0 0-6.4-6.4l-1 1", "M14 10a4.5 4.5 0 0 0-6.4 0l-3 3a4.5 4.5 0 0 0 6.4 6.4l1-1")
+    val file = icon("M6 3.5h8l4.5 4.5v12.5H6z", "M14 3.5V8h4.5")
+    val trash = icon("M4.5 7h15", "M9.5 7V4.5h5V7", "M6.5 7l1 13h9l1-13", "M10.5 11v5.5M13.5 11v5.5")
+    val log = icon("M5 4.5h14v15H5z", "M8.5 9h7M8.5 12h7M8.5 15h4")
+    val store = icon("M4 9.5l1.5-5h13l1.5 5", "M4 9.5h16v1a2.7 2.7 0 0 1-5.3 0 2.7 2.7 0 0 1-5.4 0 2.7 2.7 0 0 1-5.3 0z", "M5.5 13v6.5h13V13")
 }
 
 @Composable

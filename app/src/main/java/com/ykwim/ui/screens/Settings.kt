@@ -86,7 +86,7 @@ private fun <T> Pref<T>.v(): T = state.collectAsState().value
 @Composable
 fun SettingsScreen(
     bottomPad: Dp, onLogin: () -> Unit, onDiscord: () -> Unit,
-    onLogs: () -> Unit = {}, onBlocked: () -> Unit = {}, onStats: () -> Unit = {}, onBack: () -> Unit,
+    onPlugins: () -> Unit = {}, onLogs: () -> Unit = {}, onBlocked: () -> Unit = {}, onStats: () -> Unit = {}, onBack: () -> Unit,
 ) {
     val c = Yk.colors
     var cat by rememberSaveable { mutableIntStateOf(0) }
@@ -119,7 +119,7 @@ fun SettingsScreen(
                     Cat.Audio -> AudioSettings()
                     Cat.Storage -> StorageSettings()
                     Cat.Account -> AccountSettings(onLogin, onDiscord)
-                    Cat.Dev -> DevSettings(onLogs)
+                    Cat.Dev -> DevSettings(onLogs, onPlugins)
                 }
             }
         }
@@ -149,7 +149,7 @@ private fun LookSettings() {
         }
     }
     SettingCard("Theme") {
-        Segmented(listOf("System", "Dark", "Light"), Prefs.theme.v()) { Prefs.theme.set(it) }
+        Segmented(listOf("System", "Dark", "Light"), Prefs.theme.v()) { Prefs.theme.set(it); com.ykwim.plugins.Plugins.emit("theme.change", mapOf("theme" to listOf("system", "dark", "light")[it])) }
         SwitchRow("Pure black", "OLED-friendly dark background", Prefs.pureBlack.v()) { Prefs.pureBlack.set(it) }
     }
     SettingCard("Accent") {
@@ -201,10 +201,11 @@ private fun LyricsSettings() {
     }
     SettingCard("Sources (tap to toggle)") {
         val enabled = Prefs.lyricsSources.v().split(',').filter { it.isNotBlank() }
-        com.ykwim.lyrics.Lyrics.sources.forEach { (key, name) ->
+        val all = com.ykwim.lyrics.Lyrics.sources + com.ykwim.plugins.Plugins.lyricSources()
+        all.forEach { (key, name) ->
             SwitchRow(name, null, key in enabled) { on ->
                 val list = if (on) enabled + key else enabled - key
-                Prefs.lyricsSources.set(com.ykwim.lyrics.Lyrics.sources.map { it.first }.filter { it in list }.joinToString(","))
+                Prefs.lyricsSources.set(all.map { it.first }.filter { it in list }.joinToString(","))
             }
         }
     }
@@ -316,8 +317,13 @@ private fun AccountSettings(onLogin: () -> Unit, onDiscord: () -> Unit) {
 }
 
 @Composable
-private fun DevSettings(onLogs: () -> Unit) {
+private fun DevSettings(onLogs: () -> Unit, onPlugins: () -> Unit) {
     val ctx = LocalContext.current
+    SettingCard("Plugins") {
+        val list by com.ykwim.plugins.Plugins.plugins.collectAsState()
+        com.ykwim.plugins.Plugins.state.collectAsState().value
+        SettingRow("Plugins", "${list.size} installed · ${list.count { com.ykwim.plugins.Plugins.isEnabled(it.id) }} on · meofishes-compatible sources, lyrics, covers and scrobblers", onClick = onPlugins)
+    }
     SettingCard("Diagnostics") {
         val v by com.ykwim.util.Log.version.collectAsState()
         val problems = remember(v) { com.ykwim.util.Log.entries().count { it.level >= com.ykwim.util.Log.Level.W } }

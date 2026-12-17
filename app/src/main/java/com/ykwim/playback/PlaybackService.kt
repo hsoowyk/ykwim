@@ -121,7 +121,13 @@ class PlaybackService : MediaSessionService() {
         player.addListener(object : Player.Listener {
             private var bufferingSince = 0L
             override fun onAudioSessionIdChanged(audioSessionId: Int) { Eq.attach(audioSessionId) }
-            override fun onTimelineChanged(timeline: androidx.media3.common.Timeline, reason: Int) { saveQueueSoon() }
+            override fun onTimelineChanged(timeline: androidx.media3.common.Timeline, reason: Int) {
+                saveQueueSoon()
+                com.ykwim.plugins.Plugins.emit("queue.change", mapOf("size" to player.mediaItemCount, "index" to player.currentMediaItemIndex))
+            }
+            override fun onIsPlayingChanged(isPlaying: Boolean) {
+                if (player.playbackState == Player.STATE_READY) com.ykwim.plugins.Plugins.emit(if (isPlaying) "playback.resume" else "playback.pause", mapOf("track" to player.currentMediaItem?.toSong(), "positionMs" to player.currentPosition))
+            }
             override fun onPositionDiscontinuity(oldPosition: Player.PositionInfo, newPosition: Player.PositionInfo, reason: Int) {
                 // A user seek to the next song ("skip") arrives here before the transition.
                 if (reason == Player.DISCONTINUITY_REASON_SEEK && oldPosition.mediaItemIndex != newPosition.mediaItemIndex) userSkip = true
@@ -145,6 +151,7 @@ class PlaybackService : MediaSessionService() {
             override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
                 // Close out the song that just stopped being current.
                 lastItem?.let { prev ->
+                    com.ykwim.plugins.Plugins.emit("track.end", mapOf("track" to prev.toSong(), "positionMs" to listenedMs))
                     if (!Prefs.privateSession.value) com.ykwim.data.Brain.record(prev.toSong(), listenedMs, lastDurationMs, userSkip && reason == Player.MEDIA_ITEM_TRANSITION_REASON_SEEK)
                 }
                 lastItem = mediaItem; listenedMs = 0; userSkip = false
@@ -157,6 +164,7 @@ class PlaybackService : MediaSessionService() {
                 mediaItem ?: return
                 applySongSettings(player, mediaItem.mediaId)
                 updateLikeButton()
+                if (!Prefs.privateSession.value) com.ykwim.plugins.Plugins.emit("track.start", mapOf("track" to mediaItem.toSong()))
                 com.ykwim.util.Log.i("play", "▶ ${mediaItem.mediaMetadata.title} — ${mediaItem.mediaMetadata.artist} [${mediaItem.mediaId}] (${listOf("repeat", "auto", "seek", "playlist")[reason.coerceIn(0, 3)]})")
                 if (!Prefs.privateSession.value) LocalStore.addToHistory(mediaItem.toSong())
                 if (Prefs.autoRadio.value && player.mediaItemCount - player.currentMediaItemIndex <= 2) extendRadio(player, mediaItem.mediaId)

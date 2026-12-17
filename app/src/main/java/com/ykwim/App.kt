@@ -26,6 +26,7 @@ class App : Application(), SingletonImageLoader.Factory {
         com.ykwim.lyrics.Lyrics.init(this)
         com.ykwim.playback.Downloads.init(this)
         com.ykwim.playback.Discord.init(this)
+        com.ykwim.plugins.Plugins.init(this)
         val country = Locale.getDefault().country.ifBlank { "US" }
         NewPipe.init(NewPipeDownloader, Localization("en", country), ContentCountry(country))
     }
