@@ -89,7 +89,7 @@ fun AppRoot() {
     if (!setupDone) { com.ykwim.ui.screens.SetupScreen { }; return }
     val c = Yk.colors
     val ui by PlayerConnection.ui.collectAsState()
-    var tab by rememberSaveable { mutableStateOf(Tab.Home) }
+    var tab by rememberSaveable { mutableStateOf(Tab.entries.getOrElse(com.ykwim.data.Prefs.startTab.value) { Tab.Home }) }
     val stack = remember { mutableStateListOf<Page>() }
     var playerOpen by rememberSaveable { mutableStateOf(false) }
     var queueOpen by rememberSaveable { mutableStateOf(false) }

@@ -26,6 +26,11 @@ object Prefs {
     val spinSeconds = pref("spinSeconds", 14f)    // seconds per full turn of the disc
     val reactiveBg = pref("reactiveBg", true)
     val pureBlack = pref("pureBlack", false)
+    val materialYou = pref("materialYou", false)  // wallpaper colors (Android 12+)
+    val uiScale = pref("uiScale", 1f)             // 0.8 … 1.2: sizes and margins
+    val startTab = pref("startTab", 0)            // 0 Home, 1 Library, 2 Search
+    val homeHidden = pref("homeHidden", "")       // comma-separated HomeShelf keys
+    val squareCovers = pref("squareCovers", false) // song covers as rounded squares instead of discs
     val palette = pref("palette", 0)              // Palettes (0 = ykwim)
     val name = pref("name", "")                   // for the greeting
     val setupDone = pref("setupDone", false)      // first-run plugin setup answered

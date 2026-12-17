@@ -45,6 +45,13 @@ object LocalStore {
         _favorites.value = favorites; write("favorites", favorites)
     }
 
+    /** Adds songs from another app without dropping what is already here. */
+    fun merge(history: List<Song>, favorites: List<Song>) {
+        val h = (_history.value + history).distinctBy { it.id }.take(40)
+        val f = (_favorites.value + favorites).distinctBy { it.id }
+        restore(h, f)
+    }
+
     private fun read(key: String): List<Song> =
         prefs.getString(key, null)?.let { runCatching { json.decodeFromString<List<Song>>(it) }.getOrNull() }.orEmpty()
 

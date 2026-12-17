@@ -101,6 +101,23 @@ object Brain {
 
     fun stat(id: String): Stat? = _data.value.stats[id]
 
+    /** Adds another app's history (Metrolist import): counts add up, nothing is replaced. */
+    fun merge(other: BrainData) = edit { d ->
+        val stats = d.stats.toMutableMap()
+        other.stats.forEach { (id, s) ->
+            val o = stats[id]
+            stats[id] = if (o == null) s else Stat(o.plays + s.plays, o.skips + s.skips, o.ms + s.ms,
+                listOf(o.first, s.first).filter { it > 0 }.minOrNull() ?: 0, maxOf(o.last, s.last))
+        }
+        d.copy(
+            stats = stats,
+            songs = other.songs + d.songs,
+            log = (d.log + other.log).distinctBy { it.id to it.at }.sortedBy { it.at }.takeLast(6000),
+            playlists = d.playlists + other.playlists.filter { p -> d.playlists.none { it.name == p.name && it.songs.size == p.songs.size } },
+            searches = (d.searches + other.searches).distinct().take(20),
+        )
+    }
+
     // ── Hide / block ─────────────────────────────────────────────────────────
 
     fun isHidden(id: String) = id in _data.value.hidden

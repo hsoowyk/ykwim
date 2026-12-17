@@ -46,9 +46,18 @@ import com.ykwim.ui.theme.Shapes
 import com.ykwim.ui.theme.Yk
 import java.util.Calendar
 
+/** Home shelves the user can hide (Settings → Home). */
+val HomeShelves = listOf(
+    "quick" to "Just like you", "again" to "One more time", "capsule" to "Time capsule", "repeat" to "On repeat",
+    "forgotten" to "You used to love these", "stylish" to "Stylish like you", "refine" to "Refine your taste", "cultured" to "Get cultured (charts)",
+)
+
 @Composable
 fun HomeScreen(bottomPad: androidx.compose.ui.unit.Dp, currentId: String?, onSettings: () -> Unit, onOpenAlbum: (com.ykwim.data.Album) -> Unit, onOpenArtist: (com.ykwim.data.Artist) -> Unit) {
     val c = Yk.colors
+    val hiddenCsv by com.ykwim.data.Prefs.homeHidden.state.collectAsState()
+    val hidden = remember(hiddenCsv) { hiddenCsv.split(',').filter { it.isNotBlank() }.toSet() }
+    fun shown(key: String) = key !in hidden
     val history by LocalStore.history.collectAsState()
     val feed by com.ykwim.data.Feed.home.collectAsState()
     val me by com.ykwim.data.Account.me.collectAsState()
@@ -103,7 +112,7 @@ fun HomeScreen(bottomPad: androidx.compose.ui.unit.Dp, currentId: String?, onSet
             }
         }
         val quick = feed.justLikeYou.ifEmpty { history.take(12) }
-        if (quick.isNotEmpty()) {
+        if (shown("quick") && quick.isNotEmpty()) {
             item { SectionTitle("Just like you") }
             item {
                 LazyRow(contentPadding = PaddingValues(horizontal = 20.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -112,14 +121,14 @@ fun HomeScreen(bottomPad: androidx.compose.ui.unit.Dp, currentId: String?, onSet
             }
         }
         val again = feed.oneMoreTime.filterIsInstance<com.ykwim.data.FeedItem.S>().map { it.song }.ifEmpty { history.take(8) }
-        if (again.isNotEmpty()) {
+        if (shown("again") && again.isNotEmpty()) {
             item { Spacer(Modifier.height(6.dp)); SectionTitle("One more time") }
             itemsIndexed(again.take(6), key = { _, s -> "h" + s.id }) { i, s ->
                 SongBanner(s, { PlayerConnection.play(again, i) }, Modifier.padding(horizontal = 16.dp), highlight = s.id == currentId)
             }
         }
         // On-device shelves from the listening brain.
-        if (capsule.second.isNotEmpty()) {
+        if (shown("capsule") && capsule.second.isNotEmpty()) {
             item { Spacer(Modifier.height(6.dp)); SectionTitle("⏳ " + capsule.first) }
             item {
                 LazyRow(contentPadding = PaddingValues(horizontal = 20.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -127,7 +136,7 @@ fun HomeScreen(bottomPad: androidx.compose.ui.unit.Dp, currentId: String?, onSet
                 }
             }
         }
-        if (onRepeat.size >= 4) {
+        if (shown("repeat") && onRepeat.size >= 4) {
             item { Spacer(Modifier.height(6.dp)); SectionTitle("On repeat") }
             item {
                 LazyRow(contentPadding = PaddingValues(horizontal = 20.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -135,7 +144,7 @@ fun HomeScreen(bottomPad: androidx.compose.ui.unit.Dp, currentId: String?, onSet
                 }
             }
         }
-        if (forgotten.isNotEmpty()) {
+        if (shown("forgotten") && forgotten.isNotEmpty()) {
             item { Spacer(Modifier.height(6.dp)); SectionTitle("You used to love these") }
             itemsIndexed(forgotten, key = { _, s -> "f" + s.id }) { i, s ->
                 SongBanner(s, { PlayerConnection.play(forgotten, i) }, Modifier.padding(horizontal = 16.dp), highlight = s.id == currentId)
@@ -143,18 +152,18 @@ fun HomeScreen(bottomPad: androidx.compose.ui.unit.Dp, currentId: String?, onSet
         }
         val againOther = feed.oneMoreTime.filter { it !is com.ykwim.data.FeedItem.S }
         if (againOther.isNotEmpty()) item { FeedRow(againOther, onOpenAlbum, onOpenArtist) }
-        if (feed.stylish.isNotEmpty()) {
+        if (shown("stylish") && feed.stylish.isNotEmpty()) {
             item { Spacer(Modifier.height(6.dp)); SectionTitle("Stylish like you") }
             item { FeedRow(feed.stylish.map { com.ykwim.data.FeedItem.R(it) }, onOpenAlbum, onOpenArtist) }
         }
-        if (feed.refine.isNotEmpty()) {
+        if (shown("refine") && feed.refine.isNotEmpty()) {
             item { Spacer(Modifier.height(6.dp)); SectionTitle("Refine your taste") }
             feed.refine.take(6).forEach { shelf ->
                 item { Txt(shelf.title, size = 14.sp, weight = FontWeight.ExtraBold, color = c.muted, modifier = Modifier.padding(horizontal = 20.dp)) }
                 item { FeedRow(shelf.items, onOpenAlbum, onOpenArtist) }
             }
         }
-        if (feed.cultured.isNotEmpty()) {
+        if (shown("cultured") && feed.cultured.isNotEmpty()) {
             item { Spacer(Modifier.height(6.dp)); SectionTitle("Get cultured") }
             item { FeedRow(feed.cultured, onOpenAlbum, onOpenArtist) }
         }

@@ -29,6 +29,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.composed
 import androidx.compose.ui.graphics.FilterQuality
+import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -112,16 +113,22 @@ fun SectionTitle(text: String, modifier: Modifier = Modifier) {
 }
 
 /**
- * "Blur" for free: decode the picture at a few pixels and let the GPU stretch it with
- * bilinear filtering. No RenderEffect, no offscreen pass, and the bitmap is ~2 KB.
+ * Blurred cover. Android 12+: a small decode (128 px) through a real GPU blur, smooth at any
+ * size. Older phones: a tiny decode stretched with bilinear filtering (no offscreen pass).
  */
 @Composable
 fun BlurImage(url: String, modifier: Modifier = Modifier, alpha: Float = 1f, px: Int = 20) {
     val ctx = LocalPlatformContext.current
-    val req = remember(url, px) {
-        ImageRequest.Builder(ctx).data(url).size(px).precision(Precision.EXACT).memoryCacheKey("$url#blur$px").build()
+    val real = android.os.Build.VERSION.SDK_INT >= 31
+    val size = if (real) 128 else maxOf(px, 32)
+    val req = remember(url, size) {
+        ImageRequest.Builder(ctx).data(url).size(size).precision(Precision.EXACT).memoryCacheKey("$url#blur$size").build()
     }
-    AsyncImage(req, null, modifier, contentScale = ContentScale.Crop, alpha = alpha, filterQuality = FilterQuality.Low)
+    AsyncImage(
+        req, null,
+        if (real) modifier.blur(18.dp, androidx.compose.ui.draw.BlurredEdgeTreatment.Rectangle) else modifier,
+        contentScale = ContentScale.Crop, alpha = alpha, filterQuality = if (real) FilterQuality.Medium else FilterQuality.Low,
+    )
 }
 
 /** A song shown as a banner: blurred cover glow behind, round cover, title and artist. */

@@ -1,5 +1,6 @@
 package com.ykwim.playback
 
+import coil3.request.allowHardware
 import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
@@ -145,6 +146,7 @@ class PlaybackService : MediaSessionService() {
                 com.ykwim.plugins.Plugins.emit("queue.change", mapOf("size" to player.mediaItemCount, "index" to player.currentMediaItemIndex))
             }
             override fun onIsPlayingChanged(isPlaying: Boolean) {
+                widget(player, cover = false)
                 if (player.playbackState == Player.STATE_READY) com.ykwim.plugins.Plugins.emit(if (isPlaying) "playback.resume" else "playback.pause", mapOf("track" to player.currentMediaItem?.toSong(), "positionMs" to player.currentPosition))
             }
             override fun onPositionDiscontinuity(oldPosition: Player.PositionInfo, newPosition: Player.PositionInfo, reason: Int) {
@@ -198,6 +200,7 @@ class PlaybackService : MediaSessionService() {
                     if (Prefs.sponsorBlock.value) scope.launch { val seg = SponsorBlock.segments(id); if (player.currentMediaItem?.mediaId == id) { segments = seg; if (seg.isNotEmpty()) com.ykwim.util.Log.i("sponsor", "${seg.size} parts without music in $id") } }
                 }
                 prefetchNext(player)
+                widget(player, cover = true)
                 lastDurationMs = mediaItem?.mediaMetadata?.extras?.getLong("dur")?.times(1000) ?: 0
                 if (reason == Player.MEDIA_ITEM_TRANSITION_REASON_REPEAT && RepeatN.left.value > 0) {
                     RepeatN.left.value -= 1
@@ -271,6 +274,7 @@ class PlaybackService : MediaSessionService() {
                 ramp(player, 0f, 250) { super.pause(); fadeVol = 1f }
             }
         }
+        NowWidget.player = fading
         session = MediaSession.Builder(this, fading)
             .setSessionActivity(open)
             .setMediaButtonPreferences(listOf(likeButton()))
@@ -341,12 +345,28 @@ class PlaybackService : MediaSessionService() {
     // ── SponsorBlock segments of the current song ──
     @Volatile private var segments: List<LongRange> = emptyList()
 
+    /** Keeps the home-screen widget in step: text and button now, the cover once it loads. */
+    private fun widget(player: ExoPlayer, cover: Boolean) {
+        val item = player.currentMediaItem
+        val md = item?.mediaMetadata
+        NowWidget.update(this, md?.title?.toString(), md?.artist?.toString(), player.isPlaying || player.playWhenReady && player.playbackState == Player.STATE_BUFFERING)
+        val url = md?.artworkUri?.toString() ?: return
+        if (!cover) return
+        NowWidget.update(this, md.title?.toString(), md.artist?.toString(), player.playWhenReady, cover = null)
+        scope.launch {
+            val r = coil3.SingletonImageLoader.get(this@PlaybackService).execute(
+                coil3.request.ImageRequest.Builder(this@PlaybackService).data(url).size(192).allowHardware(false).build()
+            )
+            val bmp = (r as? coil3.request.SuccessResult)?.image?.let { (it as? coil3.BitmapImage)?.bitmap }
+            if (player.currentMediaItem?.mediaId == item.mediaId) NowWidget.update(this@PlaybackService, md.title?.toString(), md.artist?.toString(), player.playWhenReady, cover = bmp)
+        }
+    }
+
     /** The next song's stream is resolved ahead of time, so it starts instantly. */
     private fun prefetchNext(player: ExoPlayer) {
         val i = player.nextMediaItemIndex.takeIf { it != C.INDEX_UNSET } ?: return
         val id = player.getMediaItemAt(i).mediaId
-        if (id.startsWith("p:")) return
-        scope.launch(Dispatchers.IO) { delay(4000); runCatching { Repo.resolveStream(id) } }
+        scope.launch(Dispatchers.IO) { delay(1500); runCatching { Repo.resolveStream(id) } }
     }
 
     /** meofishes smart shuffle: the same artist doesn't play twice in a row when it can be avoided. */
@@ -460,6 +480,8 @@ class PlaybackService : MediaSessionService() {
     }
 
     override fun onDestroy() {
+        NowWidget.player = null
+        NowWidget.update(this, player?.currentMediaItem?.mediaMetadata?.title?.toString(), player?.currentMediaItem?.mediaMetadata?.artist?.toString(), false)
         saveQueueNow()
         Eq.release()
         scope.cancel()

@@ -6,6 +6,8 @@ import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.staticCompositionLocalOf
@@ -58,7 +60,8 @@ val Condensed = FontFamily(Font(R.font.barlow_condensed_semibold, FontWeight.Sem
 
 /** The shape language: every kind of thing has its own silhouette. */
 object Shapes {
-    val song = CircleShape
+    private val squircle = RoundedCornerShape(14.dp)
+    val song: androidx.compose.ui.graphics.Shape get() = if (com.ykwim.data.Prefs.squareCovers.value) squircle else CircleShape
     val album = RoundedCornerShape(1.dp)
     val playlist = RoundedCornerShape(12.dp)
     val video = RoundedCornerShape(8.dp)
@@ -92,11 +95,37 @@ fun YkTheme(content: @Composable () -> Unit) {
     val accentIx by com.ykwim.data.Prefs.accent.state.collectAsState()
     val pure by com.ykwim.data.Prefs.pureBlack.state.collectAsState()
     val paletteIx by com.ykwim.data.Prefs.palette.state.collectAsState()
-    Palettes.getOrNull(paletteIx)?.second?.let { CompositionLocalProvider(LocalColors provides it, content = content); return }
+    val you by com.ykwim.data.Prefs.materialYou.state.collectAsState()
+    val scale by com.ykwim.data.Prefs.uiScale.state.collectAsState()
+    val ctx = androidx.compose.ui.platform.LocalContext.current
     val dark = when (mode) { 1 -> true; 2 -> false; else -> isSystemInDarkTheme() }
-    val (ad, al, a2) = Accents[accentIx.coerceIn(0, Accents.lastIndex)]
-    val base = if (dark) DarkColors else LightColors
-    var colors = base.copy(accent = if (dark) ad else al, accent2 = a2)
-    if (dark && pure) colors = colors.copy(bg = Color.Black, surface = Color(0xFF151214), surfaceHigh = Color(0xFF241F21))
-    CompositionLocalProvider(LocalColors provides colors, content = content)
+    val colors = Palettes.getOrNull(paletteIx)?.second?.takeIf { paletteIx != 0 } ?: run {
+        val dyn = if (you && android.os.Build.VERSION.SDK_INT >= 31) dynamicColors(ctx, dark) else null
+        val (ad, al, a2) = Accents[accentIx.coerceIn(0, Accents.lastIndex)]
+        var c = dyn ?: (if (dark) DarkColors else LightColors).copy(accent = if (dark) ad else al, accent2 = a2)
+        // AMOLED: true black behind everything, surfaces just lifted off it.
+        if (dark && pure) c = c.copy(bg = Color.Black, surface = lerp(Color.Black, c.surface, 0.55f), surfaceHigh = lerp(Color.Black, c.surfaceHigh, 0.7f))
+        c
+    }
+    val density = androidx.compose.ui.platform.LocalDensity.current
+    val scaled = remember(density, scale) { androidx.compose.ui.unit.Density(density.density * scale.coerceIn(0.7f, 1.3f), density.fontScale) }
+    CompositionLocalProvider(LocalColors provides colors, androidx.compose.ui.platform.LocalDensity provides scaled, content = content)
+}
+
+/**
+ * Material You: the whole palette from the wallpaper's tonal palettes (Material 3 roles —
+ * neutral for backgrounds and text, primary for the accent, tertiary for the second accent).
+ */
+@androidx.annotation.RequiresApi(31)
+private fun dynamicColors(ctx: android.content.Context, dark: Boolean): YkColors {
+    fun c(id: Int) = Color(ctx.getColor(id))
+    return if (dark) YkColors(
+        bg = c(android.R.color.system_neutral1_900), surface = c(android.R.color.system_neutral2_800), surfaceHigh = c(android.R.color.system_neutral2_700),
+        text = c(android.R.color.system_neutral1_50), textSoft = c(android.R.color.system_neutral1_100), muted = c(android.R.color.system_neutral2_200),
+        accent = c(android.R.color.system_accent1_200), accent2 = c(android.R.color.system_accent3_200), onAccent = c(android.R.color.system_accent1_800), dark = true,
+    ) else YkColors(
+        bg = c(android.R.color.system_neutral1_10), surface = c(android.R.color.system_neutral2_50), surfaceHigh = c(android.R.color.system_neutral2_100),
+        text = c(android.R.color.system_neutral1_900), textSoft = c(android.R.color.system_neutral1_800), muted = c(android.R.color.system_neutral2_600),
+        accent = c(android.R.color.system_accent1_600), accent2 = c(android.R.color.system_accent3_500), onAccent = c(android.R.color.system_accent1_0), dark = false,
+    )
 }

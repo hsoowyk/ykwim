@@ -174,9 +174,24 @@ private fun LookSettings() {
     }
     if (Prefs.palette.v() == 0) SettingCard("Theme") {
         Segmented(listOf("System", "Dark", "Light"), Prefs.theme.v()) { Prefs.theme.set(it); com.ykwim.plugins.Plugins.emit("theme.change", mapOf("theme" to listOf("system", "dark", "light")[it])) }
-        SwitchRow("Pure black", "OLED-friendly dark background", Prefs.pureBlack.v()) { Prefs.pureBlack.set(it) }
+        if (android.os.Build.VERSION.SDK_INT >= 31) SwitchRow("Material You", "Colors from your wallpaper", Prefs.materialYou.v()) { Prefs.materialYou.set(it) }
+        SwitchRow("AMOLED black", "True black background in dark mode (works with Material You too)", Prefs.pureBlack.v()) { Prefs.pureBlack.set(it) }
     }
-    if (Prefs.palette.v() == 0) SettingCard("Accent") {
+    SettingCard("Layout") {
+        Txt("Start on", size = 13.sp, weight = FontWeight.Bold, color = c.muted)
+        Segmented(listOf("Home", "Library", "Search"), Prefs.startTab.v()) { Prefs.startTab.set(it) }
+        SwitchRow("Square covers", "Song covers as rounded squares instead of discs", Prefs.squareCovers.v()) { Prefs.squareCovers.set(it) }
+        Txt("Home shelves", size = 13.sp, weight = FontWeight.Bold, color = c.muted, modifier = Modifier.padding(top = 8.dp))
+        val hidden = Prefs.homeHidden.v().split(',').filter { it.isNotBlank() }.toSet()
+        HomeShelves.forEach { (key, label) ->
+            SwitchRow(label, null, key !in hidden) { on -> Prefs.homeHidden.set((if (on) hidden - key else hidden + key).joinToString(",")) }
+        }
+    }
+    SettingCard("Interface size") {
+        SliderRow("Size", Prefs.uiScale.v(), 0.75f..1.2f, 0.05f, { "${(it * 100).toInt()}%" }) { Prefs.uiScale.set(it) }
+        Txt("Smaller makes margins, covers and text more compact.", size = 12.sp, weight = FontWeight.SemiBold, color = c.muted, maxLines = 2)
+    }
+    if (Prefs.palette.v() == 0 && !(Prefs.materialYou.v() && android.os.Build.VERSION.SDK_INT >= 31)) SettingCard("Accent") {
         Row(Modifier.padding(vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             val sel = Prefs.accent.v()
             Accents.forEachIndexed { i, (d, l, _) ->
@@ -352,12 +367,22 @@ private fun AccountSettings(onLogin: () -> Unit, onDiscord: () -> Unit) {
                 .onFailure { Toast.makeText(ctx, "Restore failed: ${it.message}", Toast.LENGTH_LONG).show() }
         }
     }
-    SettingCard("YouTube account") {
+    val importMt = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        uri ?: return@rememberLauncherForActivityResult
+        Toast.makeText(ctx, "Importing…", Toast.LENGTH_SHORT).show()
+        scope.launch {
+            runCatching { com.ykwim.data.Metrolist.import(ctx, uri) }
+                .onSuccess { Toast.makeText(ctx, "Imported ${it.liked} likes, ${it.plays} plays and ${it.playlists} playlists", Toast.LENGTH_LONG).show() }
+                .onFailure { Toast.makeText(ctx, "Import failed: ${it.message}", Toast.LENGTH_LONG).show() }
+        }
+    }
+    val loginPlugin = remember(com.ykwim.plugins.Plugins.plugins.collectAsState().value) { com.ykwim.data.Account.loginPlugin() }
+    if (loginPlugin != null) SettingCard("Account · ${loginPlugin.name}") {
         val me by com.ykwim.data.Account.me.collectAsState()
         val cookie by com.ykwim.data.Account.cookie.collectAsState()
-        if (cookie == null) SettingRow("Sign in with Google", "Your feed, likes and playlists", onClick = onLogin)
+        if (cookie == null) SettingRow(loginPlugin.manifest.login?.label ?: "Sign in", "Your feed, likes and playlists", onClick = onLogin)
         else {
-            SettingRow("Signed in", me?.name ?: "YouTube Music")
+            SettingRow("Signed in", me?.name ?: loginPlugin.name)
             SettingRow("Sign out", "Forget the account on this phone", onClick = { com.ykwim.data.Account.signOut() })
         }
     }
@@ -377,6 +402,7 @@ private fun AccountSettings(onLogin: () -> Unit, onDiscord: () -> Unit) {
             save.launch("ykwim-" + SimpleDateFormat("yyyyMMdd", Locale.US).format(Date()) + ".json")
         })
         SettingRow("Restore", "Load a ykwim backup file", onClick = { open.launch(arrayOf("application/json", "*/*")) })
+        SettingRow("Import from Metrolist", "Likes, history, play counts, playlists and searches from a Metrolist / InnerTune / OuterTune backup", onClick = { importMt.launch(arrayOf("*/*")) })
     }
 }
 
