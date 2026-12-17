@@ -15,7 +15,7 @@ import kotlinx.serialization.json.doubleOrNull
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.put
 
-/** One JSON file with settings, favorites and history. */
+/** One JSON file with settings, favorites, history, playlists and listening stats. */
 object Backup {
     private val json = Json { ignoreUnknownKeys = true; prettyPrint = true }
 
@@ -27,6 +27,8 @@ object Backup {
             }))
             put("favorites", json.encodeToJsonElement(kotlinx.serialization.builtins.ListSerializer(Song.serializer()), LocalStore.favorites.value))
             put("history", json.encodeToJsonElement(kotlinx.serialization.builtins.ListSerializer(Song.serializer()), LocalStore.history.value))
+            // Stats, playlists, hidden songs, blocked artists, per-song memory.
+            put("brain", json.parseToJsonElement(Brain.export()))
         }
         context.contentResolver.openOutputStream(uri, "wt")!!.use { it.write(json.encodeToString(JsonElement.serializer(), root).toByteArray()) }
     }
@@ -49,6 +51,7 @@ object Backup {
         withContext(Dispatchers.Main) {
             Prefs.import(prefs)
             LocalStore.restore(hist, favs)
+            root["brain"]?.let { Brain.import(it.toString()) }
         }
     }
 }

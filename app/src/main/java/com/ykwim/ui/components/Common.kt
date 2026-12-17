@@ -6,7 +6,7 @@ import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.PressInteraction
 import androidx.compose.runtime.LaunchedEffect
@@ -54,7 +54,7 @@ import com.ykwim.ui.theme.Shapes
 import com.ykwim.ui.theme.Yk
 
 /** Squishy press: the element shrinks with a springy overshoot and gives a tiny haptic tick. */
-fun Modifier.press(enabled: Boolean = true, scaleTo: Float = 0.92f, onClick: () -> Unit): Modifier = composed {
+fun Modifier.press(enabled: Boolean = true, scaleTo: Float = 0.92f, onLongClick: (() -> Unit)? = null, onClick: () -> Unit): Modifier = composed {
     val source = remember { MutableInteractionSource() }
     val scale = remember { Animatable(1f) }
     val view = LocalView.current
@@ -67,7 +67,11 @@ fun Modifier.press(enabled: Boolean = true, scaleTo: Float = 0.92f, onClick: () 
     }
     this
         .graphicsLayer { val v = scale.value; scaleX = v; scaleY = v }
-        .clickable(source, indication = null, enabled = enabled) {
+        .combinedClickable(
+            interactionSource = source, indication = null, enabled = enabled,
+            onLongClick = onLongClick?.let { l -> { if (com.ykwim.data.Prefs.haptics.value) view.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS); l() } },
+            hapticFeedbackEnabled = false,
+        ) {
             if (com.ykwim.data.Prefs.haptics.value) view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
             Sounds.tick()
             onClick()
@@ -122,7 +126,7 @@ fun BlurImage(url: String, modifier: Modifier = Modifier, alpha: Float = 1f, px:
 
 /** A song shown as a banner: blurred cover glow behind, round cover, title and artist. */
 @Composable
-fun SongBanner(song: Song, onClick: () -> Unit, modifier: Modifier = Modifier, highlight: Boolean = false, trailing: @Composable () -> Unit = {}) {
+fun SongBanner(song: Song, onClick: () -> Unit, modifier: Modifier = Modifier, highlight: Boolean = false, menu: Boolean = true, trailing: @Composable () -> Unit = {}) {
     val c = Yk.colors
     Box(
         modifier
@@ -130,7 +134,7 @@ fun SongBanner(song: Song, onClick: () -> Unit, modifier: Modifier = Modifier, h
             .height(68.dp)
             .clip(RoundedCornerShape(20.dp))
             .background(c.surface)
-            .press(scaleTo = 0.96f, onClick = onClick)
+            .press(scaleTo = 0.96f, onLongClick = { com.ykwim.ui.screens.SongMenu.open(song) }, onClick = onClick)
     ) {
         if (song.thumb.isNotBlank()) BlurImage(song.thumb, Modifier.matchParentSize(), alpha = if (highlight) 0.75f else 0.5f)
         Box(Modifier.matchParentSize().background(Brush.horizontalGradient(listOf(c.bg.copy(alpha = .3f), c.bg.copy(alpha = .82f)))))
@@ -142,6 +146,9 @@ fun SongBanner(song: Song, onClick: () -> Unit, modifier: Modifier = Modifier, h
                 Txt(song.artist, size = 13.sp, weight = FontWeight.SemiBold, color = c.textSoft)
             }
             trailing()
+            if (menu) Box(Modifier.size(36.dp).press { com.ykwim.ui.screens.SongMenu.open(song) }, contentAlignment = Alignment.Center) {
+                Icon(YkIcons.more, Yk.colors.muted, size = 18.dp, contentDescription = "Song options")
+            }
         }
     }
 }

@@ -23,6 +23,10 @@ import androidx.media3.exoplayer.audio.AudioSink
 import androidx.media3.exoplayer.audio.DefaultAudioSink
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import androidx.media3.session.MediaSession
+import androidx.media3.session.CommandButton
+import androidx.media3.session.SessionCommand
+import androidx.media3.session.SessionResult
+import android.os.Bundle
 import androidx.media3.session.MediaSessionService
 import com.google.common.util.concurrent.Futures
 import com.google.common.util.concurrent.ListenableFuture
@@ -116,6 +120,12 @@ class PlaybackService : MediaSessionService() {
 
         player.addListener(object : Player.Listener {
             private var bufferingSince = 0L
+            override fun onAudioSessionIdChanged(audioSessionId: Int) { Eq.attach(audioSessionId) }
+            override fun onTimelineChanged(timeline: androidx.media3.common.Timeline, reason: Int) { saveQueueSoon() }
+            override fun onPositionDiscontinuity(oldPosition: Player.PositionInfo, newPosition: Player.PositionInfo, reason: Int) {
+                // A user seek to the next song ("skip") arrives here before the transition.
+                if (reason == Player.DISCONTINUITY_REASON_SEEK && oldPosition.mediaItemIndex != newPosition.mediaItemIndex) userSkip = true
+            }
             override fun onPlaybackStateChanged(state: Int) {
                 val now = System.currentTimeMillis()
                 when (state) {
@@ -133,7 +143,20 @@ class PlaybackService : MediaSessionService() {
                 com.ykwim.util.Log.e("play", "Player error ${error.errorCodeName} on ${player.currentMediaItem?.mediaId}", error)
             }
             override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
+                // Close out the song that just stopped being current.
+                lastItem?.let { prev ->
+                    if (!Prefs.privateSession.value) com.ykwim.data.Brain.record(prev.toSong(), listenedMs, lastDurationMs, userSkip && reason == Player.MEDIA_ITEM_TRANSITION_REASON_SEEK)
+                }
+                lastItem = mediaItem; listenedMs = 0; userSkip = false
+                lastDurationMs = mediaItem?.mediaMetadata?.extras?.getLong("dur")?.times(1000) ?: 0
+                if (reason == Player.MEDIA_ITEM_TRANSITION_REASON_REPEAT && RepeatN.left.value > 0) {
+                    RepeatN.left.value -= 1
+                    if (RepeatN.left.value == 0) player.repeatMode = Player.REPEAT_MODE_OFF
+                }
+                saveQueueSoon()
                 mediaItem ?: return
+                applySongSettings(player, mediaItem.mediaId)
+                updateLikeButton()
                 com.ykwim.util.Log.i("play", "▶ ${mediaItem.mediaMetadata.title} — ${mediaItem.mediaMetadata.artist} [${mediaItem.mediaId}] (${listOf("repeat", "auto", "seek", "playlist")[reason.coerceIn(0, 3)]})")
                 if (!Prefs.privateSession.value) LocalStore.addToHistory(mediaItem.toSong())
                 if (Prefs.autoRadio.value && player.mediaItemCount - player.currentMediaItemIndex <= 2) extendRadio(player, mediaItem.mediaId)
@@ -146,9 +169,13 @@ class PlaybackService : MediaSessionService() {
         // Settings take effect live.
         scope.launch { Prefs.skipSilence.state.collect { player.skipSilenceEnabled = it } }
         scope.launch {
-            combine(Prefs.speed.state, Prefs.pitch.state) { s, p -> PlaybackParameters(s, p) }
-                .collect { player.playbackParameters = it }
+            combine(Prefs.speed.state, Prefs.pitch.state) { s, p -> s to p }
+                .collect { player.currentMediaItem?.mediaId?.let { id -> applySongSettings(player, id, seek = false) } ?: run { player.playbackParameters = PlaybackParameters(Prefs.speed.value, Prefs.pitch.value) } }
         }
+        scope.launch { combine(Prefs.eqOn.state, Prefs.bassBoost.state) { a, b -> a to b }.collect { Eq.apply() } }
+        scope.launch { LocalStore.favorites.collect { updateLikeButton() } }
+        // Saved queue: position checkpoint every 10 s while playing.
+        scope.launch { while (true) { delay(10_000); if (player.isPlaying) saveQueueNow() } }
         scope.launch {
             SleepTimer.endsAt.collectLatest { end ->
                 if (end <= 0) return@collectLatest
@@ -171,11 +198,13 @@ class PlaybackService : MediaSessionService() {
                     v = v * v * (3 - 2 * v) // smoothstep
                 }
                 player.volume = (0.04f + 0.96f * v) * sleepVol
+                if (player.isPlaying) listenedMs += 50
                 delay(50)
             }
         }
         scope.launch { com.ykwim.playback.Discord.follow(player) }
         this.player = player
+        restoreQueue(player)
 
         val open = PendingIntent.getActivity(
             this, 0, Intent(this, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP),
@@ -183,7 +212,31 @@ class PlaybackService : MediaSessionService() {
         )
         session = MediaSession.Builder(this, player)
             .setSessionActivity(open)
+            .setMediaButtonPreferences(listOf(likeButton()))
             .setCallback(object : MediaSession.Callback {
+                override fun onConnect(session: MediaSession, controller: MediaSession.ControllerInfo): MediaSession.ConnectionResult =
+                    MediaSession.ConnectionResult.AcceptedResultBuilder(session)
+                        .setAvailableSessionCommands(
+                            MediaSession.ConnectionResult.DEFAULT_SESSION_COMMANDS.buildUpon()
+                                .add(SessionCommand(CMD_LIKE, Bundle.EMPTY))
+                                .add(SessionCommand(CMD_REAPPLY, Bundle.EMPTY))
+                                .build()
+                        )
+                        .build()
+
+                override fun onCustomCommand(session: MediaSession, controller: MediaSession.ControllerInfo, customCommand: SessionCommand, args: Bundle): ListenableFuture<SessionResult> {
+                    when (customCommand.customAction) {
+                        CMD_LIKE -> player.currentMediaItem?.let { item ->
+                            val song = item.toSong()
+                            LocalStore.toggleFavorite(song)
+                            val on = LocalStore.isFavorite(song.id)
+                            if (com.ykwim.data.Account.cookie.value != null) scope.launch(Dispatchers.IO) { runCatching { com.ykwim.data.InnerTube.like(song.id, on) } }
+                        }
+                        CMD_REAPPLY -> player.currentMediaItem?.let { applySongSettings(player, it.mediaId, seek = false) }
+                    }
+                    return Futures.immediateFuture(SessionResult(SessionResult.RESULT_SUCCESS))
+                }
+
                 override fun onAddMediaItems(
                     mediaSession: MediaSession,
                     controller: MediaSession.ControllerInfo,
@@ -197,9 +250,57 @@ class PlaybackService : MediaSessionService() {
     /** Keeps the music going: when the queue runs low, append songs related to the current one. */
     private fun extendRadio(player: ExoPlayer, id: String) = scope.launch {
         val present = (0 until player.mediaItemCount).map { player.getMediaItemAt(it).mediaId }.toSet()
-        val more = Repo.related(id).filter { it.id !in present }.take(10)
+        val seed = player.currentMediaItem?.toSong()
+        val candidates = Repo.related(id).filter { it.id !in present }
+        // Skip-aware + mood dial: the brain drops hidden/blocked/always-skipped songs and orders the rest.
+        val more = if (Prefs.skipAware.value) com.ykwim.data.Brain.pickForRadio(seed, candidates, 10) else candidates.take(10)
         if (more.isNotEmpty()) player.addMediaItems(more.map { it.toMediaItem().playable() })
     }
+
+    // ── Listening tracker ──
+    private var lastItem: MediaItem? = null
+    @Volatile private var listenedMs = 0L
+    private var lastDurationMs = 0L
+    private var userSkip = false
+
+    /** Per-song memory: speed, pitch and "start at" follow the song; otherwise global settings. */
+    private fun applySongSettings(player: ExoPlayer, id: String, seek: Boolean = true) {
+        val m = com.ykwim.data.Brain.memory(id)
+        player.playbackParameters = PlaybackParameters(m?.speed ?: Prefs.speed.value, m?.pitch ?: Prefs.pitch.value)
+        if (seek && m != null && m.startMs > 0 && player.currentPosition < m.startMs) player.seekTo(m.startMs)
+    }
+
+    // ── Saved queue ──
+    private var saveJob: kotlinx.coroutines.Job? = null
+    private fun saveQueueSoon() {
+        saveJob?.cancel()
+        saveJob = scope.launch { delay(1200); saveQueueNow() }
+    }
+    private fun saveQueueNow() {
+        val p = player ?: return
+        if (!Prefs.restoreQueue.value) return
+        val songs = (0 until p.mediaItemCount).map { p.getMediaItemAt(it).toSong() }
+        com.ykwim.data.Brain.saveQueue(if (songs.isEmpty()) null else com.ykwim.data.SavedQueue(songs.take(500), p.currentMediaItemIndex, p.currentPosition))
+    }
+    private fun restoreQueue(p: ExoPlayer) {
+        if (!Prefs.restoreQueue.value) return
+        val q = com.ykwim.data.Brain.data.value.queue ?: return
+        if (q.songs.isEmpty()) return
+        p.setMediaItems(q.songs.map { it.toMediaItem().playable() }, q.index.coerceIn(0, q.songs.lastIndex), q.positionMs)
+        p.prepare()
+        lastItem = p.currentMediaItem
+        com.ykwim.util.Log.i("play", "Restored queue: ${q.songs.size} songs at #${q.index}")
+    }
+
+    // ── Notification like button ──
+    private fun likeButton(): CommandButton {
+        val liked = player?.currentMediaItem?.mediaId?.let { LocalStore.isFavorite(it) } == true
+        return CommandButton.Builder(if (liked) CommandButton.ICON_HEART_FILLED else CommandButton.ICON_HEART_UNFILLED)
+            .setDisplayName(if (liked) "Unlike" else "Like")
+            .setSessionCommand(SessionCommand(CMD_LIKE, Bundle.EMPTY))
+            .build()
+    }
+    private fun updateLikeButton() { session?.setMediaButtonPreferences(listOf(likeButton())) }
 
     override fun onGetSession(controllerInfo: MediaSession.ControllerInfo): MediaSession? = session
 
@@ -209,6 +310,8 @@ class PlaybackService : MediaSessionService() {
     }
 
     override fun onDestroy() {
+        saveQueueNow()
+        Eq.release()
         scope.cancel()
         session?.run {
             player.release()
@@ -218,6 +321,9 @@ class PlaybackService : MediaSessionService() {
         super.onDestroy()
     }
 }
+
+const val CMD_LIKE = "ykwim.like"
+const val CMD_REAPPLY = "ykwim.reapply"
 
 /** Restores the playable URI that is stripped when items cross from controller to session. */
 fun MediaItem.playable(): MediaItem =

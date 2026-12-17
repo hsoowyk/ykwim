@@ -72,7 +72,20 @@ object SearchState {
     var loading by mutableStateOf(false)
     var error by mutableStateOf<String?>(null)
     val history = mutableListOf<String>()
+    var filter by mutableStateOf(0)
+    var page by mutableStateOf<Repo.Page?>(null)
+    var pageKey by mutableStateOf("")
+    var more by mutableStateOf(false)
 }
+
+private val FILTERS = listOf(
+    "All" to "",
+    "Songs" to org.schabi.newpipe.extractor.services.youtube.linkHandler.YoutubeSearchQueryHandlerFactory.MUSIC_SONGS,
+    "Videos" to org.schabi.newpipe.extractor.services.youtube.linkHandler.YoutubeSearchQueryHandlerFactory.MUSIC_VIDEOS,
+    "Albums" to org.schabi.newpipe.extractor.services.youtube.linkHandler.YoutubeSearchQueryHandlerFactory.MUSIC_ALBUMS,
+    "Artists" to org.schabi.newpipe.extractor.services.youtube.linkHandler.YoutubeSearchQueryHandlerFactory.MUSIC_ARTISTS,
+    "Playlists" to org.schabi.newpipe.extractor.services.youtube.linkHandler.YoutubeSearchQueryHandlerFactory.MUSIC_PLAYLISTS,
+)
 
 @Composable
 fun SearchScreen(bottomPad: Dp, currentId: String?, onOpenAlbum: (Album) -> Unit, onOpenArtist: (com.ykwim.data.Artist) -> Unit) {
@@ -86,6 +99,8 @@ fun SearchScreen(bottomPad: Dp, currentId: String?, onOpenAlbum: (Album) -> Unit
     fun submit(q: String) {
         val query = q.trim()
         if (query.isEmpty()) return
+        // A pasted YouTube / YouTube Music link opens directly.
+        if (query.startsWith("http") && Repo.parseLink(query) != null) { com.ykwim.ui.Links.pending.value = query; s.query = ""; focus.clearFocus(); return }
         s.query = query; s.submitted = query; s.loading = true; s.error = null; suggestions = emptyList()
         s.history.remove(query); s.history.add(0, query); if (s.history.size > 15) s.history.removeAt(s.history.lastIndex)
         focus.clearFocus()
@@ -103,6 +118,26 @@ fun SearchScreen(bottomPad: Dp, currentId: String?, onOpenAlbum: (Album) -> Unit
         suggestions = runCatching { Repo.suggestions(s.query) }.getOrDefault(emptyList()).take(6)
     }
     LaunchedEffect(Unit) { if (s.results == null) requester.requestFocus() }
+    // Category view: full, paged results for one filter.
+    LaunchedEffect(s.submitted, s.filter) {
+        val key = s.submitted + "|" + s.filter
+        if (s.filter == 0 || s.submitted.isBlank() || s.pageKey == key) return@LaunchedEffect
+        s.page = null; s.pageKey = key
+        s.page = runCatching { Repo.searchOne(s.submitted, FILTERS[s.filter].second) }.getOrNull()
+    }
+    fun loadMore() {
+        val p = s.page ?: return
+        val next = p.next ?: return
+        if (s.more) return
+        s.more = true
+        val key = s.pageKey
+        scope.launch {
+            runCatching { Repo.searchOne(s.submitted, FILTERS[s.filter].second, next) }.onSuccess { n ->
+                if (s.pageKey == key) s.page = Repo.Page(p.songs + n.songs, p.albums + n.albums, p.artists + n.artists, n.next)
+            }
+            s.more = false
+        }
+    }
 
     Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.statusBars)) {
         Row(
@@ -142,7 +177,39 @@ fun SearchScreen(bottomPad: Dp, currentId: String?, onOpenAlbum: (Album) -> Unit
                 s.loading -> item { Txt("Looking…", size = 15.sp, color = c.muted, modifier = Modifier.padding(20.dp)) }
                 s.error != null -> item { EmptyNote("Hmm, that didn't work", s.error!!) }
                 r != null && r.isEmpty -> item { EmptyNote("Nothing found", "Try different words?") }
-                r != null -> results(r, currentId, onOpenAlbum, onOpenArtist)
+                r != null -> {
+                    item {
+                        androidx.compose.foundation.lazy.LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            itemsIndexed(FILTERS) { i, (label, _) -> Pill(label, s.filter == i) { s.filter = i } }
+                        }
+                    }
+                    if (s.filter == 0) results(r, currentId, onOpenAlbum, onOpenArtist)
+                    else {
+                        val p = s.page
+                        if (p == null) item { Txt("Looking…", size = 15.sp, color = c.muted, modifier = Modifier.padding(20.dp)) }
+                        else {
+                            if (p.songs.isEmpty() && p.albums.isEmpty() && p.artists.isEmpty()) item { EmptyNote("Nothing here", "Try another filter.") }
+                            itemsIndexed(p.songs, key = { i, x -> "fs$i" + x.id }) { i, x ->
+                                SongBanner(x, { PlayerConnection.play(p.songs, i) }, Modifier.padding(horizontal = 16.dp), highlight = x.id == currentId)
+                            }
+                            itemsIndexed(p.artists, key = { i, a -> "fa$i" + a.url }) { _, a ->
+                                Row(Modifier.padding(horizontal = 16.dp).fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(c.surface).press(scaleTo = 0.97f) { onOpenArtist(a) }.padding(10.dp), verticalAlignment = Alignment.CenterVertically) {
+                                    Cover(a.thumb, Shapes.artist, 52.dp); Spacer(Modifier.width(12.dp)); Txt(a.name, size = 15.sp, weight = FontWeight.ExtraBold)
+                                }
+                            }
+                            itemsIndexed(p.albums, key = { i, a -> "fl$i" + a.url }) { _, a ->
+                                Row(Modifier.padding(horizontal = 16.dp).fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(c.surface).press(scaleTo = 0.97f) { onOpenAlbum(a) }.padding(10.dp), verticalAlignment = Alignment.CenterVertically) {
+                                    Cover(a.thumb, if (a.isAlbum) Shapes.album else Shapes.playlist, 56.dp); Spacer(Modifier.width(12.dp))
+                                    Column(Modifier.weight(1f)) { Txt(a.title, size = 15.sp, weight = FontWeight.ExtraBold); Txt(a.subtitle, size = 12.sp, weight = FontWeight.SemiBold, color = c.muted) }
+                                }
+                            }
+                            if (p.next != null) item {
+                                LaunchedEffect(p) { loadMore() } // reaching the end loads the next page
+                                Txt(if (s.more) "Loading more…" else "", size = 13.sp, color = c.muted, modifier = Modifier.padding(20.dp))
+                            }
+                        }
+                    }
+                }
             }
         }
     }

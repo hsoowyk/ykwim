@@ -80,9 +80,18 @@ fun QueueSheet(ui: PlayerUi, onClose: () -> Unit) {
                     .press(onClick = onClose),
                 contentAlignment = Alignment.Center,
             ) { Icon(YkIcons.down, c.muted, size = 28.dp, contentDescription = "Close queue") }
-            Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp), verticalAlignment = Alignment.Bottom) {
-                Txt("Queue", size = 26.sp, weight = FontWeight.Black, modifier = Modifier.weight(1f))
-                Txt("${ui.queue.size} songs", size = 13.sp, weight = FontWeight.ExtraBold, color = c.muted)
+            Row(Modifier.fillMaxWidth().padding(start = 20.dp, end = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Txt("Queue", size = 26.sp, weight = FontWeight.Black)
+                    val left = ui.queue.drop(ui.index + 1).sumOf { it.durationSec }
+                    Txt("${ui.queue.size} songs" + (if (left > 0) " · ${left / 60} min left" else ""), size = 13.sp, weight = FontWeight.ExtraBold, color = c.muted)
+                }
+                val repeatOn = ui.repeat != androidx.media3.common.Player.REPEAT_MODE_OFF
+                ModeButton(YkIcons.shuffle, ui.shuffle, "Shuffle") { PlayerConnection.setShuffle(!ui.shuffle) }
+                Box {
+                    ModeButton(YkIcons.repeat, repeatOn, "Repeat") { PlayerConnection.cycleRepeat() }
+                    if (ui.repeat == androidx.media3.common.Player.REPEAT_MODE_ONE) Txt("1", size = 10.sp, weight = FontWeight.Black, color = c.accent, modifier = Modifier.align(Alignment.TopEnd).padding(end = 6.dp, top = 4.dp))
+                }
             }
             Spacer(Modifier.height(8.dp))
             LazyColumn(state = list, modifier = Modifier.fillMaxSize().padding(horizontal = 12.dp)) {
@@ -101,7 +110,7 @@ fun QueueSheet(ui: PlayerUi, onClose: () -> Unit) {
                             }
                             .clip(RoundedCornerShape(20.dp))
                             .background(if (isCurrent || isDragged) c.accent.copy(alpha = 0.12f) else c.surface)
-                            .press(scaleTo = 0.97f) { PlayerConnection.skipTo(i) }
+                            .press(scaleTo = 0.97f, onLongClick = { SongMenu.open(song) }) { PlayerConnection.skipTo(i) }
                             .padding(start = 10.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
@@ -109,7 +118,9 @@ fun QueueSheet(ui: PlayerUi, onClose: () -> Unit) {
                         Spacer(Modifier.width(12.dp))
                         Column(Modifier.weight(1f)) {
                             Txt(song.title, size = 15.sp, weight = FontWeight.ExtraBold, color = if (isCurrent) c.accent else c.text)
-                            Txt(song.artist, size = 13.sp, weight = FontWeight.SemiBold, color = c.muted)
+                            val why = com.ykwim.data.Brain.why[song.id]
+                            if (why != null && i > ui.index) Txt("✦ $why", size = 12.sp, weight = FontWeight.Bold, color = c.accent)
+                            else Txt(song.artist, size = 13.sp, weight = FontWeight.SemiBold, color = c.muted)
                         }
                         Box(
                             Modifier.size(52.dp).pointerInput(i) {
@@ -130,4 +141,13 @@ fun QueueSheet(ui: PlayerUi, onClose: () -> Unit) {
             }
         }
     }
+}
+
+@Composable
+private fun ModeButton(icon: androidx.compose.ui.graphics.vector.ImageVector, on: Boolean, label: String, onClick: () -> Unit) {
+    val c = Yk.colors
+    Box(
+        Modifier.size(44.dp).clip(RoundedCornerShape(22.dp)).background(if (on) c.accent.copy(alpha = 0.18f) else androidx.compose.ui.graphics.Color.Transparent).press(onClick = onClick),
+        contentAlignment = Alignment.Center,
+    ) { Icon(icon, if (on) c.accent else c.muted, size = 22.dp, contentDescription = label) }
 }

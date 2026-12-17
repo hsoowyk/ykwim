@@ -60,6 +60,10 @@ fun HomeScreen(bottomPad: androidx.compose.ui.unit.Dp, currentId: String?, onSet
             else -> "Good evening"
         }
     }
+    val brain by com.ykwim.data.Brain.data.collectAsState()
+    val capsule = remember(brain.log.size / 20) { com.ykwim.data.Brain.timeCapsule() }
+    val onRepeat = remember(brain.stats.size, brain.log.size / 10) { com.ykwim.data.Brain.mostPlayed(12) }
+    val forgotten = remember(brain.stats.size) { com.ykwim.data.Brain.forgotten(6) }
     LazyColumn(
         Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.statusBars),
         contentPadding = PaddingValues(bottom = bottomPad),
@@ -71,6 +75,14 @@ fun HomeScreen(bottomPad: androidx.compose.ui.unit.Dp, currentId: String?, onSet
                     Txt(greeting + (me?.name?.substringBefore(' ')?.let { ",\n$it" } ?: ""), size = 30.sp, weight = FontWeight.Black, color = c.accent, maxLines = 2)
                     Txt("what are we feeling today?", size = 15.sp, weight = FontWeight.SemiBold, color = c.muted)
                 }
+                Box(
+                    Modifier.padding(end = 8.dp).height(46.dp).clip(CircleShape).background(c.accent.copy(alpha = 0.16f)).press {
+                        // Surprise me: a random seed from what you love, radio does the rest (mood dial applies).
+                        val pool = (LocalStore.favorites.value + com.ykwim.data.Brain.mostPlayed(30) + history).filter(com.ykwim.data.Brain::allowed)
+                        pool.randomOrNull()?.let { PlayerConnection.radio(it) }
+                    }.padding(horizontal = 14.dp),
+                    contentAlignment = Alignment.Center,
+                ) { com.ykwim.ui.components.Icon(com.ykwim.ui.components.YkIcons.sparkle, c.accent, size = 22.dp, contentDescription = "Surprise me") }
                 Box(Modifier.size(46.dp).clip(CircleShape).background(c.surface).press(onClick = onSettings), contentAlignment = Alignment.Center) {
                     com.ykwim.ui.components.Icon(com.ykwim.ui.components.YkIcons.settings, c.textSoft, size = 22.dp, contentDescription = "Settings")
                 }
@@ -90,6 +102,29 @@ fun HomeScreen(bottomPad: androidx.compose.ui.unit.Dp, currentId: String?, onSet
             item { Spacer(Modifier.height(6.dp)); SectionTitle("One more time") }
             itemsIndexed(again.take(6), key = { _, s -> "h" + s.id }) { i, s ->
                 SongBanner(s, { PlayerConnection.play(again, i) }, Modifier.padding(horizontal = 16.dp), highlight = s.id == currentId)
+            }
+        }
+        // On-device shelves from the listening brain.
+        if (capsule.second.isNotEmpty()) {
+            item { Spacer(Modifier.height(6.dp)); SectionTitle("⏳ " + capsule.first) }
+            item {
+                LazyRow(contentPadding = PaddingValues(horizontal = 20.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    itemsIndexed(capsule.second, key = { _, s -> "c" + s.id }) { i, s -> SmallCard(s) { PlayerConnection.play(capsule.second, i) } }
+                }
+            }
+        }
+        if (onRepeat.size >= 4) {
+            item { Spacer(Modifier.height(6.dp)); SectionTitle("On repeat") }
+            item {
+                LazyRow(contentPadding = PaddingValues(horizontal = 20.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    itemsIndexed(onRepeat, key = { _, s -> "r" + s.id }) { i, s -> SmallCard(s) { PlayerConnection.play(onRepeat, i) } }
+                }
+            }
+        }
+        if (forgotten.isNotEmpty()) {
+            item { Spacer(Modifier.height(6.dp)); SectionTitle("You used to love these") }
+            itemsIndexed(forgotten, key = { _, s -> "f" + s.id }) { i, s ->
+                SongBanner(s, { PlayerConnection.play(forgotten, i) }, Modifier.padding(horizontal = 16.dp), highlight = s.id == currentId)
             }
         }
         val againOther = feed.oneMoreTime.filter { it !is com.ykwim.data.FeedItem.S }

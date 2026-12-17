@@ -25,6 +25,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -52,7 +55,7 @@ import kotlinx.coroutines.withContext
 enum class SongListKind(val title: String) { Favorites("Favorites"), Cached("Cached"), Downloads("Downloads"), Liked("Liked songs") }
 
 @Composable
-fun LibraryScreen(bottomPad: Dp, onOpenList: (SongListKind) -> Unit, onLogin: () -> Unit, onPlaylists: () -> Unit) {
+fun LibraryScreen(bottomPad: Dp, onOpenList: (SongListKind) -> Unit, onLogin: () -> Unit, onPlaylists: () -> Unit, onLocal: (String) -> Unit = {}, onStats: () -> Unit = {}) {
     val signed = com.ykwim.data.Account.cookie.collectAsState().value != null
     val c = Yk.colors
     val favorites by LocalStore.favorites.collectAsState()
@@ -74,6 +77,51 @@ fun LibraryScreen(bottomPad: Dp, onOpenList: (SongListKind) -> Unit, onLogin: ()
             Tile(YkIcons.heartFilled, "Favorites", "${favorites.size} songs", true, Modifier.weight(1f), accent = true) { onOpenList(SongListKind.Favorites) }
             val dl by com.ykwim.playback.Downloads.done.collectAsState()
             Tile(YkIcons.download, "Downloads", "${dl.size} songs offline", true, Modifier.weight(1f)) { onOpenList(SongListKind.Downloads) }
+        }
+        val brain by com.ykwim.data.Brain.data.collectAsState()
+        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            val today = remember(brain.log.size) { com.ykwim.data.Brain.receipt(1) }
+            Tile(YkIcons.receipt, "Your listening", if (today.minutes > 0) "${today.minutes} min today · ${today.mood}" else "Stats & receipts", true, Modifier.weight(1f)) { onStats() }
+            Tile(YkIcons.sparkle, "Most played", "${brain.stats.count { it.value.plays > 0 }} songs heard", true, Modifier.weight(1f)) {
+                com.ykwim.data.Brain.mostPlayed(50).takeIf { it.isNotEmpty() }?.let { PlayerConnection.play(it) }
+            }
+        }
+        Group("Your playlists")
+        var naming by remember { mutableStateOf<String?>(null) }
+        if (naming == null) Row(
+            Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(c.surface).press { naming = "" }.padding(16.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Icon(YkIcons.plus, c.accent, size = 22.dp)
+            Spacer(Modifier.width(12.dp))
+            Txt("New playlist", size = 15.sp, weight = FontWeight.ExtraBold)
+        } else Row(
+            Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(c.surface).padding(start = 16.dp, end = 6.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Box(Modifier.weight(1f).padding(vertical = 16.dp)) {
+                if (naming!!.isEmpty()) Txt("Name it", size = 15.sp, weight = FontWeight.Bold, color = c.muted)
+                androidx.compose.foundation.text.BasicTextField(
+                    naming!!, { naming = it.take(60) }, singleLine = true, cursorBrush = androidx.compose.ui.graphics.SolidColor(c.accent),
+                    textStyle = androidx.compose.ui.text.TextStyle(color = c.text, fontSize = 15.sp, fontWeight = FontWeight.Bold, fontFamily = com.ykwim.ui.theme.Nunito),
+                )
+            }
+            Box(Modifier.clip(RoundedCornerShape(14.dp)).background(c.accent).press { val p = com.ykwim.data.Brain.createPlaylist(naming!!); naming = null; onLocal(p.id) }.padding(horizontal = 14.dp, vertical = 10.dp)) {
+                Txt("Create", size = 13.sp, weight = FontWeight.Black, color = c.onAccent)
+            }
+        }
+        brain.playlists.forEach { p ->
+            Row(
+                Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(c.surface).press(scaleTo = 0.97f) { onLocal(p.id) }.padding(10.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                com.ykwim.ui.components.Cover(p.songs.firstOrNull()?.thumb.orEmpty(), com.ykwim.ui.theme.Shapes.playlist, 52.dp)
+                Spacer(Modifier.width(12.dp))
+                Column(Modifier.weight(1f)) {
+                    Txt(p.name, size = 15.sp, weight = FontWeight.ExtraBold)
+                    Txt("${p.songs.size} songs", size = 12.sp, weight = FontWeight.SemiBold, color = c.muted)
+                }
+            }
         }
     }
 }

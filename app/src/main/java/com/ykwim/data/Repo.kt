@@ -94,14 +94,17 @@ object Repo {
     /** Artist page: channel header from YouTube plus their songs and releases from music search. */
     suspend fun artist(a: Artist): ArtistPage = coroutineScope {
         val channel = async(Dispatchers.IO) { runCatching { ChannelInfo.getInfo(yt, a.url) }.getOrNull() }
+        // Opened from a link we may only know the channel URL: get the name first.
+        val ch0 = if (a.name.isBlank()) channel.await() else null
+        val name = a.name.ifBlank { ch0?.name.orEmpty() }
         fun items(filter: String) = async(Dispatchers.IO) {
-            runCatching { SearchInfo.getInfo(yt, yt.searchQHFactory.fromQuery(a.name, listOf(filter), "")).relatedItems }.getOrDefault(emptyList())
+            runCatching { SearchInfo.getInfo(yt, yt.searchQHFactory.fromQuery(name, listOf(filter), "")).relatedItems }.getOrDefault(emptyList())
         }
         val songs = items(Q.MUSIC_SONGS)
         val albums = items(Q.MUSIC_ALBUMS)
-        val key = a.name.lowercase()
+        val key = name.lowercase()
         val mine = { s: String -> s.lowercase().contains(key) }
-        val ch = channel.await()
+        val ch = ch0 ?: channel.await()
         val releases = albums.await().filterIsInstance<PlaylistInfoItem>().filter { mine(it.uploaderName.orEmpty()) }
         ArtistPage(
             name = ch?.name ?: a.name,
@@ -113,6 +116,58 @@ object Repo {
             albums = releases.filter { it.streamCount < 0 || it.streamCount > 3 }.map { it.toAlbum(true) },
             singles = releases.filter { it.streamCount in 0..3 }.map { it.toAlbum(true) },
         )
+    }
+
+    /** Best artist match for a name (used by "Go to artist" from a song). */
+    suspend fun findArtist(name: String): Artist? = withContext(Dispatchers.IO) {
+        val first = name.split(',', '&', '·').first().trim()
+        runCatching {
+            SearchInfo.getInfo(yt, yt.searchQHFactory.fromQuery(first, listOf(Q.MUSIC_ARTISTS), "")).relatedItems
+                .filterIsInstance<ChannelInfoItem>().map { it.toArtist() }
+                .let { l -> l.firstOrNull { it.name.equals(first, true) } ?: l.firstOrNull() }
+        }.getOrNull()
+    }
+
+    /** One search category with paging, for the filter chips. */
+    class Page(val songs: List<Song>, val albums: List<Album>, val artists: List<Artist>, val next: org.schabi.newpipe.extractor.Page?)
+
+    suspend fun searchOne(query: String, filter: String, page: org.schabi.newpipe.extractor.Page? = null): Page = withContext(Dispatchers.IO) {
+        val handler = yt.searchQHFactory.fromQuery(query, listOf(filter), "")
+        val (items, next) = if (page == null) {
+            val info = SearchInfo.getInfo(yt, handler); info.relatedItems to info.nextPage
+        } else {
+            val more = SearchInfo.getMoreItems(yt, handler, page); more.items to more.nextPage
+        }
+        val video = filter == Q.MUSIC_VIDEOS
+        Page(
+            songs = items.filterIsInstance<StreamInfoItem>().map { it.toSong(video) },
+            albums = items.filterIsInstance<PlaylistInfoItem>().map { it.toAlbum(filter == Q.MUSIC_ALBUMS) },
+            artists = items.filterIsInstance<ChannelInfoItem>().map { it.toArtist() },
+            next = next,
+        )
+    }
+
+    /** Parses a YouTube / YouTube Music link into something playable or openable. */
+    sealed interface Link { data class Track(val id: String) : Link; data class List(val url: String) : Link; data class Channel(val url: String) : Link }
+
+    fun parseLink(raw: String): Link? {
+        val url = raw.trim()
+        val list = Regex("[?&]list=([A-Za-z0-9_-]+)").find(url)?.groupValues?.get(1)
+        val v = Regex("(?:[?&]v=|youtu\\.be/|/shorts/)([A-Za-z0-9_-]{11})").find(url)?.groupValues?.get(1)
+        return when {
+            v != null -> Link.Track(v)
+            list != null -> Link.List("https://www.youtube.com/playlist?list=$list")
+            url.contains("/browse/MPRE") || url.contains("/browse/VL") -> Link.List(url.replace("music.youtube.com", "www.youtube.com"))
+            url.contains("/channel/") || url.contains("/@") -> Link.Channel(url.replace("music.youtube.com", "www.youtube.com"))
+            else -> null
+        }
+    }
+
+    suspend fun song(id: String): Song? = withContext(Dispatchers.IO) {
+        runCatching {
+            val info = StreamInfo.getInfo(yt, "https://www.youtube.com/watch?v=$id")
+            Song(id, info.name, info.uploaderName.orEmpty().removeSuffix(" - Topic"), bigThumb(info.thumbnails), info.duration)
+        }.getOrNull()
     }
 
     fun idFromUrl(url: String): String =

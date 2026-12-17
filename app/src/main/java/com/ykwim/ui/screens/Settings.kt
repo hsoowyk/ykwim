@@ -77,13 +77,17 @@ import java.util.Locale
 private enum class Cat(val label: String, val icon: ImageVector) {
     Look("Look", YkIcons.palette), Player("Player", YkIcons.tune), Lyrics("Lyrics", YkIcons.lyrics),
     Audio("Audio", YkIcons.wave), Storage("Storage", YkIcons.storage), Account("Account", YkIcons.person),
+    Dev("Under the hood", YkIcons.bug),
 }
 
 @Composable
 private fun <T> Pref<T>.v(): T = state.collectAsState().value
 
 @Composable
-fun SettingsScreen(bottomPad: Dp, onLogin: () -> Unit, onDiscord: () -> Unit, onBack: () -> Unit) {
+fun SettingsScreen(
+    bottomPad: Dp, onLogin: () -> Unit, onDiscord: () -> Unit,
+    onLogs: () -> Unit = {}, onBlocked: () -> Unit = {}, onStats: () -> Unit = {}, onBack: () -> Unit,
+) {
     val c = Yk.colors
     var cat by rememberSaveable { mutableIntStateOf(0) }
     Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.statusBars)) {
@@ -110,11 +114,12 @@ fun SettingsScreen(bottomPad: Dp, onLogin: () -> Unit, onDiscord: () -> Unit, on
             ) {
                 when (Cat.entries[k]) {
                     Cat.Look -> LookSettings()
-                    Cat.Player -> PlayerSettings()
+                    Cat.Player -> PlayerSettings(onBlocked, onStats)
                     Cat.Lyrics -> LyricsSettings()
                     Cat.Audio -> AudioSettings()
                     Cat.Storage -> StorageSettings()
                     Cat.Account -> AccountSettings(onLogin, onDiscord)
+                    Cat.Dev -> DevSettings(onLogs)
                 }
             }
         }
@@ -169,7 +174,7 @@ private fun LookSettings() {
 }
 
 @Composable
-private fun PlayerSettings() {
+private fun PlayerSettings(onBlocked: () -> Unit, onStats: () -> Unit) {
     SettingCard("Feel") {
         SwitchRow("Haptics", "Tiny taps on every press", Prefs.haptics.v()) { Prefs.haptics.set(it) }
         SwitchRow("UI sounds", "Soft pops and ticks", Prefs.uiSounds.v()) { Prefs.uiSounds.set(it) }
@@ -177,7 +182,14 @@ private fun PlayerSettings() {
     }
     SettingCard("Queue") {
         SwitchRow("Autoplay radio", "Keep going with similar songs when the queue ends", Prefs.autoRadio.v()) { Prefs.autoRadio.set(it) }
-        SwitchRow("Private session", "Don't save what you play to history", Prefs.privateSession.v()) { Prefs.privateSession.set(it) }
+        SwitchRow("Private session", "Don't save what you play to history or stats", Prefs.privateSession.v()) { Prefs.privateSession.set(it) }
+        SwitchRow("Remember the queue", "Pick up where you left off after closing the app", Prefs.restoreQueue.v()) { Prefs.restoreQueue.set(it) }
+    }
+    SettingCard("Radio brain") {
+        MoodDial()
+        SwitchRow("Skip-aware radio", "Leave out hidden songs, blocked artists and songs you always skip", Prefs.skipAware.v()) { Prefs.skipAware.set(it) }
+        SettingRow("Hidden songs & blocked artists", "Manage what never plays", onClick = onBlocked)
+        SettingRow("Your listening stats", "Minutes, top songs, receipts — stored only on this phone", onClick = onStats)
     }
 }
 
@@ -204,6 +216,28 @@ private fun AudioSettings() {
         SwitchRow("Normalize volume", "Every song at about the same loudness", Prefs.normalize.v()) { Prefs.normalize.set(it) }
         SwitchRow("Skip silence", "Trim quiet gaps", Prefs.skipSilence.v()) { Prefs.skipSilence.set(it) }
         SliderRow("Fade between songs", Prefs.fadeSec.v(), 0f..12f, 1f, { if (it == 0f) "Off" else "${it.toInt()} s" }) { Prefs.fadeSec.set(it) }
+    }
+    SettingCard("Equalizer") {
+        val bands by com.ykwim.playback.Eq.bands.collectAsState()
+        val presets by com.ykwim.playback.Eq.presets.collectAsState()
+        val on = Prefs.eqOn.v()
+        SwitchRow("Equalizer", if (bands.isEmpty()) "Starts working once something plays" else "${bands.size} bands, uses Android's audio engine", on) { Prefs.eqOn.set(it) }
+        if (on) {
+            if (presets.isNotEmpty()) {
+                val sel = Prefs.eqPreset.v()
+                Row(Modifier.horizontalScroll(rememberScrollState()).padding(vertical = 6.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    presets.forEachIndexed { i, name -> Pill(name, sel == i) { com.ykwim.playback.Eq.usePreset(i) } }
+                    Pill("Flat", false) { com.ykwim.playback.Eq.reset() }
+                }
+            }
+            Prefs.eqBands.v() // recompose when levels change
+            val levels = com.ykwim.playback.Eq.levels()
+            bands.forEachIndexed { i, b ->
+                val hz = if (b.centerHz >= 1000) "%.1f kHz".format(b.centerHz / 1000f).replace(".0 ", " ") else "${b.centerHz} Hz"
+                SliderRow(hz, (levels.getOrElse(i) { 0 }) / 100f, b.min / 100f..b.max / 100f, 0.5f, { "%+.1f dB".format(it) }) { com.ykwim.playback.Eq.setLevel(i, (it * 100).toInt()) }
+            }
+            SliderRow("Bass boost", Prefs.bassBoost.v(), 0f..1f, 0.05f, { if (it == 0f) "Off" else "${(it * 100).toInt()}%" }) { Prefs.bassBoost.set(it) }
+        }
     }
     SettingCard("Tempo") {
         SliderRow("Speed", Prefs.speed.v(), 0.5f..2f, 0.05f, { "%.2fx".format(it) }) { Prefs.speed.set(it) }
@@ -274,9 +308,27 @@ private fun AccountSettings(onLogin: () -> Unit, onDiscord: () -> Unit) {
         com.ykwim.ui.components.NameField()
     }
     SettingCard("Backup") {
-        SettingRow("Back up", "Settings, favorites and history in one file", onClick = {
+        SettingRow("Back up", "Settings, favorites, history, playlists and stats in one file", onClick = {
             save.launch("ykwim-" + SimpleDateFormat("yyyyMMdd", Locale.US).format(Date()) + ".json")
         })
         SettingRow("Restore", "Load a ykwim backup file", onClick = { open.launch(arrayOf("application/json", "*/*")) })
+    }
+}
+
+@Composable
+private fun DevSettings(onLogs: () -> Unit) {
+    val ctx = LocalContext.current
+    SettingCard("Diagnostics") {
+        val v by com.ykwim.util.Log.version.collectAsState()
+        val problems = remember(v) { com.ykwim.util.Log.entries().count { it.level >= com.ykwim.util.Log.Level.W } }
+        SettingRow("Logs", "What's loading, what got stuck, which songs failed" + if (problems > 0) " · $problems problems" else "", onClick = onLogs)
+        val crashes = remember(v) { com.ykwim.util.Log.crashes().size }
+        SettingRow("Crash reports", if (crashes == 0) "No crashes 🎉" else "$crashes waiting · open Logs to read", onClick = onLogs)
+    }
+    SettingCard("About") {
+        val info = remember { runCatching { ctx.packageManager.getPackageInfo(ctx.packageName, 0) }.getOrNull() }
+        SettingRow("ykwim", "Version ${info?.versionName ?: "?"} · Android ${android.os.Build.VERSION.RELEASE} · ${android.os.Build.MODEL}")
+        val brain by com.ykwim.data.Brain.data.collectAsState()
+        SettingRow("Local brain", "${brain.stats.size} songs known · ${brain.log.size} plays logged · ${brain.playlists.size} playlists")
     }
 }

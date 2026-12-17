@@ -30,6 +30,9 @@ object Prefs {
     val haptics = pref("haptics", true)
     val autoRadio = pref("autoRadio", true)
     val privateSession = pref("privateSession", false)
+    val mood = pref("mood", 0.5f)                 // 0 comfort … 1 adventure (radio + mixes)
+    val restoreQueue = pref("restoreQueue", true)
+    val skipAware = pref("skipAware", true)
     val labelsHideSec = pref("labelsHideSec", 3f)
     // Audio
     val skipSilence = pref("skipSilence", false)
@@ -38,6 +41,10 @@ object Prefs {
     val pitch = pref("pitch", 1f)
     val fadeSec = pref("fadeSec", 0f)
     val uiSounds = pref("uiSounds", true)
+    val eqOn = pref("eqOn", false)
+    val eqBands = pref("eqBands", "")             // millibels per band, comma separated
+    val eqPreset = pref("eqPreset", -1)
+    val bassBoost = pref("bassBoost", 0f)         // 0..1
     val discord = pref("discord", false)
     // Lyrics
     val lyricsSources = pref("lyricsSources", "better,lrclib,netease,ytm")

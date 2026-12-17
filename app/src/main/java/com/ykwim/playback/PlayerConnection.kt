@@ -11,6 +11,7 @@ import androidx.media3.session.SessionToken
 import com.ykwim.data.Song
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.launch
 
 data class PlayerUi(
     val current: Song? = null,
@@ -20,7 +21,15 @@ data class PlayerUi(
     val index: Int = 0,
     val durationMs: Long = 0,
     val error: String? = null,
+    val shuffle: Boolean = false,
+    /** Player.REPEAT_MODE_OFF / ONE / ALL. */
+    val repeat: Int = Player.REPEAT_MODE_OFF,
 )
+
+/** "Repeat this song N more times" — shared between UI and service (same process). */
+object RepeatN {
+    val left = MutableStateFlow(0)
+}
 
 /** UI-side handle on the playback service. */
 object PlayerConnection {
@@ -65,6 +74,8 @@ object PlayerConnection {
             index = c.currentMediaItemIndex,
             durationMs = dur,
             error = _ui.value.error.takeIf { c.playbackState == Player.STATE_IDLE },
+            shuffle = c.shuffleModeEnabled,
+            repeat = c.repeatMode,
         )
     }
 
@@ -78,10 +89,50 @@ object PlayerConnection {
         c.play()
     }
 
-    fun playNext(song: Song) {
+    fun playNext(song: Song) = playNext(listOf(song))
+
+    fun playNext(songs: List<Song>) {
         val c = controller ?: return
-        if (c.mediaItemCount == 0) return play(listOf(song))
-        c.addMediaItem(c.currentMediaItemIndex + 1, song.toMediaItem())
+        if (c.mediaItemCount == 0) return play(songs)
+        c.addMediaItems(c.currentMediaItemIndex + 1, songs.map { it.toMediaItem() })
+    }
+
+    fun addToQueue(songs: List<Song>) {
+        val c = controller ?: return
+        if (c.mediaItemCount == 0) return play(songs)
+        c.addMediaItems(songs.map { it.toMediaItem() })
+    }
+
+    /** Start a radio from one song: it plays now, related songs follow (filtered by the brain). */
+    fun radio(song: Song) {
+        play(listOf(song))
+        com.ykwim.data.Brain.why[song.id] = "Radio seed"
+        kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.Main).launch {
+            val more = com.ykwim.data.Brain.pickForRadio(song, com.ykwim.data.Repo.related(song.id), 20)
+            val c = controller ?: return@launch
+            if (c.currentMediaItem?.mediaId == song.id) c.addMediaItems(more.map { it.toMediaItem() })
+        }
+    }
+
+    fun setShuffle(on: Boolean) { controller?.shuffleModeEnabled = on }
+
+    /** Off → All → One → Off. Clears any "repeat N times". */
+    fun cycleRepeat() {
+        val c = controller ?: return
+        RepeatN.left.value = 0
+        c.repeatMode = when (c.repeatMode) { Player.REPEAT_MODE_OFF -> Player.REPEAT_MODE_ALL; Player.REPEAT_MODE_ALL -> Player.REPEAT_MODE_ONE; else -> Player.REPEAT_MODE_OFF }
+    }
+
+    /** Play the current song [times] more times, then carry on with the queue. */
+    fun repeatTimes(times: Int) {
+        val c = controller ?: return
+        RepeatN.left.value = times
+        c.repeatMode = if (times > 0) Player.REPEAT_MODE_ONE else Player.REPEAT_MODE_OFF
+    }
+
+    /** Settings that should follow the current song (per-song memory) are re-applied by the service. */
+    fun sendCommand(action: String) {
+        controller?.sendCustomCommand(androidx.media3.session.SessionCommand(action, android.os.Bundle.EMPTY), android.os.Bundle.EMPTY)
     }
 
     fun toggle() {

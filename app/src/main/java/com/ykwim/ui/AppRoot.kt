@@ -29,6 +29,8 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -70,7 +72,14 @@ sealed interface Page {
     data object DiscordLogin : Page
     data object Playlists : Page
     data class ArtistP(val artist: com.ykwim.data.Artist) : Page
+    data class LocalList(val id: String) : Page
+    data object Stats : Page
+    data object Logs : Page
+    data object Blocked : Page
 }
+
+/** Links shared into the app (YouTube / YouTube Music URLs) waiting to be opened. */
+object Links { val pending = kotlinx.coroutines.flow.MutableStateFlow<String?>(null) }
 
 @Composable
 fun AppRoot() {
@@ -90,8 +99,25 @@ fun AppRoot() {
     LaunchedEffect(ui.error) { ui.error?.let { Toast.makeText(ctx, it, Toast.LENGTH_SHORT).show() } }
     LaunchedEffect(ui.current == null) { if (ui.current == null) { playerOpen = false; queueOpen = false; lyricsOpen = false; moreOpen = false } }
 
-    BackHandler(queueOpen || moreOpen || lyricsOpen || playerOpen || stack.isNotEmpty() || tab != Tab.Home) {
+    // Shared / opened links.
+    val link by Links.pending.collectAsState()
+    LaunchedEffect(link) {
+        val raw = link ?: return@LaunchedEffect
+        Links.pending.value = null
+        when (val l = com.ykwim.data.Repo.parseLink(raw)) {
+            is com.ykwim.data.Repo.Link.Track -> com.ykwim.data.Repo.song(l.id)?.let { PlayerConnection.radio(it); playerOpen = true }
+                ?: Toast.makeText(ctx, "Couldn't open that link", Toast.LENGTH_SHORT).show()
+            is com.ykwim.data.Repo.Link.List -> { playerOpen = false; stack.add(Page.AlbumPage(Album(l.url, "", "", "", false))) }
+            is com.ykwim.data.Repo.Link.Channel -> { playerOpen = false; stack.add(Page.ArtistP(com.ykwim.data.Artist(l.url, "", ""))) }
+            null -> Toast.makeText(ctx, "Not a YouTube link", Toast.LENGTH_SHORT).show()
+        }
+    }
+    var crashed by remember { mutableStateOf(com.ykwim.util.Log.crashes().isNotEmpty()) }
+    val menuSong = com.ykwim.ui.screens.SongMenu.song
+
+    BackHandler(menuSong != null || queueOpen || moreOpen || lyricsOpen || playerOpen || stack.isNotEmpty() || tab != Tab.Home) {
         when {
+            menuSong != null -> com.ykwim.ui.screens.SongMenu.close()
             queueOpen -> queueOpen = false
             moreOpen -> moreOpen = false
             lyricsOpen -> lyricsOpen = false
@@ -113,7 +139,8 @@ fun AppRoot() {
         ) { target ->
             when (target) {
                 Tab.Home -> HomeScreen(bottomPad, currentId, { stack.add(Page.Settings) }, { stack.add(Page.AlbumPage(it)) }, { stack.add(Page.ArtistP(it)) })
-                Tab.Library -> LibraryScreen(bottomPad, { stack.add(Page.List(it)) }, onLogin = { stack.add(Page.Login) }, onPlaylists = { stack.add(Page.Playlists) })
+                Tab.Library -> LibraryScreen(bottomPad, { stack.add(Page.List(it)) }, onLogin = { stack.add(Page.Login) }, onPlaylists = { stack.add(Page.Playlists) },
+                    onLocal = { stack.add(Page.LocalList(it)) }, onStats = { stack.add(Page.Stats) })
                 Tab.Search -> SearchScreen(bottomPad, currentId, { stack.add(Page.AlbumPage(it)) }, { stack.add(Page.ArtistP(it)) })
                 is Page.AlbumPage -> AlbumScreen(target.album, bottomPad, currentId) { stack.removeAt(stack.lastIndex) }
                 is Page.List -> SongListScreen(target.kind, bottomPad, currentId) { stack.removeAt(stack.lastIndex) }
@@ -121,7 +148,12 @@ fun AppRoot() {
                 Page.DiscordLogin -> com.ykwim.ui.screens.DiscordLoginScreen { stack.removeAt(stack.lastIndex) }
                 Page.Login -> com.ykwim.ui.screens.LoginScreen { stack.removeAt(stack.lastIndex) }
                 Page.Playlists -> com.ykwim.ui.screens.PlaylistsScreen(bottomPad, { stack.removeAt(stack.lastIndex) }) { stack.add(Page.AlbumPage(it)) }
-                Page.Settings -> com.ykwim.ui.screens.SettingsScreen(bottomPad, onLogin = { stack.add(Page.Login) }, onDiscord = { stack.add(Page.DiscordLogin) }) { stack.removeAt(stack.lastIndex) }
+                Page.Settings -> com.ykwim.ui.screens.SettingsScreen(bottomPad, onLogin = { stack.add(Page.Login) }, onDiscord = { stack.add(Page.DiscordLogin) },
+                    onLogs = { stack.add(Page.Logs) }, onBlocked = { stack.add(Page.Blocked) }, onStats = { stack.add(Page.Stats) }) { stack.removeAt(stack.lastIndex) }
+                is Page.LocalList -> com.ykwim.ui.screens.LocalPlaylistScreen(target.id, bottomPad, currentId) { stack.removeAt(stack.lastIndex) }
+                Page.Stats -> com.ykwim.ui.screens.StatsScreen(bottomPad) { stack.removeAt(stack.lastIndex) }
+                Page.Logs -> com.ykwim.ui.screens.LogsScreen(bottomPad) { stack.removeAt(stack.lastIndex) }
+                Page.Blocked -> com.ykwim.ui.screens.BlockedScreen(bottomPad) { stack.removeAt(stack.lastIndex) }
             }
         }
 
@@ -159,6 +191,21 @@ fun AppRoot() {
             exit = slideOutVertically(tween(240)) { it } + fadeOut(),
         ) {
             QueueSheet(ui) { queueOpen = false }
+        }
+        AnimatedVisibility(menuSong != null, enter = fadeIn(tween(140)) + slideInVertically { it / 3 }, exit = fadeOut(tween(140)) + slideOutVertically { it / 3 }) {
+            com.ykwim.ui.screens.SongMenuSheet(onArtist = { a -> playerOpen = false; lyricsOpen = false; queueOpen = false; moreOpen = false; stack.add(Page.ArtistP(a)) })
+        }
+        // A crash happened last time: say so once, offer the logs.
+        if (crashed && !immersive) Row(
+            Modifier.align(Alignment.TopCenter).windowInsetsPadding(WindowInsets.statusBars).padding(12.dp).fillMaxWidth()
+                .clip(RoundedCornerShape(20.dp)).background(c.surfaceHigh).padding(start = 16.dp, end = 6.dp, top = 6.dp, bottom = 6.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Txt("ykwim crashed last time. Sorry!", size = 13.sp, weight = FontWeight.ExtraBold, modifier = Modifier.weight(1f))
+            Box(Modifier.clip(RoundedCornerShape(14.dp)).background(c.accent).press { crashed = false; stack.add(Page.Logs) }.padding(horizontal = 12.dp, vertical = 8.dp)) {
+                Txt("See why", size = 12.sp, weight = FontWeight.Black, color = c.onAccent)
+            }
+            Box(Modifier.size(40.dp).press { crashed = false; com.ykwim.util.Log.dismissCrashes() }, contentAlignment = Alignment.Center) { Icon(YkIcons.close, c.muted, size = 16.dp) }
         }
     }
 }

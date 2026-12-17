@@ -102,6 +102,13 @@ fun MoreSheet(ui: PlayerUi, onClose: () -> Unit, onQueue: () -> Unit) {
                     }
                 }
             }
+            Section(YkIcons.shuffle, "Play mode") { PlayModeRow(ui) }
+            Section(YkIcons.sparkle, "Mood") { MoodDial() }
+            ui.current?.let { cur ->
+                Box(Modifier.padding(top = 14.dp).fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(c.surfaceHigh).press { onClose(); SongMenu.open(cur) }.padding(14.dp)) {
+                    Txt("More for this song: playlist, radio, artist, remember speed, hide…", size = 13.sp, weight = FontWeight.ExtraBold, color = c.textSoft, maxLines = 2)
+                }
+            }
             Section(YkIcons.moon, "Sleep timer") { SleepRow() }
             Section(YkIcons.speed, "Speed") {
                 val sp by Prefs.speed.state.collectAsState()
@@ -113,6 +120,47 @@ fun MoreSheet(ui: PlayerUi, onClose: () -> Unit, onQueue: () -> Unit) {
             Spacer(Modifier.height(12.dp))
         }
     }
+}
+
+@Composable
+private fun PlayModeRow(ui: PlayerUi) {
+    val left by com.ykwim.playback.RepeatN.left.collectAsState()
+    val repeatLabel = when {
+        left > 0 -> "Repeat ×$left more"
+        ui.repeat == androidx.media3.common.Player.REPEAT_MODE_ALL -> "Repeat all"
+        ui.repeat == androidx.media3.common.Player.REPEAT_MODE_ONE -> "Repeat one"
+        else -> "Repeat off"
+    }
+    ChipRow(listOf("Shuffle" to ui.shuffle, repeatLabel to (ui.repeat != androidx.media3.common.Player.REPEAT_MODE_OFF))) { i ->
+        if (i == 0) com.ykwim.playback.PlayerConnection.setShuffle(!ui.shuffle) else com.ykwim.playback.PlayerConnection.cycleRepeat()
+    }
+    Spacer(Modifier.height(8.dp))
+    val times = listOf(1, 2, 3, 5, 10)
+    ChipRow(listOf("Play again:" to false) + times.map { "${it}×" to (left == it) }) { i ->
+        if (i > 0) com.ykwim.playback.PlayerConnection.repeatTimes(times[i - 1])
+    }
+}
+
+/** One slider from familiar to never-heard; steers radio and autoplay. */
+@Composable
+fun MoodDial() {
+    val c = Yk.colors
+    val mood by Prefs.mood.state.collectAsState()
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Txt("Comfort", size = 12.sp, weight = FontWeight.Black, color = c.muted)
+        Box(Modifier.weight(1f).padding(horizontal = 10.dp)) {
+            com.ykwim.ui.components.SliderRow("", mood, 0f..1f, 0.05f, { com.ykwim.data.Brain.moodLabel(it) }) { Prefs.mood.set(it) }
+        }
+        Txt("Adventure", size = 12.sp, weight = FontWeight.Black, color = c.muted)
+    }
+    Txt(
+        when {
+            mood < 0.3f -> "Radio leans on songs you already love."
+            mood > 0.7f -> "Radio digs for things you've never heard."
+            else -> "A mix of favorites and discoveries."
+        },
+        size = 12.sp, weight = FontWeight.Bold, color = c.textSoft,
+    )
 }
 
 @Composable
