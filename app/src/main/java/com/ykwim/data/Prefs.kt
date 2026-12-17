@@ -71,6 +71,8 @@ object Prefs {
     // Lyrics
     val lyricsSize = pref("lyricsSize", 30f)
     val lyricsStretch = pref("lyricsStretch", true)
+    val translate = pref("translate", false)      // lyric translation under each line
+    val translateTo = pref("translateTo", "")     // language code; "" = the phone's language
     val romanize = pref("romanize", 0)            // 0 off, 1 under the line, 2 instead
     val lyricsAlign = pref("lyricsAlign", 0)      // 0 left, 1 center
     val lyricsDots = pref("lyricsDots", true)     // breathing dots in instrumental gaps

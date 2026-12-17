@@ -154,6 +154,40 @@ private fun ListPage(plugins: List<Plugin>, bottomPad: Dp, onOpen: (String) -> U
             val on = state.enabled[p.id] == true
             PluginCard(p, on, first = idx == 0, last = idx == plugins.lastIndex, onOpen = { onOpen(p.id) })
         }
+        item(key = "priority") { PriorityCard(plugins, state) }
+    }
+}
+
+/** meofishes' "Plugin priority": order per capability, and the icon pack. */
+@Composable
+private fun PriorityCard(plugins: List<Plugin>, state: com.ykwim.plugins.HostState) {
+    val c = Yk.colors
+    val caps = Cap.entries.mapNotNull { cap -> Plugins.providers(cap).takeIf { it.size > 1 }?.let { cap to it } }
+    val packs = plugins.filter { it.manifest.icons.isNotEmpty() && state.enabled[it.id] == true }
+    if (caps.isEmpty() && packs.isEmpty()) return
+    SettingCard("Priority") {
+        if (caps.isNotEmpty()) Txt("Who answers first when several plugins can do the same thing.", size = 12.sp, weight = FontWeight.SemiBold, color = c.muted, maxLines = 2, modifier = Modifier.padding(bottom = 6.dp))
+        caps.forEach { (cap, list) ->
+            Txt(cap.label, size = 13.sp, weight = FontWeight.Black, color = c.accent, modifier = Modifier.padding(top = 8.dp, bottom = 2.dp))
+            list.forEachIndexed { i, p ->
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Txt("${i + 1}. ${p.name}", size = 14.sp, weight = FontWeight.Bold, maxLines = 1, modifier = Modifier.weight(1f))
+                    SmallIcon(YkIcons.up, enabled = i > 0) { Plugins.setCapOrder(cap, list.map { it.id }.toMutableList().apply { add(i - 1, removeAt(i)) }) }
+                    SmallIcon(YkIcons.down, enabled = i < list.lastIndex) { Plugins.setCapOrder(cap, list.map { it.id }.toMutableList().apply { add(i + 1, removeAt(i)) }) }
+                }
+            }
+        }
+        if (packs.isNotEmpty()) {
+            Txt("Icon pack", size = 13.sp, weight = FontWeight.Black, color = c.accent, modifier = Modifier.padding(top = 12.dp, bottom = 4.dp))
+            Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                (listOf<Plugin?>(null) + packs).forEach { p ->
+                    val sel = (p?.id ?: "") == state.iconPack
+                    Box(
+                        Modifier.clip(CircleShape).background(if (sel) c.accent else c.surfaceHigh).press { Plugins.setIconPack(p?.id) }.padding(horizontal = 14.dp, vertical = 8.dp),
+                    ) { Txt(p?.name ?: "Built-in", size = 13.sp, weight = FontWeight.Black, color = if (sel) c.onAccent else c.textSoft) }
+                }
+            }
+        }
     }
 }
 

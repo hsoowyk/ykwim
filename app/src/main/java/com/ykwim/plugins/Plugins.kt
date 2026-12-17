@@ -100,6 +100,7 @@ object Plugins {
         val order = s.order
         _plugins.value = byId.values.sortedWith(compareBy<Plugin> { order.indexOf(it.id).let { i -> if (i < 0) Int.MAX_VALUE else i } }.thenBy { it.name.lowercase() })
         runCatching { com.ykwim.data.Account.sync() }
+        scope.launch(Dispatchers.IO) { runCatching { Looks.apply(_plugins.value.filter { isEnabled(it.id) }, s.iconPack) } }
         // Native plugins take a moment to load (class loading, dex optimisation): start them now.
         scope.launch(Dispatchers.IO) { _plugins.value.filter { it.manifest.isDex && isEnabled(it.id) }.forEach { p -> runCatching { p.runtime() }.onFailure { e -> p.lastError = e.message; p.log.add('E', "Start failed: ${e.message}") } } }
     }

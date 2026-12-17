@@ -32,6 +32,7 @@ private fun icon(vararg paths: String, fill: Boolean = false, width: Float = 2.2
 private fun dot(cx: Float, cy: Float, r: Float) = "M${cx - r} ${cy}a$r $r 0 1 0 ${2 * r} 0a$r $r 0 1 0 ${-2 * r} 0z"
 
 object YkIcons {
+    val translate = icon("M4 5h9M8.5 3v2M11 5c-.6 3.4-3 6.4-6.5 8.2M6.5 8.5c1.2 2.2 3.2 3.8 5.5 4.8", "M13 21l4-9 4 9M14.4 18h5.2")
     val home = icon("M4 11l8-6.5 8 6.5v8.5a1.5 1.5 0 0 1-1.5 1.5h-3.5v-6h-6v6H5.5A1.5 1.5 0 0 1 4 19.5z")
     val library = icon("M3.5 7.5A1.5 1.5 0 0 1 5 6h4.5l2 2.5H19a1.5 1.5 0 0 1 1.5 1.5v8.5A1.5 1.5 0 0 1 19 20H5a1.5 1.5 0 0 1-1.5-1.5z")
     val search = icon("M11 4.5a6.5 6.5 0 1 0 0 13a6.5 6.5 0 1 0 0-13z", "M16 16l4.5 4.5", width = 2.4f)
@@ -92,11 +93,33 @@ object YkIcons {
 
 @Composable
 fun Icon(icon: ImageVector, tint: Color, modifier: Modifier = Modifier, size: Dp = 22.dp, contentDescription: String? = null) {
-    Image(
-        painter = rememberVectorPainter(icon),
-        contentDescription = contentDescription,
-        colorFilter = ColorFilter.tint(tint),
-        modifier = modifier.size(size),
-    )
+    // An xtm icon pack may replace it (meofishes icon names).
+    val pack = com.ykwim.plugins.Looks.icons
+    val o = if (pack.isEmpty()) null else PackNames[icon]?.let { pack[it] }
+    val filter = if (o == null || o.tint) ColorFilter.tint(tint) else null
+    when {
+        o?.bitmap != null -> Image(o.bitmap, contentDescription, modifier.size(size), colorFilter = filter)
+        else -> Image(
+            painter = rememberVectorPainter(o?.vector ?: icon),
+            contentDescription = contentDescription,
+            colorFilter = filter,
+            modifier = modifier.size(size),
+        )
+    }
+}
+
+/** ykwim icons by their meofishes icon-pack names (identity map: no vector hashing per frame). */
+private val PackNames: java.util.IdentityHashMap<ImageVector, String> by lazy {
+    java.util.IdentityHashMap<ImageVector, String>().apply {
+        with(YkIcons) {
+            listOf(
+                play to "play", pause to "pause", next to "next", prev to "prev", shuffle to "shuffle", repeat to "repeat",
+                lyrics to "lyrics", queue to "queue", home to "home", search to "search", library to "library", plugin to "plugin",
+                settings to "settings", plus to "plus", close to "close", note to "note", heartFilled to "heart", heart to "heart-outline",
+                back to "back", more to "more", drag to "drag", playlist to "playlist", radio to "radio", trash to "trash", check to "check",
+                playNext to "play-next", down to "chevron-down", up to "chevron-up", palette to "theme", share to "export", file to "folder",
+            ).forEach { (v, n) -> put(v, n) }
+        }
+    }
 }
 

@@ -150,7 +150,7 @@ fun AppRoot() {
         val top = stack.lastOrNull()
         AnimatedContent(
             targetState = top ?: tab,
-            transitionSpec = { (fadeIn(tween(180)) + slideInVertically(tween(220)) { it / 24 }) togetherWith fadeOut(tween(120)) },
+            transitionSpec = { pageTransition(com.ykwim.plugins.Looks.ani) },
             label = "page",
         ) { target ->
             when (target) {
@@ -244,5 +244,21 @@ private fun NavBar(selected: Tab, onSelect: (Tab) -> Unit) {
                 }
             }
         }
+    }
+}
+
+
+/** Page change, shaped by `ani` plugins (meofishes' -meo-transition). */
+private fun pageTransition(a: com.ykwim.plugins.Looks.Ani): androidx.compose.animation.ContentTransform {
+    val speed = a.speed.coerceIn(0.2f, 4f)
+    val d = (a.durationMs / speed).toInt().coerceIn(0, 2000)
+    val ease = a.easing?.let { androidx.compose.animation.core.CubicBezierEasing(it[0], it[1], it[2], it[3]) } ?: androidx.compose.animation.core.FastOutSlowInEasing
+    fun <T> t(ms: Int = d) = tween<T>(ms, easing = ease)
+    return when (a.transition) {
+        "none" -> androidx.compose.animation.EnterTransition.None togetherWith androidx.compose.animation.ExitTransition.None
+        "fade" -> fadeIn(t()) togetherWith fadeOut(t(d / 2))
+        "zoom", "scale" -> (fadeIn(t()) + androidx.compose.animation.scaleIn(t(), initialScale = 0.92f)) togetherWith (fadeOut(t(d / 2)) + androidx.compose.animation.scaleOut(t(d / 2), targetScale = 1.04f))
+        "slide-left", "slide-horizontal", "push" -> (fadeIn(t()) + androidx.compose.animation.slideInHorizontally(t()) { it / 6 }) togetherWith fadeOut(t(d / 2))
+        else -> (fadeIn(t((d * 0.8f).toInt())) + slideInVertically(t()) { it / 24 }) togetherWith fadeOut(t((d * 0.55f).toInt()))
     }
 }

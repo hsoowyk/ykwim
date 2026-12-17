@@ -29,6 +29,10 @@ import androidx.media3.session.SessionCommand
 import androidx.media3.session.SessionResult
 import android.os.Bundle
 import androidx.media3.session.MediaSessionService
+import androidx.media3.session.LibraryResult
+import androidx.media3.session.SessionError
+import androidx.media3.session.MediaLibraryService.LibraryParams
+import androidx.media3.session.MediaLibraryService.MediaLibrarySession
 import com.google.common.util.concurrent.Futures
 import com.google.common.util.concurrent.ListenableFuture
 import com.ykwim.data.Http
@@ -92,8 +96,9 @@ object AudioCache {
 }
 
 @OptIn(UnstableApi::class)
-class PlaybackService : MediaSessionService() {
-    private var session: MediaSession? = null
+class PlaybackService : androidx.media3.session.MediaLibraryService() {
+    private var session: MediaLibrarySession? = null
+    private val searches = java.util.concurrent.ConcurrentHashMap<String, List<MediaItem>>()
     private var player: ExoPlayer? = null
     @Volatile private var sleepVol = 1f
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
@@ -275,14 +280,11 @@ class PlaybackService : MediaSessionService() {
             }
         }
         NowWidget.player = fading
-        session = MediaSession.Builder(this, fading)
-            .setSessionActivity(open)
-            .setMediaButtonPreferences(listOf(likeButton()))
-            .setCallback(object : MediaSession.Callback {
+        session = MediaLibrarySession.Builder(this, fading, object : MediaLibrarySession.Callback {
                 override fun onConnect(session: MediaSession, controller: MediaSession.ControllerInfo): MediaSession.ConnectionResult =
                     MediaSession.ConnectionResult.AcceptedResultBuilder(session)
                         .setAvailableSessionCommands(
-                            MediaSession.ConnectionResult.DEFAULT_SESSION_COMMANDS.buildUpon()
+                            MediaSession.ConnectionResult.DEFAULT_SESSION_AND_LIBRARY_COMMANDS.buildUpon()
                                 .add(SessionCommand(CMD_LIKE, Bundle.EMPTY))
                                 .add(SessionCommand(CMD_REAPPLY, Bundle.EMPTY))
                                 .build()
@@ -308,7 +310,49 @@ class PlaybackService : MediaSessionService() {
                     mediaItems: MutableList<MediaItem>,
                 ): ListenableFuture<MutableList<MediaItem>> =
                     Futures.immediateFuture(mediaItems.map { it.playable() }.toMutableList())
+
+                // A single song picked in Android Auto: play on through the list it came from.
+                override fun onSetMediaItems(
+                    mediaSession: MediaSession, controller: MediaSession.ControllerInfo, mediaItems: MutableList<MediaItem>, startIndex: Int, startPositionMs: Long,
+                ): ListenableFuture<MediaSession.MediaItemsWithStartPosition> {
+                    val one = mediaItems.singleOrNull()
+                    val list = one?.let { o -> searches.values.firstOrNull { l -> l.any { it.mediaId == o.mediaId } } ?: AutoLibrary.siblings(o.mediaId) }
+                    if (one != null && list != null && controller.packageName != packageName) {
+                        val i = list.indexOfFirst { it.mediaId == one.mediaId }.coerceAtLeast(0)
+                        return Futures.immediateFuture(MediaSession.MediaItemsWithStartPosition(list.map { it.playable() }, i, startPositionMs))
+                    }
+                    return Futures.immediateFuture(MediaSession.MediaItemsWithStartPosition(mediaItems.map { it.playable() }, startIndex, startPositionMs))
+                }
+
+                override fun onGetLibraryRoot(session: MediaLibrarySession, browser: MediaSession.ControllerInfo, params: LibraryParams?): ListenableFuture<LibraryResult<MediaItem>> =
+                    Futures.immediateFuture(LibraryResult.ofItem(AutoLibrary.root(), params))
+
+                override fun onGetChildren(session: MediaLibrarySession, browser: MediaSession.ControllerInfo, parentId: String, page: Int, pageSize: Int, params: LibraryParams?): ListenableFuture<LibraryResult<com.google.common.collect.ImmutableList<MediaItem>>> {
+                    val all = AutoLibrary.children(parentId)
+                    val from = (page * pageSize).coerceAtMost(all.size)
+                    return Futures.immediateFuture(LibraryResult.ofItemList(all.subList(from, (from + pageSize).coerceAtMost(all.size)), params))
+                }
+
+                override fun onGetItem(session: MediaLibrarySession, browser: MediaSession.ControllerInfo, mediaId: String): ListenableFuture<LibraryResult<MediaItem>> =
+                    Futures.immediateFuture(AutoLibrary.item(mediaId)?.let { LibraryResult.ofItem(it, null) } ?: LibraryResult.ofError(SessionError.ERROR_BAD_VALUE))
+
+                override fun onSearch(session: MediaLibrarySession, browser: MediaSession.ControllerInfo, query: String, params: LibraryParams?): ListenableFuture<LibraryResult<Void>> {
+                    scope.launch {
+                        val songs = runCatching { Repo.search(query).let { it.songs + it.videos } }.getOrDefault(emptyList())
+                        searches[query] = songs.map(AutoLibrary::song)
+                        session.notifySearchResultChanged(browser, query, songs.size, params)
+                    }
+                    return Futures.immediateFuture(LibraryResult.ofVoid())
+                }
+
+                override fun onGetSearchResult(session: MediaLibrarySession, browser: MediaSession.ControllerInfo, query: String, page: Int, pageSize: Int, params: LibraryParams?): ListenableFuture<LibraryResult<com.google.common.collect.ImmutableList<MediaItem>>> {
+                    val all = searches[query].orEmpty()
+                    val from = (page * pageSize).coerceAtMost(all.size)
+                    return Futures.immediateFuture(LibraryResult.ofItemList(all.subList(from, (from + pageSize).coerceAtMost(all.size)), params))
+                }
             })
+            .setSessionActivity(open)
+            .setMediaButtonPreferences(listOf(likeButton()))
             .build()
     }
 
@@ -472,7 +516,7 @@ class PlaybackService : MediaSessionService() {
     }
     private fun updateLikeButton() { session?.setMediaButtonPreferences(listOf(likeButton())) }
 
-    override fun onGetSession(controllerInfo: MediaSession.ControllerInfo): MediaSession? = session
+    override fun onGetSession(controllerInfo: MediaSession.ControllerInfo): MediaLibrarySession? = session
 
     override fun onTaskRemoved(rootIntent: Intent?) {
         val player = session?.player

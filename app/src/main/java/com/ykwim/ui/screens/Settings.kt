@@ -252,6 +252,18 @@ private fun LyricsSettings() {
         Segmented(listOf("Left", "Center"), Prefs.lyricsAlign.v()) { Prefs.lyricsAlign.set(it) }
         SwitchRow("Breathing dots", "Three dots during instrumental gaps longer than 5 s", Prefs.lyricsDots.v()) { Prefs.lyricsDots.set(it) }
     }
+    SettingCard("Translation") {
+        SwitchRow("Translate lyrics", "A translated line under each line (also the 文A button in the lyrics)", Prefs.translate.v()) { Prefs.translate.set(it) }
+        val langs = listOf("" to "Phone", "en" to "English", "pt" to "Português", "es" to "Español", "fr" to "Français", "de" to "Deutsch", "ja" to "日本語", "ko" to "한국어")
+        Row(Modifier.horizontalScroll(rememberScrollState()).padding(top = 6.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            langs.forEach { (code, label) ->
+                val sel = Prefs.translateTo.v() == code
+                Box(Modifier.clip(CircleShape).background(if (sel) c.accent else c.surfaceHigh).press { Prefs.translateTo.set(code) }.padding(horizontal = 14.dp, vertical = 8.dp)) {
+                    Txt(label, size = 13.sp, weight = FontWeight.Black, color = if (sel) c.onAccent else c.textSoft)
+                }
+            }
+        }
+    }
     SettingCard("Latin letters") {
         Txt("Japanese kana, Korean hangul and Cyrillic, romanized", size = 13.sp, weight = FontWeight.SemiBold, color = c.muted)
         Segmented(listOf("Off", "Under the line", "Instead"), Prefs.romanize.v()) { Prefs.romanize.set(it) }

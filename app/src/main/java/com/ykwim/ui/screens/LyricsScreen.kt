@@ -117,6 +117,14 @@ fun LyricsScreen(ui: PlayerUi, motion: Motion, onClose: () -> Unit) {
                     Txt(listOfNotNull(song.artist, src?.let { "via $it" }).joinToString(" · "), size = 12.sp, weight = FontWeight.SemiBold, color = c.textSoft)
                 }
                 val ctx = androidx.compose.ui.platform.LocalContext.current
+                val tOn = Prefs.translate.state.collectAsState().value
+                LaunchedEffect(state, tOn) {
+                    val d = (state as? LyricsState.Ready)?.doc
+                    if (tOn && d != null) com.ykwim.lyrics.Translate.load(song.id, d.lines.map { it.text }) else com.ykwim.lyrics.Translate.clear()
+                }
+                Box(Modifier.size(44.dp).press { Prefs.translate.set(!tOn) }, contentAlignment = Alignment.Center) {
+                    Icon(YkIcons.translate, if (tOn) c.accent else c.text, size = 22.dp, contentDescription = "Translate lyrics")
+                }
                 Box(Modifier.size(44.dp).press {
                     val doc = (state as? LyricsState.Ready)?.doc
                     val line = doc?.let { d -> d.lines.getOrNull(d.lineAt(clock.ms + offset).coerceAtLeast(0))?.text } ?: song.title
@@ -221,6 +229,8 @@ private fun Line(line: LyricLine, active: Boolean, past: Boolean, synced: Boolea
             BasicText(line.text, style = base, color = { color.value })
         }
         if (roman == 1 && latin != null) BasicText(latin, style = base.copy(fontSize = (size * 0.55f).sp, lineHeight = (size * 0.7f).sp, fontWeight = FontWeight.ExtraBold), color = { color.value.copy(alpha = color.value.alpha * 0.8f) })
+        val tr = com.ykwim.lyrics.Translate.lines.collectAsState().value[line.text.trim()]
+        if (tr != null) BasicText(tr, style = base.copy(fontSize = (size * 0.5f).sp, lineHeight = (size * 0.66f).sp, fontWeight = FontWeight.Bold), color = { color.value.copy(alpha = color.value.alpha * 0.7f) })
     }
 }
 

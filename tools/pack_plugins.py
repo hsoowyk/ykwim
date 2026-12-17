@@ -15,6 +15,8 @@ NATIVE = [
     ("youtube_music", "src", "plugin-youtube", {"plugin.apk": "plugin-youtube/build/outputs/apk/release/plugin-youtube-release.apk"}, True),
     ("ykwim_lyrics", "fnt", "plugin-lyrics", {"plugin.apk": "plugin-lyrics/build/outputs/apk/release/plugin-lyrics-release.apk"}, True),
 ]
+# ykwim's own script plugins: plugins-src/<package name>/ (type = first type).
+OWN = [("spotify_links", "src"), ("lastfm", "evt")]
 # meofishes plugins that run on Android as they are (declarative / script).
 MEOFISHES = [("deezer", "src"), ("radio_browser", "src", "radio-browser"), ("listenbrainz", "evt"), ("subsonic", "src")]
 
@@ -43,6 +45,11 @@ def main():
         m = json.load(open(os.path.join(ROOT, folder, "plugin.json")))
         fn = pack(name, typ, m, {k: os.path.join(ROOT, v) for k, v in files.items()})
         entries.append(entry(m, fn, rec))
+    for name, typ in OWN:
+        d = os.path.join(ROOT, "plugins-src", name)
+        m = json.load(open(os.path.join(d, "plugin.json")))
+        fn = pack(name, typ, m, {f: os.path.join(d, f) for f in os.listdir(d) if f != "plugin.json"})
+        entries.append(entry(m, fn, False))
     if MEO:
         for t in MEOFISHES:
             name, typ = t[0], t[1]
