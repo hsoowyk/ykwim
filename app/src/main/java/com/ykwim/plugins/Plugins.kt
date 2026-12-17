@@ -100,6 +100,8 @@ object Plugins {
         val order = s.order
         _plugins.value = byId.values.sortedWith(compareBy<Plugin> { order.indexOf(it.id).let { i -> if (i < 0) Int.MAX_VALUE else i } }.thenBy { it.name.lowercase() })
         runCatching { com.ykwim.data.Account.sync() }
+        // Native plugins take a moment to load (class loading, dex optimisation): start them now.
+        scope.launch(Dispatchers.IO) { _plugins.value.filter { it.manifest.isDex && isEnabled(it.id) }.forEach { p -> runCatching { p.runtime() }.onFailure { e -> p.lastError = e.message; p.log.add('E', "Start failed: ${e.message}") } } }
     }
 
     internal fun bumpLogs() { _logs.value++ }
@@ -113,6 +115,7 @@ object Plugins {
     /** Run a plugin call off the main thread with a deadline; failures are logged and become null. */
     private suspend fun <T> guarded(p: Plugin, what: String, timeout: Long = TIMEOUT_MS, block: (Runtime, Long) -> T): T? {
         val t0 = System.currentTimeMillis()
+        @Suppress("NAME_SHADOWING") val timeout = maxOf(timeout, p.manifest.timeout.coerceAtMost(60_000))
         val deadline = t0 + timeout
         return try {
             withTimeoutOrNull(timeout + 500) { runInterruptible(Dispatchers.IO) { block(p.runtime(), deadline) } }.also {

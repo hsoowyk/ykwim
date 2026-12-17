@@ -1,0 +1,32 @@
+{
+  "id": "youtube-music",
+  "name": "YouTube Music",
+  "version": "1.0.0",
+  "author": "ykwim",
+  "description": "Songs, albums, artists, home feed and radio from YouTube Music, with NewPipe Extractor. Plays through fast YouTube clients (Android VR, iOS, NewPipe, YT Music, TV) and moves to the next one when a stream breaks. Sign in to sync likes and see your playlists.",
+  "homepage": "https://github.com/hsoowyk/ykwim/tree/main/plugin-youtube",
+  "types": ["src", "fnt", "evt"],
+  "runtime": "dex",
+  "entry": "plugin.apk",
+  "class": "com.ykwim.yt.Main",
+  "api": 1,
+  "youtube": true,
+  "match": true,
+  "timeout": 25000,
+  "capabilities": ["search", "suggest", "home", "recommend", "open", "artist", "link", "track", "stream", "playlists", "account", "events"],
+  "events": ["track.like", "track.unlike"],
+  "hosts": ["music.youtube.com", "www.youtube.com", "youtubei.googleapis.com", "*.googlevideo.com"],
+  "login": {
+    "url": "https://accounts.google.com/ServiceLogin?ltmpl=music&service=youtube&passive=true&continue=https%3A%2F%2Fmusic.youtube.com%2F",
+    "done": "https://music.youtube.com",
+    "cookieUrl": "https://music.youtube.com",
+    "cookie": "SAPISID",
+    "setting": "cookie",
+    "label": "Sign in to YouTube Music"
+  },
+  "settings": [
+    { "key": "quality", "label": "Audio quality", "type": "choice", "options": [{ "value": "high", "label": "Best" }, { "value": "low", "label": "Data saver" }], "default": "high" },
+    { "key": "client", "label": "Try first", "type": "choice", "options": [{ "value": "", "label": "Automatic (Android VR)" }, { "value": "newpipe", "label": "NewPipe" }, { "value": "ios", "label": "iOS" }, { "value": "android_music", "label": "YouTube Music app" }, { "value": "tv_embed", "label": "TV" }], "default": "", "description": "Which way of getting the audio to try first. Change it if songs fail to load." },
+    { "key": "cookie", "label": "Account cookie", "type": "password", "description": "Filled in by Sign in. Stored encrypted." }
+  ]
+}

@@ -45,6 +45,8 @@ data class Manifest(
     val capabilities: List<String> = emptyList(),
     /** Can play bare YouTube video ids (the songs Listen Together, Metrolist backups and links use). */
     val youtube: Boolean = false,
+    /** ykwim: per-call time limit in ms for slow plugins (native extractors); the host default is 8 s. */
+    val timeout: Long = 0,
     /** Sign-in through a web page; the cookies end up in a password setting. */
     val login: LoginDef? = null,
     /** Minimum ykwim plugin API this needs. */

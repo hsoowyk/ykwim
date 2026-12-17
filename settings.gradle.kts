@@ -15,3 +15,5 @@ dependencyResolutionManagement {
 }
 rootProject.name = "ykwim"
 include(":app")
+include(":plugin-youtube")
+include(":plugin-lyrics")

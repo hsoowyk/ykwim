@@ -137,7 +137,8 @@ internal class DexRuntime(p: Plugin) : Runtime(p) {
     override fun lyrics(q: LQuery, deadline: Long): LyricsDoc? {
         if (!has(Cap.LYRICS)) return null
         val r = raw("lyrics", buildJsonObject { put("query", q.json()) }) as? JsonObject ?: return null
-        return Match.structuredLyrics(r, p.name) ?: Match.parseLyrics(r["format"].text(), r["content"].text(), p.name)
+        val src = r["source"].text().ifEmpty { p.name }
+        return Match.structuredLyrics(r, src) ?: Match.parseLyrics(r["format"].text(), r["content"].text(), src)
     }
     override fun artwork(q: LQuery, deadline: Long): String? {
         if (!has(Cap.ARTWORK)) return null
