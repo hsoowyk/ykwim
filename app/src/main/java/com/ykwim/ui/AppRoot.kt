@@ -76,6 +76,7 @@ sealed interface Page {
     data object Stats : Page
     data object Logs : Page
     data object Blocked : Page
+    data class Smart(val kind: com.ykwim.ui.screens.SmartList) : Page
     data object Plugins : Page
 }
 
@@ -148,7 +149,7 @@ fun AppRoot() {
             when (target) {
                 Tab.Home -> HomeScreen(bottomPad, currentId, { stack.add(Page.Settings) }, { stack.add(Page.AlbumPage(it)) }, { stack.add(Page.ArtistP(it)) })
                 Tab.Library -> LibraryScreen(bottomPad, { stack.add(Page.List(it)) }, onLogin = { stack.add(Page.Login) }, onPlaylists = { stack.add(Page.Playlists) },
-                    onLocal = { stack.add(Page.LocalList(it)) }, onStats = { stack.add(Page.Stats) })
+                    onLocal = { stack.add(Page.LocalList(it)) }, onStats = { stack.add(Page.Stats) }, onSmart = { stack.add(Page.Smart(it)) })
                 Tab.Search -> SearchScreen(bottomPad, currentId, { stack.add(Page.AlbumPage(it)) }, { stack.add(Page.ArtistP(it)) })
                 is Page.AlbumPage -> AlbumScreen(target.album, bottomPad, currentId) { stack.removeAt(stack.lastIndex) }
                 is Page.List -> SongListScreen(target.kind, bottomPad, currentId) { stack.removeAt(stack.lastIndex) }
@@ -163,6 +164,7 @@ fun AppRoot() {
                 Page.Logs -> com.ykwim.ui.screens.LogsScreen(bottomPad) { stack.removeAt(stack.lastIndex) }
                 Page.Plugins -> com.ykwim.ui.screens.PluginsScreen(bottomPad) { stack.removeAt(stack.lastIndex) }
                 Page.Blocked -> com.ykwim.ui.screens.BlockedScreen(bottomPad) { stack.removeAt(stack.lastIndex) }
+                is Page.Smart -> com.ykwim.ui.screens.SmartListScreen(target.kind, bottomPad, currentId, { stack.removeAt(stack.lastIndex) }) { id -> stack.removeAt(stack.lastIndex); stack.add(Page.LocalList(id)) }
             }
         }
 

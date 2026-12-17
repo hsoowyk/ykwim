@@ -109,12 +109,27 @@ fun MoreSheet(ui: PlayerUi, onClose: () -> Unit, onQueue: () -> Unit) {
                     Txt("More for this song: playlist, radio, artist, remember speed, hide…", size = 13.sp, weight = FontWeight.ExtraBold, color = c.textSoft, maxLines = 2)
                 }
             }
+            Section(YkIcons.wave, "Sound mode") {
+                val mode by Prefs.soundMode.state.collectAsState()
+                ChipRow(com.ykwim.playback.Effects.MODES.mapIndexed { i, m -> m to (mode == i) }) { Prefs.soundMode.set(it) }
+                Spacer(Modifier.height(8.dp))
+                val amb by Prefs.ambient.state.collectAsState()
+                ChipRow(listOf("Ambient:" to false) + com.ykwim.playback.Effects.AMBIENT.drop(1).mapIndexed { i, m -> m to (amb == i + 1) }) { i ->
+                    if (i > 0) Prefs.ambient.set(if (amb == i) 0 else i)
+                }
+                if (amb > 0) com.ykwim.ui.components.SliderRow("Ambient volume", Prefs.ambientVol.state.collectAsState().value, 0.05f..1f, 0.05f, { "${(it * 100).toInt()}%" }) { Prefs.ambientVol.set(it) }
+            }
+            Section(YkIcons.repeat, "Loop a part") { LoopRow() }
             Section(YkIcons.moon, "Sleep timer") { SleepRow() }
+            Section(YkIcons.clock, "Alarm") { AlarmRow() }
             Section(YkIcons.speed, "Speed") {
                 val sp by Prefs.speed.state.collectAsState()
                 ChipRow(listOf(0.75f, 0.9f, 1f, 1.1f, 1.25f, 1.5f).map { v -> "%.2fx".format(v).replace(".00", "") to (sp == v) }) { i ->
                     Prefs.speed.set(listOf(0.75f, 0.9f, 1f, 1.1f, 1.25f, 1.5f)[i])
                 }
+                Spacer(Modifier.height(8.dp))
+                val follows by Prefs.pitchFollows.state.collectAsState()
+                ChipRow(listOf("Pitch follows speed (record player)" to follows)) { Prefs.pitchFollows.set(!follows) }
             }
             Section(YkIcons.people, "Listen together") { TogetherPanel() }
             Spacer(Modifier.height(12.dp))
@@ -201,6 +216,44 @@ private fun ChipRow(items: List<Pair<String, Boolean>>, onPick: (Int) -> Unit) {
             ) { Txt(label, size = 13.sp, weight = FontWeight.Black, color = if (on) c.onAccent else c.text) }
         }
     }
+}
+
+@Composable
+private fun LoopRow() {
+    val c = Yk.colors
+    val a by com.ykwim.playback.AbLoop.a.collectAsState()
+    val b by com.ykwim.playback.AbLoop.b.collectAsState()
+    ChipRow(listOf(
+        (if (a >= 0) "From ${(a / 1000).formatTime()}" else "Loop from here") to (a >= 0),
+        (if (b >= 0) "Until ${(b / 1000).formatTime()}" else "…until here") to (b >= 0),
+        "Clear" to false,
+    )) { i ->
+        val pos = com.ykwim.playback.PlayerConnection.positionMs
+        when (i) { 0 -> com.ykwim.playback.AbLoop.from(pos); 1 -> com.ykwim.playback.AbLoop.until(pos); else -> com.ykwim.playback.AbLoop.clear() }
+    }
+    Txt(if (a >= 0 && b > a) "Repeating ${(a / 1000).formatTime()} – ${(b / 1000).formatTime()} until you clear it or change songs" else "Tap at the start, then at the end of the part you want on repeat.",
+        size = 12.sp, weight = FontWeight.Bold, color = c.textSoft, maxLines = 2, modifier = Modifier.padding(top = 8.dp))
+}
+
+@Composable
+private fun AlarmRow() {
+    val c = Yk.colors
+    val ctx = LocalContext.current
+    val at by Prefs.alarmAt.state.collectAsState()
+    var pick by remember { mutableStateOf(false) }
+    ChipRow(listOf((if (at >= 0) "⏰ %02d:%02d".format(at / 60, at % 60) else "Set alarm") to (at >= 0), "Off" to false)) { i ->
+        if (i == 0) pick = !pick else { com.ykwim.playback.Alarm.set(ctx, -1); pick = false }
+    }
+    if (pick) {
+        var h by remember { mutableFloatStateOf(if (at >= 0) (at / 60).toFloat() else 7f) }
+        var m by remember { mutableFloatStateOf(if (at >= 0) (at % 60).toFloat() else 30f) }
+        com.ykwim.ui.components.SliderRow("Hour", h, 0f..23f, 1f, { "%02d".format(it.toInt()) }) { h = it }
+        com.ykwim.ui.components.SliderRow("Minute", m, 0f..55f, 5f, { "%02d".format(it.toInt()) }) { m = it }
+        Box(Modifier.padding(top = 6.dp).clip(RoundedCornerShape(16.dp)).background(c.accent).press {
+            com.ykwim.playback.Alarm.set(ctx, h.toInt() * 60 + m.toInt()); pick = false
+        }.padding(horizontal = 16.dp, vertical = 10.dp)) { Txt("Wake me at %02d:%02d".format(h.toInt(), m.toInt()), size = 13.sp, weight = FontWeight.Black, color = c.onAccent) }
+    }
+    Txt("Starts playing (your queue, or a surprise mix) with the volume rising over a minute.", size = 12.sp, weight = FontWeight.Bold, color = c.textSoft, maxLines = 2, modifier = Modifier.padding(top = 8.dp))
 }
 
 @Composable

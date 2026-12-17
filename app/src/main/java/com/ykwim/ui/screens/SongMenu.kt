@@ -125,6 +125,7 @@ fun SongMenuSheet(onArtist: (Artist) -> Unit) {
                 }
             }
             Brain.why[song.id]?.let { WhyChip(it, Modifier.padding(top = 10.dp)) }
+            Stars(song)
             Spacer(Modifier.height(14.dp))
 
             if (picking) {

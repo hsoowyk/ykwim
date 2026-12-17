@@ -51,15 +51,18 @@ import com.ykwim.ui.components.press
 import com.ykwim.ui.theme.Yk
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.launch
+import androidx.compose.foundation.horizontalScroll
 
 enum class SongListKind(val title: String) { Favorites("Favorites"), Cached("Cached"), Downloads("Downloads"), Liked("Liked songs") }
 
 @Composable
-fun LibraryScreen(bottomPad: Dp, onOpenList: (SongListKind) -> Unit, onLogin: () -> Unit, onPlaylists: () -> Unit, onLocal: (String) -> Unit = {}, onStats: () -> Unit = {}) {
+fun LibraryScreen(bottomPad: Dp, onOpenList: (SongListKind) -> Unit, onLogin: () -> Unit, onPlaylists: () -> Unit, onLocal: (String) -> Unit = {}, onStats: () -> Unit = {}, onSmart: (SmartList) -> Unit = {}) {
     val signed = com.ykwim.data.Account.cookie.collectAsState().value != null
     val c = Yk.colors
     val favorites by LocalStore.favorites.collectAsState()
     val cached = rememberCached()
+    val ctx = LocalContext.current
     Column(
         Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.statusBars).verticalScroll(rememberScrollState())
             .padding(start = 16.dp, end = 16.dp, top = 18.dp, bottom = bottomPad),
@@ -86,7 +89,26 @@ fun LibraryScreen(bottomPad: Dp, onOpenList: (SongListKind) -> Unit, onLogin: ()
                 com.ykwim.data.Brain.mostPlayed(50).takeIf { it.isNotEmpty() }?.let { PlayerConnection.play(it) }
             }
         }
+        // Surprise me (meofishes): liked + most played + best rated + forgotten, minus the last two days.
+        Row(
+            Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp)).background(Brush.linearGradient(listOf(c.accent.copy(alpha = 0.4f), c.accent2.copy(alpha = 0.25f))))
+                .press { com.ykwim.data.Brain.surprise().takeIf { it.isNotEmpty() }?.let { PlayerConnection.play(it) } ?: android.widget.Toast.makeText(ctx, "Like or play a few songs first", android.widget.Toast.LENGTH_SHORT).show() }
+                .padding(18.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Icon(YkIcons.sparkle, c.accent, size = 28.dp)
+            Spacer(Modifier.width(14.dp))
+            Column(Modifier.weight(1f)) {
+                Txt("Surprise me", size = 17.sp, weight = FontWeight.Black)
+                Txt("Favorites, top songs, best rated and forgotten gems — nothing you played lately", size = 12.sp, weight = FontWeight.SemiBold, color = c.textSoft, maxLines = 2)
+            }
+        }
+        Group("Smart lists")
+        Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            SmartList.entries.forEach { k -> Pill(k.title, false) { onSmart(k) } }
+        }
         Group("Your playlists")
+        PlaylistImport(onLocal)
         var naming by remember { mutableStateOf<String?>(null) }
         if (naming == null) Row(
             Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(c.surface).press { naming = "" }.padding(16.dp),
@@ -235,6 +257,60 @@ fun PlaylistsScreen(bottomPad: Dp, onBack: () -> Unit, onOpen: (com.ykwim.data.A
                     }
                 }
             }
+        }
+    }
+}
+
+
+/** Import: a .mepw / .m3u file or a YouTube playlist link; export everything as .mepw. */
+@Composable
+private fun PlaylistImport(onLocal: (String) -> Unit) {
+    val c = Yk.colors
+    val ctx = LocalContext.current
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
+    var busy by remember { mutableStateOf<String?>(null) }
+    var link by remember { mutableStateOf<String?>(null) }
+    fun say(t: String) = android.widget.Toast.makeText(ctx, t, android.widget.Toast.LENGTH_LONG).show()
+    val open = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.OpenDocument()) { uri ->
+        uri ?: return@rememberLauncherForActivityResult
+        scope.launch {
+            busy = "Reading…"
+            runCatching { com.ykwim.data.Mepw.import(ctx, uri) { busy = it } }.onSuccess(::say).onFailure { say("Import failed: ${it.message}") }
+            busy = null
+        }
+    }
+    val save = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.CreateDocument("application/json")) { uri ->
+        uri ?: return@rememberLauncherForActivityResult
+        scope.launch(Dispatchers.IO) {
+            runCatching {
+                val text = com.ykwim.data.Mepw.export(com.ykwim.data.Brain.data.value.playlists, LocalStore.favorites.value)
+                ctx.contentResolver.openOutputStream(uri)!!.use { it.write(text.toByteArray()) }
+            }.onSuccess { withContext(Dispatchers.Main) { say("Exported — opens in meofishes too") } }
+                .onFailure { withContext(Dispatchers.Main) { say("Export failed: ${it.message}") } }
+        }
+    }
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Pill("Import file", false) { open.launch(arrayOf("*/*")) }
+        Pill("From link", link != null) { link = if (link == null) "" else null }
+        Pill("Export all", false) { save.launch("ykwim-playlists.mepw") }
+    }
+    busy?.let { Txt(it, size = 13.sp, weight = FontWeight.Bold, color = c.accent, modifier = Modifier.padding(start = 4.dp)) }
+    link?.let { l ->
+        Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(c.surface).padding(start = 16.dp, end = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.weight(1f).padding(vertical = 16.dp)) {
+                if (l.isEmpty()) Txt("YouTube / YT Music playlist or album link", size = 14.sp, weight = FontWeight.Bold, color = c.muted)
+                androidx.compose.foundation.text.BasicTextField(
+                    l, { link = it.trim() }, singleLine = true, cursorBrush = androidx.compose.ui.graphics.SolidColor(c.accent),
+                    textStyle = androidx.compose.ui.text.TextStyle(color = c.text, fontSize = 14.sp, fontWeight = FontWeight.Bold, fontFamily = com.ykwim.ui.theme.Nunito),
+                )
+            }
+            Box(Modifier.clip(RoundedCornerShape(14.dp)).background(c.accent).press {
+                scope.launch {
+                    busy = "Loading playlist…"
+                    runCatching { com.ykwim.data.Mepw.importLink(l) }.onSuccess { link = null; say("Saved ${it.songs.size} songs"); onLocal(it.id) }.onFailure { say(it.message ?: "Couldn't import") }
+                    busy = null
+                }
+            }.padding(horizontal = 14.dp, vertical = 10.dp)) { Txt("Import", size = 13.sp, weight = FontWeight.Black, color = c.onAccent) }
         }
     }
 }

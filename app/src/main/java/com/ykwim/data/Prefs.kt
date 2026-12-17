@@ -26,6 +26,8 @@ object Prefs {
     val spinSeconds = pref("spinSeconds", 14f)    // seconds per full turn of the disc
     val reactiveBg = pref("reactiveBg", true)
     val pureBlack = pref("pureBlack", false)
+    val palette = pref("palette", 0)              // Palettes (0 = ykwim)
+    val name = pref("name", "")                   // for the greeting
     // Player
     val haptics = pref("haptics", true)
     val autoRadio = pref("autoRadio", true)
@@ -46,10 +48,27 @@ object Prefs {
     val eqPreset = pref("eqPreset", -1)
     val bassBoost = pref("bassBoost", 0f)         // 0..1
     val discord = pref("discord", false)
+    val soundMode = pref("soundMode", 0)          // Effects.MODES
+    val reverb = pref("reverb", 0f)
+    val mono = pref("mono", false)
+    val balance = pref("balance", 0f)             // -1 left … 1 right
+    val crossfeed = pref("crossfeed", false)
+    val ambient = pref("ambient", 0)              // Effects.AMBIENT
+    val ambientVol = pref("ambientVol", 0.4f)
+    val preampDb = pref("preampDb", 0f)
+    val pitchFollows = pref("pitchFollows", false) // record player: pitch = speed
+    val fadePause = pref("fadePause", true)
+    val sponsorBlock = pref("sponsorBlock", true)
+    val sbCats = pref("sbCats", "music_offtopic,sponsor,selfpromo,interaction")
+    val smartShuffle = pref("smartShuffle", true)
+    val alarmAt = pref("alarmAt", -1)             // minutes after midnight, -1 off
     // Lyrics
     val lyricsSources = pref("lyricsSources", "better,lrclib,netease,ytm")
     val lyricsSize = pref("lyricsSize", 30f)
     val lyricsStretch = pref("lyricsStretch", true)
+    val romanize = pref("romanize", 0)            // 0 off, 1 under the line, 2 instead
+    val lyricsAlign = pref("lyricsAlign", 0)      // 0 left, 1 center
+    val lyricsDots = pref("lyricsDots", true)     // breathing dots in instrumental gaps
     // Storage
     val cacheGb = pref("cacheGb", 1f)
     // Listen together

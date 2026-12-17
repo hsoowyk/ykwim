@@ -73,7 +73,7 @@ fun HomeScreen(bottomPad: androidx.compose.ui.unit.Dp, currentId: String?, onSet
         item {
             Row(Modifier.padding(start = 20.dp, end = 12.dp, top = 18.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
-                    Txt(greeting + (me?.name?.substringBefore(' ')?.let { ",\n$it" } ?: ""), size = 30.sp, weight = FontWeight.Black, color = c.accent, maxLines = 2)
+                    Txt(greeting + (com.ykwim.data.Prefs.name.state.collectAsState().value.ifBlank { me?.name?.substringBefore(' ').orEmpty() }.takeIf { it.isNotBlank() }?.let { ",\n$it" } ?: ""), size = 30.sp, weight = FontWeight.Black, color = c.accent, maxLines = 2)
                     Txt("what are we feeling today?", size = 15.sp, weight = FontWeight.SemiBold, color = c.muted)
                 }
                 Box(

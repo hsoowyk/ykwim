@@ -8,6 +8,9 @@ import android.graphics.Paint
 import android.graphics.Shader
 import android.graphics.Typeface
 import androidx.compose.foundation.background
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
+import kotlinx.coroutines.launch
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -88,6 +91,18 @@ fun LocalPlaylistScreen(id: String, bottomPad: Dp, currentId: String?, onBack: (
     val p = data.playlists.firstOrNull { it.id == id }
     var renaming by remember { mutableStateOf(false) }
     var confirmDelete by remember { mutableStateOf(false) }
+    var tools by remember { mutableStateOf(false) }
+    val ctx = LocalContext.current
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
+    var exportKind by remember { mutableStateOf("mepw") }
+    val save = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.CreateDocument("*/*")) { uri ->
+        val pl = Brain.data.value.playlists.firstOrNull { it.id == id }
+        if (uri == null || pl == null) return@rememberLauncherForActivityResult
+        scope.launch(kotlinx.coroutines.Dispatchers.IO) {
+            val text = if (exportKind == "m3u8") com.ykwim.data.Mepw.m3u(pl) else com.ykwim.data.Mepw.export(listOf(pl))
+            runCatching { ctx.contentResolver.openOutputStream(uri)!!.use { it.write(text.toByteArray()) } }
+        }
+    }
     if (p == null) { Box(Modifier.fillMaxSize()) { EmptyNote("Playlist gone", "It was deleted.", Modifier.align(Alignment.Center)) }; return }
     LazyColumn(
         Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.statusBars),
@@ -107,6 +122,7 @@ fun LocalPlaylistScreen(id: String, bottomPad: Dp, currentId: String?, onBack: (
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                 Txt("${p.songs.size} songs" + (if (mins > 0) " · $mins min" else ""), size = 13.sp, weight = FontWeight.Bold, color = c.muted, modifier = Modifier.weight(1f).padding(start = 6.dp))
                 Pill("Rename", renaming) { renaming = !renaming }
+                Pill("Tools", tools) { tools = !tools }
                 Pill(if (confirmDelete) "Sure? Delete" else "Delete", confirmDelete) { if (confirmDelete) { Brain.deletePlaylist(id); onBack() } else confirmDelete = true }
             }
         }
@@ -120,6 +136,24 @@ fun LocalPlaylistScreen(id: String, bottomPad: Dp, currentId: String?, onBack: (
                 Box(Modifier.clip(RoundedCornerShape(14.dp)).background(c.accent).press { Brain.renamePlaylist(id, name.ifBlank { p.name }); renaming = false }.padding(horizontal = 14.dp, vertical = 10.dp)) {
                     Txt("Save", size = 13.sp, weight = FontWeight.Black, color = c.onAccent)
                 }
+            }
+        }
+        if (tools) item {
+            // meofishes playlist tools.
+            var merging by remember { mutableStateOf(false) }
+            Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(c.surface).padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Pill("Remove repeats", false) { val n = Brain.dedupePlaylist(id); toast(ctx, if (n == 0) "No repeats" else "Removed $n repeated") }
+                    Pill("Merge with…", merging) { merging = !merging }
+                    Pill("Export .mepw", false) { exportKind = "mepw"; save.launch(p.name + ".mepw") }
+                    Pill("Export .m3u8", false) { exportKind = "m3u8"; save.launch(p.name + ".m3u8") }
+                }
+                if (merging) data.playlists.filter { it.id != id }.forEach { other ->
+                    Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(c.surfaceHigh).press {
+                        val m = Brain.mergePlaylists("${p.name} + ${other.name}", listOf(id, other.id)); toast(ctx, "Made \"${m.name}\" · ${m.songs.size} songs"); merging = false
+                    }.padding(12.dp)) { Txt("${other.name} · ${other.songs.size}", size = 14.sp, weight = FontWeight.ExtraBold) }
+                }
+                if (merging && data.playlists.size < 2) Txt("Make another playlist first.", size = 12.sp, color = c.muted)
             }
         }
         if (p.songs.isEmpty()) item { EmptyNote("Nothing here yet", "Hold any song (or tap its ⋮) and pick Playlist.") }

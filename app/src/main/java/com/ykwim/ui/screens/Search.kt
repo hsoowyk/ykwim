@@ -62,6 +62,7 @@ import com.ykwim.ui.theme.Nunito
 import com.ykwim.ui.theme.Shapes
 import com.ykwim.ui.theme.Yk
 import kotlinx.coroutines.delay
+import androidx.compose.runtime.collectAsState
 import kotlinx.coroutines.launch
 
 /** Kept across tab switches so coming back to Search shows the last results. */
@@ -71,7 +72,8 @@ object SearchState {
     var results by mutableStateOf<SearchResults?>(null)
     var loading by mutableStateOf(false)
     var error by mutableStateOf<String?>(null)
-    val history = mutableListOf<String>()
+    var lyrics by mutableStateOf<List<Pair<com.ykwim.data.LyricSearch.Hit, com.ykwim.data.Song>>?>(null)
+    var lyricsError by mutableStateOf<String?>(null)
     var filter by mutableStateOf(0)
     var plugins by mutableStateOf<List<com.ykwim.plugins.PluginSection>>(emptyList())
     var page by mutableStateOf<Repo.Page?>(null)
@@ -86,7 +88,9 @@ private val FILTERS = listOf(
     "Albums" to org.schabi.newpipe.extractor.services.youtube.linkHandler.YoutubeSearchQueryHandlerFactory.MUSIC_ALBUMS,
     "Artists" to org.schabi.newpipe.extractor.services.youtube.linkHandler.YoutubeSearchQueryHandlerFactory.MUSIC_ARTISTS,
     "Playlists" to org.schabi.newpipe.extractor.services.youtube.linkHandler.YoutubeSearchQueryHandlerFactory.MUSIC_PLAYLISTS,
+    "By a lyric line" to LYRICS,
 )
+private const val LYRICS = "lyrics"
 
 @Composable
 fun SearchScreen(bottomPad: Dp, currentId: String?, onOpenAlbum: (Album) -> Unit, onOpenArtist: (com.ykwim.data.Artist) -> Unit) {
@@ -96,6 +100,7 @@ fun SearchScreen(bottomPad: Dp, currentId: String?, onOpenAlbum: (Album) -> Unit
     val focus = LocalFocusManager.current
     val requester = remember { FocusRequester() }
     var suggestions by remember { mutableStateOf<List<String>>(emptyList()) }
+    val searches = com.ykwim.data.Brain.data.collectAsState().value.searches
 
     fun submit(q: String) {
         val query = q.trim()
@@ -103,7 +108,7 @@ fun SearchScreen(bottomPad: Dp, currentId: String?, onOpenAlbum: (Album) -> Unit
         // A pasted YouTube / YouTube Music link opens directly.
         if (query.startsWith("http") && (Repo.parseLink(query) != null || query.contains("metrolist.cc/listen"))) { com.ykwim.ui.Links.pending.value = query; s.query = ""; focus.clearFocus(); return }
         s.query = query; s.submitted = query; s.loading = true; s.error = null; suggestions = emptyList()
-        s.history.remove(query); s.history.add(0, query); if (s.history.size > 15) s.history.removeAt(s.history.lastIndex)
+        com.ykwim.data.Brain.addSearch(query)
         focus.clearFocus()
         s.plugins = emptyList()
         scope.launch { s.plugins = com.ykwim.plugins.Plugins.search(query) }
@@ -126,6 +131,13 @@ fun SearchScreen(bottomPad: Dp, currentId: String?, onOpenAlbum: (Album) -> Unit
         val key = s.submitted + "|" + s.filter
         if (s.filter == 0 || s.submitted.isBlank() || s.pageKey == key) return@LaunchedEffect
         s.page = null; s.pageKey = key
+        if (FILTERS[s.filter].second == LYRICS) {
+            // meofishes: Genius' lyric search finds the song, YouTube Music plays it.
+            s.lyrics = null; s.lyricsError = null
+            runCatching { com.ykwim.data.LyricSearch.toSongs(com.ykwim.data.LyricSearch.search(s.submitted)) }
+                .onSuccess { s.lyrics = it }.onFailure { s.lyricsError = it.message ?: "Lyric search failed" }
+            return@LaunchedEffect
+        }
         s.page = runCatching { Repo.searchOne(s.submitted, FILTERS[s.filter].second) }.getOrNull()
     }
     fun loadMore() {
@@ -171,10 +183,16 @@ fun SearchScreen(bottomPad: Dp, currentId: String?, onOpenAlbum: (Album) -> Unit
             when {
                 suggestions.isNotEmpty() -> items(suggestions) { q -> TextRow(q, YkIcons.search) { submit(q) } }
                 s.query.isEmpty() || (r == null && !s.loading) -> {
-                    if (s.history.isEmpty()) item { EmptyNote("Find your next obsession", "Type anything — a song, a mood, that one lyric stuck in your head.") }
+                    val history = searches
+                    if (history.isEmpty()) item { EmptyNote("Find your next obsession", "Type anything — a song, a mood, that one lyric stuck in your head (then pick \"By a lyric line\").") }
                     else {
-                        item { SectionTitle("Recent") }
-                        items(s.history.toList()) { q -> TextRow(q, YkIcons.note) { submit(q) } }
+                        item {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                SectionTitle("Recent", Modifier.weight(1f))
+                                Box(Modifier.padding(end = 16.dp).press { com.ykwim.data.Brain.clearSearches() }) { Txt("Clear", size = 13.sp, weight = FontWeight.Black, color = c.muted) }
+                            }
+                        }
+                        items(history) { q -> TextRow(q, YkIcons.note) { submit(q) } }
                     }
                 }
                 s.loading -> item { Txt("Looking…", size = 15.sp, color = c.muted, modifier = Modifier.padding(20.dp)) }
@@ -197,6 +215,20 @@ fun SearchScreen(bottomPad: Dp, currentId: String?, onOpenAlbum: (Album) -> Unit
                                 }
                             }
                             albumRow(if (sec.songs.isEmpty()) sec.title else "${sec.title} · albums", sec.albums, Shapes.playlist, onOpenAlbum)
+                        }
+                    }
+                    else if (FILTERS[s.filter].second == LYRICS) {
+                        val l = s.lyrics
+                        when {
+                            s.lyricsError != null -> item { EmptyNote("Lyric search didn't answer", s.lyricsError!!) }
+                            l == null -> item { Txt("Reading lyrics…", size = 15.sp, color = c.muted, modifier = Modifier.padding(20.dp)) }
+                            l.isEmpty() -> item { EmptyNote("No song has that line", "Try a few more words, as you remember them.") }
+                            else -> itemsIndexed(l, key = { i, x -> "ly$i" + x.second.id }) { i, (hit, song) ->
+                                Column(Modifier.padding(horizontal = 16.dp)) {
+                                    SongBanner(song, { PlayerConnection.play(l.map { it.second }, i) }, highlight = song.id == currentId)
+                                    if (hit.snippet.isNotBlank()) Txt("“" + hit.snippet.replace('\n', ' ').take(120) + "”", size = 12.sp, weight = FontWeight.Bold, color = c.textSoft, maxLines = 2, modifier = Modifier.padding(start = 12.dp, top = 4.dp))
+                                }
+                            }
                         }
                     }
                     else {

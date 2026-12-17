@@ -34,6 +34,9 @@ data class BrainData(
     val memory: Map<String, SongMemory> = emptyMap(),
     val playlists: List<LocalPlaylist> = emptyList(),
     val queue: SavedQueue? = null,
+    /** 1–5 stars by song id. */
+    val ratings: Map<String, Int> = emptyMap(),
+    val searches: List<String> = emptyList(),
 )
 
 /** A day/week summary, shareable as a "receipt". */
@@ -106,9 +109,19 @@ object Brain {
     fun block(artist: String, on: Boolean = true) = edit { it.copy(blocked = if (on) it.blocked + key(artist) else it.blocked - key(artist)) }
 
     /** Songs the user never wants to hear from radio, shuffle or mixes. */
+    private var hiddenKeyCache: Pair<Set<String>, Set<String>>? = null
+    private fun hiddenKeys(d: BrainData): Set<String> {
+        hiddenKeyCache?.takeIf { it.first === d.hidden }?.let { return it.second }
+        val keys = d.hidden.mapNotNull { d.songs[it]?.let(Smart::key) }.toSet()
+        hiddenKeyCache = d.hidden to keys
+        return keys
+    }
+
     fun allowed(s: Song): Boolean {
         val d = _data.value
         if (s.id in d.hidden) return false
+        // The same song uploaded elsewhere is hidden too.
+        if (d.hidden.isNotEmpty() && Smart.key(s) in hiddenKeys(d)) return false
         if (d.blocked.isNotEmpty() && s.artist.split(',', '&', '·').any { key(it) in d.blocked }) return false
         val st = d.stats[s.id] ?: return true
         // Skip-aware: skipped at least twice and more often than finished → leave it out.
@@ -253,6 +266,67 @@ object Brain {
         edit { d -> d.copy(playlists = d.playlists.map { if (it.id == id) f(it) else it }) }
         _data.value.playlists.firstOrNull { it.id == id }?.let { com.ykwim.plugins.Plugins.emit("playlist.change", mapOf("id" to it.id, "name" to it.name, "size" to it.songs.size)) }
     }
+
+    /** Removes repeated songs (same id, or the same song from another upload); returns how many. */
+    fun dedupePlaylist(id: String): Int {
+        var n = 0
+        editPlaylist(id) { p ->
+            val seen = HashSet<String>()
+            val keep = p.songs.filter { s -> seen.add(s.id) and seen.add(Smart.key(s)) }
+            n = p.songs.size - keep.size
+            p.copy(songs = keep)
+        }
+        return n
+    }
+
+    /** A new playlist with the songs of several, without repeats. */
+    fun mergePlaylists(name: String, ids: List<String>): LocalPlaylist {
+        val seen = HashSet<String>()
+        val all = ids.mapNotNull { id -> _data.value.playlists.firstOrNull { it.id == id } }
+            .flatMap { it.songs }.filter { s -> seen.add(s.id) and seen.add(Smart.key(s)) }
+        return createPlaylist(name, all)
+    }
+
+    // ── Ratings & smart lists (meofishes) ────────────────────────────────────
+
+    fun rating(id: String): Int = _data.value.ratings[id] ?: 0
+    fun rate(song: Song, stars: Int) {
+        edit { d -> d.copy(ratings = if (stars <= 0) d.ratings - song.id else d.ratings + (song.id to stars.coerceAtMost(5)), songs = d.songs + (song.id to song)) }
+        com.ykwim.plugins.Plugins.emit("track.rate", mapOf("track" to song, "stars" to stars))
+    }
+
+    fun bestRated(): List<Song> = _data.value.let { d ->
+        d.ratings.entries.sortedWith(compareByDescending<Map.Entry<String, Int>> { it.value }.thenByDescending { d.stats[it.key]?.plays ?: 0 })
+            .mapNotNull { d.songs[it.key] }
+    }
+
+    fun oftenSkipped(): List<Song> = _data.value.let { d ->
+        d.stats.entries.filter { it.value.skips >= 2 && it.value.skips > it.value.plays }
+            .sortedByDescending { it.value.skips }.mapNotNull { d.songs[it.key] }
+    }
+
+    fun hiddenSongs(): List<Song> = _data.value.let { d -> d.hidden.mapNotNull { d.songs[it] } }
+
+    /**
+     * Surprise me: liked, most played, best rated and forgotten songs, without what you played
+     * in the last two days, shuffled so the same artist doesn't play twice in a row.
+     */
+    fun surprise(n: Int = 40): List<Song> {
+        val d = _data.value
+        val recent = System.currentTimeMillis() - 2 * 86_400_000L
+        val played = d.log.filter { it.at > recent }.map { it.id }.toSet()
+        val pool = (LocalStore.favorites.value.shuffled().take(25) + mostPlayed(25) + bestRated().take(25) + forgotten(20))
+            .distinctBy { it.id }.filter { it.id !in played && allowed(it) }
+        return Smart.shuffle(pool).take(n)
+    }
+
+    // ── Recent searches ──────────────────────────────────────────────────────
+
+    fun addSearch(q: String) {
+        val t = q.trim().takeIf { it.isNotEmpty() } ?: return
+        edit { d -> d.copy(searches = (listOf(t) + d.searches.filterNot { it.equals(t, true) }).take(20)) }
+    }
+    fun clearSearches() = edit { it.copy(searches = emptyList()) }
 
     // ── Saved queue ──────────────────────────────────────────────────────────
 

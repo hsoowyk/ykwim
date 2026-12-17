@@ -107,7 +107,7 @@ class PlaybackService : MediaSessionService() {
                 enableFloatOutput: Boolean,
                 enableAudioTrackPlaybackParams: Boolean,
             ): AudioSink = DefaultAudioSink.Builder(context)
-                .setAudioProcessors(arrayOf(Normalizer, AudioLevels))
+                .setAudioProcessors(arrayOf(Normalizer, Effects, AudioLevels))
                 .build()
         }
 
@@ -124,6 +124,22 @@ class PlaybackService : MediaSessionService() {
         player.addListener(object : Player.Listener {
             private var bufferingSince = 0L
             override fun onAudioSessionIdChanged(audioSessionId: Int) { Eq.attach(audioSessionId) }
+            override fun onTracksChanged(tracks: androidx.media3.common.Tracks) {
+                val f = player.audioFormat ?: return
+                val codec = when {
+                    f.sampleMimeType?.contains("opus") == true -> "Opus"
+                    f.sampleMimeType?.contains("mp4a") == true || f.codecs?.startsWith("mp4a") == true -> "AAC"
+                    f.sampleMimeType?.contains("flac") == true -> "FLAC"
+                    f.sampleMimeType?.contains("vorbis") == true -> "Vorbis"
+                    f.sampleMimeType?.contains("mpeg") == true -> "MP3"
+                    else -> f.sampleMimeType?.substringAfter('/')?.uppercase() ?: "?"
+                }
+                val br = maxOf(f.averageBitrate, f.bitrate, f.peakBitrate).takeIf { it > 0 }?.div(1000) ?: 0
+                NowFormat.info.value = AudioInfo(codec, br, f.sampleRate.coerceAtLeast(0), f.channelCount)
+            }
+            override fun onShuffleModeEnabledChanged(shuffleModeEnabled: Boolean) {
+                if (shuffleModeEnabled && Prefs.smartShuffle.value) smartShuffle(player)
+            }
             override fun onTimelineChanged(timeline: androidx.media3.common.Timeline, reason: Int) {
                 saveQueueSoon()
                 com.ykwim.plugins.Plugins.emit("queue.change", mapOf("size" to player.mediaItemCount, "index" to player.currentMediaItemIndex))
@@ -179,6 +195,11 @@ class PlaybackService : MediaSessionService() {
                     if (!Prefs.privateSession.value) com.ykwim.data.Brain.record(prev.toSong(), listenedMs, lastDurationMs, userSkip && reason == Player.MEDIA_ITEM_TRANSITION_REASON_SEEK)
                 }
                 lastItem = mediaItem; listenedMs = 0; userSkip = false; retries = 0
+                AbLoop.clear(); segments = emptyList(); NowFormat.info.value = null
+                mediaItem?.mediaId?.let { id ->
+                    if (Prefs.sponsorBlock.value) scope.launch { val seg = SponsorBlock.segments(id); if (player.currentMediaItem?.mediaId == id) { segments = seg; if (seg.isNotEmpty()) com.ykwim.util.Log.i("sponsor", "${seg.size} parts without music in $id") } }
+                }
+                prefetchNext(player)
                 lastDurationMs = mediaItem?.mediaMetadata?.extras?.getLong("dur")?.times(1000) ?: 0
                 if (reason == Player.MEDIA_ITEM_TRANSITION_REASON_REPEAT && RepeatN.left.value > 0) {
                     RepeatN.left.value -= 1
@@ -201,8 +222,8 @@ class PlaybackService : MediaSessionService() {
         // Settings take effect live.
         scope.launch { Prefs.skipSilence.state.collect { player.skipSilenceEnabled = it } }
         scope.launch {
-            combine(Prefs.speed.state, Prefs.pitch.state) { s, p -> s to p }
-                .collect { player.currentMediaItem?.mediaId?.let { id -> applySongSettings(player, id, seek = false) } ?: run { player.playbackParameters = PlaybackParameters(Prefs.speed.value, Prefs.pitch.value) } }
+            combine(Prefs.speed.state, Prefs.pitch.state, Prefs.soundMode.state, Prefs.pitchFollows.state) { a, b, c, d -> listOf(a, b, c, d) }
+                .collect { applySongSettings(player, player.currentMediaItem?.mediaId, seek = false) }
         }
         scope.launch { combine(Prefs.eqOn.state, Prefs.bassBoost.state) { a, b -> a to b }.collect { Eq.apply() } }
         scope.launch { LocalStore.favorites.collect { updateLikeButton() } }
@@ -210,27 +231,26 @@ class PlaybackService : MediaSessionService() {
         scope.launch { while (true) { delay(10_000); if (player.isPlaying) saveQueueNow() } }
         scope.launch {
             SleepTimer.endsAt.collectLatest { end ->
-                if (end <= 0) return@collectLatest
-                delay(end - System.currentTimeMillis())
-                // Fade out over 8 s instead of cutting the song off.
-                for (i in 20 downTo 0) { sleepVol = i / 20f; delay(400) }
+                if (end <= 0) { sleepVol = 1f; return@collectLatest }
+                // The volume fades out over the last 15 s, then playback pauses.
+                delay(end - 15_000 - System.currentTimeMillis())
+                while (System.currentTimeMillis() < end) { sleepVol = ((end - System.currentTimeMillis()) / 15_000f).coerceIn(0f, 1f); mix(player); delay(100) }
                 player.pause(); sleepVol = 1f; SleepTimer.cancel()
             }
         }
-        // Volume mixer: song fade in/out × sleep-timer fade.
+        // Volume mixer + position watchers (A-B loop, SponsorBlock), 20× a second.
         scope.launch {
             while (true) {
-                val fade = Prefs.fadeSec.value * 1000
-                var v = 1f
-                if (fade > 0 && player.isPlaying) {
+                if (player.isPlaying) {
+                    listenedMs += 50
                     val pos = player.currentPosition
-                    val dur = player.duration
-                    if (pos < fade) v = (pos / fade).coerceIn(0f, 1f)
-                    if (dur > 0 && dur - pos < fade && player.hasNextMediaItem()) v = minOf(v, ((dur - pos) / fade).coerceIn(0f, 1f))
-                    v = v * v * (3 - 2 * v) // smoothstep
+                    if (AbLoop.on && pos >= AbLoop.b.value) player.seekTo(AbLoop.a.value)
+                    else segments.firstOrNull { pos >= it.first && pos < it.last - 400 }?.let { seg ->
+                        com.ykwim.util.Log.i("sponsor", "Skipping ${(seg.last - seg.first) / 1000}s without music")
+                        if (player.duration in 1..seg.last + 1000) { if (player.hasNextMediaItem()) player.seekToNextMediaItem() } else player.seekTo(seg.last)
+                    }
                 }
-                player.volume = (0.04f + 0.96f * v) * sleepVol
-                if (player.isPlaying) listenedMs += 50
+                mix(player)
                 delay(50)
             }
         }
@@ -242,7 +262,18 @@ class PlaybackService : MediaSessionService() {
             this, 0, Intent(this, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP),
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
         )
-        session = MediaSession.Builder(this, player)
+        // Fade on play and pause, for every way of pressing them (app, notification, headset).
+        val fading = object : androidx.media3.common.ForwardingPlayer(player) {
+            override fun play() {
+                if (!Prefs.fadePause.value || player.isPlaying) { fadeVol = 1f; super.play(); return }
+                fadeVol = 0f; mix(player); super.play(); ramp(player, 1f, 350)
+            }
+            override fun pause() {
+                if (!Prefs.fadePause.value || !player.isPlaying) { super.pause(); return }
+                ramp(player, 0f, 250) { super.pause(); fadeVol = 1f }
+            }
+        }
+        session = MediaSession.Builder(this, fading)
             .setSessionActivity(open)
             .setMediaButtonPreferences(listOf(likeButton()))
             .setCallback(object : MediaSession.Callback {
@@ -279,6 +310,89 @@ class PlaybackService : MediaSessionService() {
             .build()
     }
 
+    // ── Volume: song fades × play/pause fade × sleep timer × alarm ──
+    @Volatile private var fadeVol = 1f
+    @Volatile private var alarmVol = 1f
+    private var rampJob: kotlinx.coroutines.Job? = null
+    private fun mix(player: ExoPlayer) {
+        val fade = Prefs.fadeSec.value * 1000
+        var v = 1f
+        if (fade > 0 && player.isPlaying) {
+            val pos = player.currentPosition
+            val dur = player.duration
+            if (pos < fade) v = (pos / fade).coerceIn(0f, 1f)
+            if (dur > 0 && dur - pos < fade && player.hasNextMediaItem()) v = minOf(v, ((dur - pos) / fade).coerceIn(0f, 1f))
+            v = v * v * (3 - 2 * v) // smoothstep
+        }
+        player.volume = (0.04f + 0.96f * v) * sleepVol * fadeVol * alarmVol
+    }
+    private fun ramp(player: ExoPlayer, to: Float, ms: Long, then: () -> Unit = {}) {
+        rampJob?.cancel()
+        rampJob = scope.launch {
+            val from = fadeVol; val start = System.currentTimeMillis()
+            while (true) {
+                val t = ((System.currentTimeMillis() - start) / ms.toFloat()).coerceIn(0f, 1f)
+                fadeVol = from + (to - from) * t; mix(player)
+                if (t >= 1f) break
+                delay(16)
+            }
+            then()
+        }
+    }
+
+    // ── SponsorBlock segments of the current song ──
+    @Volatile private var segments: List<LongRange> = emptyList()
+
+    /** The next song's stream is resolved ahead of time, so it starts instantly. */
+    private fun prefetchNext(player: ExoPlayer) {
+        val i = player.nextMediaItemIndex.takeIf { it != C.INDEX_UNSET } ?: return
+        val id = player.getMediaItemAt(i).mediaId
+        if (id.startsWith("p:")) return
+        scope.launch(Dispatchers.IO) { delay(4000); runCatching { Repo.resolveStream(id) } }
+    }
+
+    /** meofishes smart shuffle: the same artist doesn't play twice in a row when it can be avoided. */
+    private fun smartShuffle(player: ExoPlayer) {
+        val n = player.mediaItemCount
+        if (n < 3) return
+        val cur = player.currentMediaItemIndex
+        val rest = (0 until n).filter { it != cur }
+        val artist = { i: Int -> com.ykwim.data.Smart.artistKey(player.getMediaItemAt(i).toSong()) }
+        val order = intArrayOf(cur) + com.ykwim.data.Smart.shuffle(rest, artist).toIntArray()
+        player.setShuffleOrder(androidx.media3.exoplayer.source.ShuffleOrder.DefaultShuffleOrder(order, System.nanoTime()))
+    }
+
+    // ── Alarm ──
+    override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        if (intent?.action == Alarm.ACTION) wakeUp()
+        return super.onStartCommand(intent, flags, startId)
+    }
+
+    private fun wakeUp() {
+        val p = player ?: return
+        com.ykwim.util.Log.i("alarm", "Alarm ringing")
+        // Foreground right away; the media notification takes over once music plays.
+        val nm = getSystemService(android.app.NotificationManager::class.java)
+        nm.createNotificationChannel(android.app.NotificationChannel("alarm", "Alarm", android.app.NotificationManager.IMPORTANCE_LOW))
+        val note = androidx.core.app.NotificationCompat.Builder(this, "alarm").setSmallIcon(androidx.media3.session.R.drawable.media3_notification_small_icon)
+            .setContentTitle("Good morning ☀").setContentText("ykwim is waking you up").build()
+        runCatching { startForeground(4242, note) }
+        if (p.mediaItemCount == 0) {
+            val mix = com.ykwim.data.Brain.surprise(30).ifEmpty { LocalStore.favorites.value.shuffled() }
+            if (mix.isEmpty()) { stopForeground(STOP_FOREGROUND_REMOVE); Alarm.rearm(this); return }
+            p.setMediaItems(mix.map { it.toMediaItem().playable() })
+        }
+        p.prepare()
+        alarmVol = 0.02f
+        p.play()
+        scope.launch {
+            for (i in 1..60) { delay(1000); alarmVol = (i / 60f).coerceAtLeast(0.02f) }
+            alarmVol = 1f
+        }
+        scope.launch { delay(5000); nm.cancel(4242) }
+        Alarm.rearm(this)
+    }
+
     /** Keeps the music going: when the queue runs low, append songs related to the current one. */
     private fun extendRadio(player: ExoPlayer, id: String) = scope.launch {
         val present = (0 until player.mediaItemCount).map { player.getMediaItemAt(it).mediaId }.toSet()
@@ -297,9 +411,14 @@ class PlaybackService : MediaSessionService() {
     private var retries = 0
 
     /** Per-song memory: speed, pitch and "start at" follow the song; otherwise global settings. */
-    private fun applySongSettings(player: ExoPlayer, id: String, seek: Boolean = true) {
-        val m = com.ykwim.data.Brain.memory(id)
-        player.playbackParameters = PlaybackParameters(m?.speed ?: Prefs.speed.value, m?.pitch ?: Prefs.pitch.value)
+    private fun applySongSettings(player: ExoPlayer, id: String?, seek: Boolean = true) {
+        val m = id?.let { com.ykwim.data.Brain.memory(it) }
+        var speed = m?.speed ?: Prefs.speed.value
+        var pitch = if (Prefs.pitchFollows.value) speed else m?.pitch ?: Prefs.pitch.value
+        // Sound modes: nightcore is faster and higher, slowed is slower and lower (like a record).
+        when (Prefs.soundMode.value) { 1 -> { speed *= 1.2f; pitch *= 1.2f }; 2 -> { speed *= 0.85f; pitch *= 0.85f } }
+        player.playbackParameters = PlaybackParameters(speed.coerceIn(0.25f, 4f), pitch.coerceIn(0.25f, 4f))
+        id ?: return
         if (seek && m != null && m.startMs > 0 && player.currentPosition < m.startMs) player.seekTo(m.startMs)
     }
 

@@ -75,11 +75,24 @@ val Accents = listOf(
     Triple(Color(0xFFFFE08A), Color(0xFFB08800), Color(0xFFFFB38A)), // butter
 )
 
+/** meofishes' bundled themes as full palettes; 0 = ykwim's own (theme mode + accent). */
+val Palettes: List<Pair<String, YkColors?>> = listOf(
+    "ykwim" to null,
+    "Fishalike" to YkColors(Color(0xFF1B0B0F), Color(0xFF2F151B), Color(0xFF4A222A), Color(0xFFFBE9EC), Color(0xFFD9AEB4), Color(0xFF9F747B), Color(0xFFD9737A), Color(0xFFF0A3A0), Color(0xFF1B0B0F), true),
+    "Abyss" to YkColors(Color(0xFF050C14), Color(0xFF0B1A29), Color(0xFF173250), Color(0xFFE6F6FB), Color(0xFF9CC3D1), Color(0xFF5F8799), Color(0xFF3FB6D9), Color(0xFF7FE0E8), Color(0xFF050C14), true),
+    "Sakura Paper" to YkColors(Color(0xFFFBF3F1), Color(0xFFF7EBE9), Color(0xFFECCCCE), Color(0xFF3A1E24), Color(0xFF6E4950), Color(0xFFA07F84), Color(0xFFC9505E), Color(0xFFE08A7A), Color(0xFFFFFFFF), false),
+    "Ink" to YkColors(Color(0xFF000000), Color(0xFF0B0B0B), Color(0xFF1E1E1E), Color(0xFFF2F2F2), Color(0xFFA8A8A8), Color(0xFF6A6A6A), Color(0xFFE98AA6), Color(0xFFF2B8C8), Color(0xFF000000), true),
+    "Moss" to YkColors(Color(0xFF090F0B), Color(0xFF132018), Color(0xFF233728), Color(0xFFEEF3E8), Color(0xFFB4C4AB), Color(0xFF75876C), Color(0xFF7FB069), Color(0xFFC9D98A), Color(0xFF090F0B), true),
+    "Daylight" to YkColors(Color(0xFFF7F7F8), Color(0xFFFFFFFF), Color(0xFFE2E2E6), Color(0xFF1C1C1E), Color(0xFF55555C), Color(0xFF8E8E96), Color(0xFFE8604C), Color(0xFFF0A040), Color(0xFFFFFFFF), false),
+)
+
 @Composable
 fun YkTheme(content: @Composable () -> Unit) {
     val mode by com.ykwim.data.Prefs.theme.state.collectAsState()
     val accentIx by com.ykwim.data.Prefs.accent.state.collectAsState()
     val pure by com.ykwim.data.Prefs.pureBlack.state.collectAsState()
+    val paletteIx by com.ykwim.data.Prefs.palette.state.collectAsState()
+    Palettes.getOrNull(paletteIx)?.second?.let { CompositionLocalProvider(LocalColors provides it, content = content); return }
     val dark = when (mode) { 1 -> true; 2 -> false; else -> isSystemInDarkTheme() }
     val (ad, al, a2) = Accents[accentIx.coerceIn(0, Accents.lastIndex)]
     val base = if (dark) DarkColors else LightColors

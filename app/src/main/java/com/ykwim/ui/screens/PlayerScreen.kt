@@ -185,6 +185,12 @@ private fun ControlsPanel(ui: PlayerUi, motion: Motion, glow: Color, onOpenMore:
                 )
                 ElapsedLabel(clock, { if (scrubbing) (scrubFrac * durMs).toLong() else null }, { labelAlpha.value }, Modifier.align(Alignment.CenterStart).padding(start = 12.dp))
                 TimeLabel((ui.durationMs / 1000).formatTime(), { labelAlpha.value }, Modifier.align(Alignment.CenterEnd).padding(end = 12.dp))
+                // Quality badge (meofishes): HQ / Lossless, with codec and bitrate while the labels show.
+                val fmt by com.ykwim.playback.NowFormat.info.collectAsState()
+                fmt?.let { f ->
+                    Txt(listOfNotNull(f.badge, f.detail).joinToString(" · "), size = 11.sp, weight = FontWeight.Black, color = c.textSoft,
+                        modifier = Modifier.align(Alignment.TopCenter).padding(top = 2.dp).graphicsLayer { alpha = labelAlpha.value })
+                }
                 val pinAnim = animateFloatAsState(if (scrubbing) 1f else 0f, tween(if (scrubbing) 140 else 600), label = "pin")
                 Canvas(Modifier.fillMaxSize()) {
                     motion.phase // follow the waves while playing

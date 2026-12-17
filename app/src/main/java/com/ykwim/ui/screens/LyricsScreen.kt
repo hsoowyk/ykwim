@@ -73,6 +73,7 @@ import com.ykwim.ui.theme.Shapes
 import com.ykwim.ui.theme.Yk
 import kotlinx.coroutines.launch
 import kotlin.math.PI
+import androidx.compose.ui.graphics.toArgb
 import kotlin.math.sin
 
 /** Index of the line being sung at [pos], or -1 before the first line. */
@@ -114,6 +115,14 @@ fun LyricsScreen(ui: PlayerUi, motion: Motion, onClose: () -> Unit) {
                     Txt(song.title, size = 15.sp, weight = FontWeight.Black)
                     val src = (state as? LyricsState.Ready)?.doc?.source
                     Txt(listOfNotNull(song.artist, src?.let { "via $it" }).joinToString(" · "), size = 12.sp, weight = FontWeight.SemiBold, color = c.textSoft)
+                }
+                val ctx = androidx.compose.ui.platform.LocalContext.current
+                Box(Modifier.size(44.dp).press {
+                    val doc = (state as? LyricsState.Ready)?.doc
+                    val line = doc?.let { d -> d.lines.getOrNull(d.lineAt(clock.ms + offset).coerceAtLeast(0))?.text } ?: song.title
+                    scope.launch { runCatching { shareLyricCard(ctx, line, song, c.accent.toArgb(), c.accent2.toArgb()) } }
+                }, contentAlignment = Alignment.Center) {
+                    Icon(YkIcons.share, c.text, size = 22.dp, contentDescription = "Share as a card")
                 }
                 Box(Modifier.size(44.dp).press(onClick = onClose), contentAlignment = Alignment.Center) {
                     Icon(YkIcons.down, c.text, size = 26.dp, contentDescription = "Close lyrics")
@@ -161,9 +170,20 @@ private fun LyricsBody(doc: LyricsDoc, pos: () -> Long) {
     LaunchedEffect(active) {
         if (active >= 0) list.animateScrollToItem(active, scrollOffset = -(list.layoutInfo.viewportSize.height * 0.28f).toInt())
     }
+    val dots = Prefs.lyricsDots.state.collectAsState().value && doc.synced
+    // Instrumental gaps longer than 5 s get three breathing dots.
+    fun lineEnd(l: LyricLine) = l.words.lastOrNull()?.end ?: l.end
+    val gapAfter = remember(doc) { BooleanArray(doc.lines.size) { i -> doc.lines.getOrNull(i + 1)?.let { it.start - lineEnd(doc.lines[i]) > 5000 } == true } }
+    val introGap = doc.synced && (doc.lines.firstOrNull()?.start ?: 0) > 5000
+    val inGap by remember(doc) { derivedStateOf {
+        val t = pos(); val a = doc.lineAt(t)
+        when { a < 0 -> introGap; gapAfter.getOrElse(a) { false } -> t > lineEnd(doc.lines[a]) + 300; else -> false }
+    } }
     LazyColumn(state = list, contentPadding = PaddingValues(start = 24.dp, end = 24.dp, top = 40.dp, bottom = 300.dp), verticalArrangement = Arrangement.spacedBy(18.dp)) {
+        if (dots && introGap) item(key = "intro") { Dots(active < 0 && inGap) }
         itemsIndexed(doc.lines) { i, line ->
             Line(line, i == active, i < active, doc.synced, pos)
+            if (dots && gapAfter[i] && i == active && inGap) Dots(true)
         }
     }
 }
@@ -174,24 +194,33 @@ private fun Line(line: LyricLine, active: Boolean, past: Boolean, synced: Boolea
     val c = Yk.colors
     val size = Prefs.lyricsSize.state.collectAsState().value
     val stretch = Prefs.lyricsStretch.state.collectAsState().value
+    val center = Prefs.lyricsAlign.state.collectAsState().value == 1
+    val roman = Prefs.romanize.state.collectAsState().value
+    val latin = remember(line.text, roman) { if (roman > 0 && com.ykwim.lyrics.Romanize.needed(line.text)) com.ykwim.lyrics.Romanize.of(line.text) else null }
     val scale = animateFloatAsState(if (active) 1f else 0.94f, tween(350), label = "scale")
     val color = animateColorAsState(
         when { !synced -> c.text; active -> c.text; past -> c.text.copy(alpha = 0.35f); else -> c.text.copy(alpha = 0.5f) },
         tween(350), label = "color",
     )
     val mod = Modifier.fillMaxWidth()
-        .graphicsLayer { val v = scale.value; scaleX = v; scaleY = v; transformOrigin = androidx.compose.ui.graphics.TransformOrigin(0f, 0.5f) }
+        .graphicsLayer { val v = scale.value; scaleX = v; scaleY = v; transformOrigin = androidx.compose.ui.graphics.TransformOrigin(if (center) 0.5f else 0f, 0.5f) }
         .let { if (synced) it.press(scaleTo = 0.97f) { PlayerConnection.seekTo((line.start).coerceAtLeast(0)) } else it }
-    val base = TextStyle(fontFamily = Nunito, fontWeight = FontWeight.Black, fontSize = size.sp, lineHeight = (size * 1.2f).sp)
-    if (active && line.words.isNotEmpty()) {
-        FlowRow(mod) {
-            line.words.forEach { w -> Word(w, base, stretch, pos) }
+    val base = TextStyle(fontFamily = Nunito, fontWeight = FontWeight.Black, fontSize = size.sp, lineHeight = (size * 1.2f).sp,
+        textAlign = if (center) androidx.compose.ui.text.style.TextAlign.Center else androidx.compose.ui.text.style.TextAlign.Start)
+    Column(mod, horizontalAlignment = if (center) Alignment.CenterHorizontally else Alignment.Start) {
+        if (roman == 2 && latin != null) {
+            BasicText(latin, style = base, color = { if (active && synced) c.accent else color.value })
+        } else if (active && line.words.isNotEmpty()) {
+            FlowRow(horizontalArrangement = if (center) Arrangement.Center else Arrangement.Start) {
+                line.words.forEach { w -> Word(w, base, stretch, pos) }
+            }
+        } else if (active && synced) {
+            BasicText(line.text, style = base, color = { c.accent })
+        } else {
+            // Color animates in the draw phase: no recomposition while fading.
+            BasicText(line.text, style = base, color = { color.value })
         }
-    } else if (active && synced) {
-        BasicText(line.text, style = base, color = { c.accent }, modifier = mod)
-    } else {
-        // Color animates in the draw phase: no recomposition while fading.
-        BasicText(line.text, style = base, color = { color.value }, modifier = mod)
+        if (roman == 1 && latin != null) BasicText(latin, style = base.copy(fontSize = (size * 0.55f).sp, lineHeight = (size * 0.7f).sp, fontWeight = FontWeight.ExtraBold), color = { color.value.copy(alpha = color.value.alpha * 0.8f) })
     }
 }
 
@@ -221,6 +250,23 @@ private fun Word(w: com.ykwim.lyrics.LyricWord, base: TextStyle, stretch: Boolea
                 val p = progress()
                 if (p > 0f && p < 1f) clipRect(right = size.width * p) { this@drawWithContent.drawContent() }
             },
+        )
+    }
+}
+
+/** Three dots breathing in an instrumental gap. */
+@Composable
+private fun Dots(on: Boolean) {
+    val c = Yk.colors
+    if (!on) { androidx.compose.foundation.layout.Spacer(Modifier.height(0.dp)); return }
+    val t = rememberClock(frames = true)
+    Row(Modifier.padding(vertical = 6.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        for (i in 0..2) Box(
+            Modifier.size(12.dp).graphicsLayer {
+                val ph = ((t.ms / 900.0) - i * 0.25) * PI
+                val v = (0.5 + 0.5 * sin(ph)).toFloat()
+                scaleX = 0.7f + 0.5f * v; scaleY = scaleX; alpha = 0.35f + 0.65f * v
+            }.clip(CircleShape).background(c.accent)
         )
     }
 }

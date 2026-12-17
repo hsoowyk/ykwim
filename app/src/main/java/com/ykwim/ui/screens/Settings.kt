@@ -35,6 +35,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -148,11 +149,34 @@ private fun LookSettings() {
             }
         }
     }
-    SettingCard("Theme") {
+    SettingCard("Palette") {
+        // meofishes' themes, ready-made; "ykwim" uses the theme + accent below.
+        val sel = Prefs.palette.v()
+        Row(Modifier.horizontalScroll(rememberScrollState()).padding(vertical = 6.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            com.ykwim.ui.theme.Palettes.forEachIndexed { i, (name, p) ->
+                Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.press { Prefs.palette.set(i); com.ykwim.plugins.Plugins.emit("theme.change", mapOf("theme" to name)) }) {
+                    Box(
+                        Modifier.size(52.dp).clip(RoundedCornerShape(18.dp)).background(p?.bg ?: c.bg).border(3.dp, if (i == sel) c.accent else c.surfaceHigh, RoundedCornerShape(18.dp)),
+                        contentAlignment = Alignment.Center,
+                    ) { Box(Modifier.size(20.dp).clip(CircleShape).background(p?.accent ?: c.accent)) }
+                    Txt(name, size = 11.sp, weight = FontWeight.Black, color = if (i == sel) c.accent else c.muted, modifier = Modifier.padding(top = 4.dp))
+                }
+            }
+        }
+    }
+    SettingCard("Your name") {
+        var n by remember { mutableStateOf(Prefs.name.value) }
+        Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(c.surfaceHigh).padding(horizontal = 14.dp, vertical = 14.dp)) {
+            if (n.isEmpty()) Txt("For the greeting on Home", size = 14.sp, weight = FontWeight.Bold, color = c.muted)
+            androidx.compose.foundation.text.BasicTextField(n, { n = it.take(30); Prefs.name.set(n.trim()) }, singleLine = true, cursorBrush = androidx.compose.ui.graphics.SolidColor(c.accent),
+                textStyle = androidx.compose.ui.text.TextStyle(color = c.text, fontSize = 14.sp, fontWeight = FontWeight.Bold, fontFamily = com.ykwim.ui.theme.Nunito), modifier = Modifier.fillMaxWidth())
+        }
+    }
+    if (Prefs.palette.v() == 0) SettingCard("Theme") {
         Segmented(listOf("System", "Dark", "Light"), Prefs.theme.v()) { Prefs.theme.set(it); com.ykwim.plugins.Plugins.emit("theme.change", mapOf("theme" to listOf("system", "dark", "light")[it])) }
         SwitchRow("Pure black", "OLED-friendly dark background", Prefs.pureBlack.v()) { Prefs.pureBlack.set(it) }
     }
-    SettingCard("Accent") {
+    if (Prefs.palette.v() == 0) SettingCard("Accent") {
         Row(Modifier.padding(vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             val sel = Prefs.accent.v()
             Accents.forEachIndexed { i, (d, l, _) ->
@@ -184,6 +208,17 @@ private fun PlayerSettings(onBlocked: () -> Unit, onStats: () -> Unit) {
         SwitchRow("Autoplay radio", "Keep going with similar songs when the queue ends", Prefs.autoRadio.v()) { Prefs.autoRadio.set(it) }
         SwitchRow("Private session", "Don't save what you play to history or stats", Prefs.privateSession.v()) { Prefs.privateSession.set(it) }
         SwitchRow("Remember the queue", "Pick up where you left off after closing the app", Prefs.restoreQueue.v()) { Prefs.restoreQueue.set(it) }
+        SwitchRow("Smart shuffle", "The same artist doesn't play twice in a row when it can be avoided", Prefs.smartShuffle.v()) { Prefs.smartShuffle.set(it) }
+        SwitchRow("Fade on play and pause", "A quick soft fade instead of a hard cut", Prefs.fadePause.v()) { Prefs.fadePause.set(it) }
+    }
+    SettingCard("Skip parts without music") {
+        SwitchRow("SponsorBlock", "Talking, intros, sponsors and \"subscribe\" bits in music videos are skipped (community database at sponsor.ajay.app)", Prefs.sponsorBlock.v()) { Prefs.sponsorBlock.set(it) }
+        if (Prefs.sponsorBlock.v()) {
+            val on = Prefs.sbCats.v().split(',').filter { it.isNotBlank() }
+            com.ykwim.playback.SponsorBlock.CATEGORIES.forEach { (key, label) ->
+                SwitchRow(label, null, key in on) { v -> Prefs.sbCats.set((if (v) on + key else on - key).joinToString(",")) }
+            }
+        }
     }
     SettingCard("Radio brain") {
         MoodDial()
@@ -195,9 +230,16 @@ private fun PlayerSettings(onBlocked: () -> Unit, onStats: () -> Unit) {
 
 @Composable
 private fun LyricsSettings() {
+    val c = Yk.colors
     SettingCard("Display") {
         SliderRow("Text size", Prefs.lyricsSize.v(), 20f..44f, 1f, { "${it.toInt()} sp" }) { Prefs.lyricsSize.set(it) }
         SwitchRow("Stretch the sung syllable", "Words widen as they're sung", Prefs.lyricsStretch.v()) { Prefs.lyricsStretch.set(it) }
+        Segmented(listOf("Left", "Center"), Prefs.lyricsAlign.v()) { Prefs.lyricsAlign.set(it) }
+        SwitchRow("Breathing dots", "Three dots during instrumental gaps longer than 5 s", Prefs.lyricsDots.v()) { Prefs.lyricsDots.set(it) }
+    }
+    SettingCard("Latin letters") {
+        Txt("Japanese kana, Korean hangul and Cyrillic, romanized", size = 13.sp, weight = FontWeight.SemiBold, color = c.muted)
+        Segmented(listOf("Off", "Under the line", "Instead"), Prefs.romanize.v()) { Prefs.romanize.set(it) }
     }
     SettingCard("Sources (tap to toggle)") {
         val enabled = Prefs.lyricsSources.v().split(',').filter { it.isNotBlank() }
@@ -217,6 +259,31 @@ private fun AudioSettings() {
         SwitchRow("Normalize volume", "Every song at about the same loudness", Prefs.normalize.v()) { Prefs.normalize.set(it) }
         SwitchRow("Skip silence", "Trim quiet gaps", Prefs.skipSilence.v()) { Prefs.skipSilence.set(it) }
         SliderRow("Fade between songs", Prefs.fadeSec.v(), 0f..12f, 1f, { if (it == 0f) "Off" else "${it.toInt()} s" }) { Prefs.fadeSec.set(it) }
+    }
+    SettingCard("Sound mode") {
+        Row(Modifier.horizontalScroll(rememberScrollState()).padding(vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            com.ykwim.playback.Effects.MODES.forEachIndexed { i, m -> Pill(m, Prefs.soundMode.v() == i) { Prefs.soundMode.set(i) } }
+        }
+        Txt(when (Prefs.soundMode.v()) {
+            1 -> "Faster and higher, like a sped-up record"; 2 -> "Slower, lower, with a soft room around it"
+            3 -> "The music circles around your head — use headphones"; 4 -> "Takes the voice out (works best on songs with centered vocals)"
+            else -> "Just the song"
+        }, size = 13.sp, weight = FontWeight.SemiBold, color = Yk.colors.muted, maxLines = 2)
+    }
+    SettingCard("Effects") {
+        SliderRow("Pre-amp", Prefs.preampDb.v(), -12f..6f, 0.5f, { if (it == 0f) "0 dB" else "%+.1f dB".format(it) }) { Prefs.preampDb.set(it) }
+        SliderRow("Reverb", Prefs.reverb.v(), 0f..1f, 0.05f, { if (it == 0f) "Off" else "${(it * 100).toInt()}%" }) { Prefs.reverb.set(it) }
+        SwitchRow("Headphone crossfeed", "Blends a little of each side into the other — easier on the ears", Prefs.crossfeed.v()) { Prefs.crossfeed.set(it) }
+        SwitchRow("Mono", "Both ears hear the same", Prefs.mono.v()) { Prefs.mono.set(it) }
+        SliderRow("Balance", Prefs.balance.v(), -1f..1f, 0.05f, { when { it < 0f -> "L ${(-it * 100).toInt()}%"; it > 0f -> "R ${(it * 100).toInt()}%"; else -> "Center" } }) { Prefs.balance.set(it) }
+        SwitchRow("Pitch follows speed", "Like a record player: faster is higher", Prefs.pitchFollows.v()) { Prefs.pitchFollows.set(it) }
+    }
+    SettingCard("Ambient sound") {
+        Txt("Rain, wind or noise under the music, made on the phone", size = 13.sp, weight = FontWeight.SemiBold, color = Yk.colors.muted)
+        Row(Modifier.horizontalScroll(rememberScrollState()).padding(vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            com.ykwim.playback.Effects.AMBIENT.forEachIndexed { i, m -> Pill(m, Prefs.ambient.v() == i) { Prefs.ambient.set(i) } }
+        }
+        if (Prefs.ambient.v() > 0) SliderRow("Volume", Prefs.ambientVol.v(), 0.05f..1f, 0.05f, { "${(it * 100).toInt()}%" }) { Prefs.ambientVol.set(it) }
     }
     SettingCard("Equalizer") {
         val bands by com.ykwim.playback.Eq.bands.collectAsState()
