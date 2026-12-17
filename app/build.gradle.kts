@@ -80,8 +80,7 @@ dependencies {
     implementation(libs.serialization.json)
     implementation(libs.coroutines.android)
     implementation(libs.palette)
-    implementation(libs.newpipe.extractor)
-    implementation("org.mozilla:rhino:1.8.1") // plugins; same Rhino NewPipe already ships (no size cost)
+    implementation("org.mozilla:rhino:1.8.1") // script plugins
     implementation(libs.profileinstaller)
     coreLibraryDesugaring(libs.desugar)
 }

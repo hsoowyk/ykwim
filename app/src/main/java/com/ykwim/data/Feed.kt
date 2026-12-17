@@ -1,11 +1,24 @@
 package com.ykwim.data
 
+import com.ykwim.plugins.Cap
+import com.ykwim.plugins.PResult
+import com.ykwim.plugins.Plugins
 import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 
-/** Home feed arranged into ykwim's sections. */
+/** Something shown in a feed row. */
+sealed interface FeedItem {
+    data class S(val song: Song) : FeedItem
+    data class A(val album: Album) : FeedItem
+    data class R(val artist: Artist) : FeedItem
+}
+
+data class Shelf(val title: String, val items: List<FeedItem>)
+
+/** Home feed from the plugins' `home`, arranged into ykwim's sections. */
 object Feed {
     data class Home(
         val justLikeYou: List<Song> = emptyList(),
@@ -24,14 +37,21 @@ object Feed {
         _home.value = _home.value.copy(loading = true, error = null)
         runCatching {
             coroutineScope {
-                val me = async { if (Account.signedIn) InnerTube.accountName() else null }
-                val homeShelves = async { InnerTube.home() }
-                val charts = async { runCatching { InnerTube.charts() }.getOrDefault(emptyList()) }
-                me.await()?.let { Account.setMe(it) }
-                arrange(homeShelves.await(), charts.await())
+                launchMe()
+                val results = Plugins.providers(Cap.HOME).map { p -> async { Plugins.homeOf(p) } }.awaitAll().filterNotNull()
+                val shelves = results.flatMap { r -> (listOf(r) + r.sections).mapNotNull(::shelf) }
+                if (shelves.isEmpty() && !Plugins.hasSource()) error("No source plugin yet — Settings → Plugins")
+                arrange(shelves.filter { !it.title.contains("chart", true) && !it.title.contains("top ", true) }, shelves.filter { it.title.contains("chart", true) || it.title.contains("top ", true) })
             }
         }.onSuccess { _home.value = it }
             .onFailure { _home.value = _home.value.copy(loading = false, error = it.message ?: "Couldn't load your feed") }
+    }
+
+    private suspend fun launchMe() { if (Account.signedIn) runCatching { Account.refreshMe() } }
+
+    private fun shelf(r: PResult): Shelf? {
+        val items = r.tracks.map { FeedItem.S(Repo.song(it)) } + r.collections.map { FeedItem.A(Repo.album(it)) } + r.artists.map { FeedItem.R(Repo.artist(it)) }
+        return if (items.isEmpty()) null else Shelf(r.title, items)
     }
 
     private fun arrange(shelves: List<Shelf>, charts: List<Shelf>): Home {

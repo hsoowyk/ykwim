@@ -45,6 +45,25 @@
                 <data android:host="youtu.be" />
                 <data android:host="metrolist.cc" />
             </intent-filter>
+            <!-- ykwim plugin packages: NAME.yk.TYPE (file managers rarely know a MIME type for them). -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="content" />
+                <data android:scheme="file" />
+                <data android:host="*" />
+                <data android:mimeType="*/*" />
+                <data android:pathPattern=".*\\.yk\\..*" />
+                <data android:pathPattern=".*\\..*\\.yk\\..*" />
+                <data android:pathPattern=".*\\..*\\..*\\.yk\\..*" />
+            </intent-filter>
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:scheme="content" />
+                <data android:mimeType="application/x-ykwim-plugin" />
+            </intent-filter>
             <!-- "Share to ykwim" from any app. -->
             <intent-filter>
                 <action android:name="android.intent.action.SEND" />

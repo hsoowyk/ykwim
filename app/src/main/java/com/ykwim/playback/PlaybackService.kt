@@ -72,8 +72,8 @@ object AudioCache {
         val upstream = ResolvingDataSource.Factory(OkHttpDataSource.Factory(Http.client)) { spec ->
             if (spec.uri.scheme == "ykwim") {
                 val s = Repo.resolveStream(spec.uri.lastPathSegment!!)
-                // Android/iOS client URLs expect the same User-Agent that asked for them.
-                spec.withUri(Uri.parse(s.url)).let { d -> s.userAgent?.let { d.withAdditionalHeaders(mapOf("User-Agent" to it)) } ?: d }
+                // Plugin streams may need headers (the User-Agent of the client that asked for them).
+                spec.withUri(Uri.parse(s.url)).let { d -> if (s.headers.isEmpty()) d else d.withAdditionalHeaders(s.headers) }
             } else spec
         }
         return CacheDataSource.Factory()
@@ -172,10 +172,8 @@ class PlaybackService : MediaSessionService() {
                 // Stream broke (expired URL, 403, network): retry the same spot with the next source.
                 val src = Repo.sourceOf(id)
                 val io = error.errorCode in 2000..2999
-                if (io && src != null && src != "plugin") {
-                    com.ykwim.data.Streams.markFailed(id, src)
-                    Repo.invalidate(id)
-                    if (!com.ykwim.data.Streams.exhausted(id) && retries++ < 4) {
+                if (io && src != null) {
+                    if (Repo.retry(id) && retries++ < 4) {
                         val pos = player.currentPosition
                         com.ykwim.util.Log.i("play", "Retrying $id at ${pos / 1000}s with another source")
                         player.seekTo(player.currentMediaItemIndex, pos); player.prepare(); player.play()
@@ -184,7 +182,7 @@ class PlaybackService : MediaSessionService() {
                 }
                 // Nothing worked: move on.
                 retries = 0
-                com.ykwim.data.Streams.reset(id)
+                Repo.resetAttempts(id)
                 com.ykwim.util.Log.w("play", "Giving up on $id, skipping")
                 if (player.hasNextMediaItem()) { player.seekToNextMediaItem(); player.prepare(); player.play() }
             }
@@ -293,7 +291,7 @@ class PlaybackService : MediaSessionService() {
                             val song = item.toSong()
                             LocalStore.toggleFavorite(song)
                             val on = LocalStore.isFavorite(song.id)
-                            if (com.ykwim.data.Account.cookie.value != null) scope.launch(Dispatchers.IO) { runCatching { com.ykwim.data.InnerTube.like(song.id, on) } }
+                            Repo.like(song, on)
                         }
                         CMD_REAPPLY -> player.currentMediaItem?.let { applySongSettings(player, it.mediaId, seek = false) }
                     }

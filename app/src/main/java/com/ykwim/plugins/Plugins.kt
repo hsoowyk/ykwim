@@ -3,7 +3,6 @@ package com.ykwim.plugins
 import android.content.Context
 import com.ykwim.data.Album
 import com.ykwim.data.AlbumPage
-import com.ykwim.data.Repo
 import com.ykwim.data.Song
 import com.ykwim.lyrics.LyricsDoc
 import kotlinx.coroutines.CompletableDeferred
@@ -41,6 +40,7 @@ object Plugins {
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val ready = CompletableDeferred<Unit>()
+    val isReady: Boolean get() = ready.isCompleted
     private val byId = ConcurrentHashMap<String, Plugin>()
 
     private val _plugins = MutableStateFlow<List<Plugin>>(emptyList())
@@ -62,12 +62,10 @@ object Plugins {
         dataDir = File(app.filesDir, "plugin-data").apply { mkdirs() }
         appVersion = runCatching { app.packageManager.getPackageInfo(app.packageName, 0).versionName }.getOrNull() ?: "0"
         userAgent = "ykwim/$appVersion (Android ${android.os.Build.VERSION.RELEASE})"
-        Bundled.init(app)
         scope.launch {
             try {
                 stateFile = StateFile(dir)
                 Tracks.init(app)
-                runCatching { Bundled.sync(stateFile) }.onFailure { com.ykwim.util.Log.w("plugin", "Bundled plugins", it) }
                 reload()
                 com.ykwim.util.Log.i("plugin", "${byId.size} plugins, ${byId.values.count { isEnabled(it.id) }} enabled")
             } catch (t: Throwable) {
@@ -101,12 +99,14 @@ object Plugins {
         _state.value = s
         val order = s.order
         _plugins.value = byId.values.sortedWith(compareBy<Plugin> { order.indexOf(it.id).let { i -> if (i < 0) Int.MAX_VALUE else i } }.thenBy { it.name.lowercase() })
+        runCatching { com.ykwim.data.Account.sync() }
     }
 
     internal fun bumpLogs() { _logs.value++ }
     internal fun find(id: String): Plugin? = byId[id]
     fun isEnabled(id: String): Boolean = ::stateFile.isInitialized && stateFile.value.enabled[id] == true && byId[id]?.manifest?.unsupported == null
-    internal fun savedSettings(id: String): Map<String, String> = if (::stateFile.isInitialized) stateFile.value.settings[id].orEmpty() else emptyMap()
+    internal fun savedSettings(id: String): Map<String, String> = (if (::stateFile.isInitialized) stateFile.value.settings[id].orEmpty() else emptyMap())
+        .mapValues { (_, v) -> if (v.startsWith("enc:")) runCatching { com.ykwim.data.Account.decrypt(v.removePrefix("enc:")) }.getOrDefault("") else v }
 
     private fun active(cap: Cap): List<Plugin> = _plugins.value.filter { isEnabled(it.id) && it.can(cap) }
 
@@ -129,6 +129,79 @@ object Plugins {
         }
     }
 
+    // ------------------------------------------------------------ ykwim API (sources)
+
+    /** Enabled plugins with [cap], in priority order (per-capability order when set). */
+    fun providers(cap: Cap): List<Plugin> {
+        val list = active(cap)
+        val order = if (::stateFile.isInitialized) stateFile.value.capOrder[cap.key].orEmpty() else emptyList()
+        if (order.isEmpty()) return list
+        return list.sortedBy { order.indexOf(it.id).let { i -> if (i < 0) Int.MAX_VALUE else i } }
+    }
+
+    /** True once at least one plugin can search and play: without one the app has no music. */
+    fun hasSource(): Boolean = providers(Cap.SEARCH).isNotEmpty()
+
+    /** First plugin with [cap] whose answer to [method] isn't empty. */
+    suspend fun first(cap: Cap, method: String, params: JsonObject, only: String? = null): Pair<Plugin, kotlinx.serialization.json.JsonElement>? {
+        if (!awaitReady()) return null
+        for (p in providers(cap).filter { only == null || it.id == only }) {
+            val r = guarded(p, method) { rt, d -> rt.call(method, params, d) } ?: continue
+            if (r is kotlinx.serialization.json.JsonArray && r.isEmpty()) continue
+            return p to r
+        }
+        return null
+    }
+
+    suspend fun call(pluginId: String, method: String, params: JsonObject): kotlinx.serialization.json.JsonElement? {
+        if (!awaitReady()) return null
+        val p = byId[pluginId]?.takeIf { isEnabled(it.id) } ?: return null
+        return guarded(p, method) { rt, d -> rt.call(method, params, d) }
+    }
+
+    /** Raw search on one plugin (paged / filtered), as a PResult. */
+    suspend fun searchOn(pluginId: String, query: String, filter: String, page: String): PResult? {
+        val r = call(pluginId, "search", obj("query" to query, "filter" to filter, "page" to page)) ?: return null
+        return PResult.from(r, pluginId)
+    }
+
+    /** Raw home of one plugin, with its shelves. */
+    suspend fun homeOf(p: Plugin): PResult? = guarded(p, "home") { rt, d -> rt.home(d) }
+
+    /** Raw recommendations, plugin by plugin. */
+    suspend fun recommendRaw(song: Song): List<PResult> {
+        if (!awaitReady()) return emptyList()
+        val t = Tracks.of(song)
+        // The song's own plugin first, then the others.
+        val own = Tracks.parse(song.id)?.first
+        val list = providers(Cap.RECOMMEND).sortedBy { if (it.id == own || (own == null && it.manifest.youtube)) 0 else 1 }
+        for (p in list) {
+            val r = guarded(p, "recommend") { rt, d -> rt.recommend(t, d) } ?: continue
+            if (r.tracks.isNotEmpty()) return listOf(r)
+        }
+        return emptyList()
+    }
+
+    /** Plugins that play bare YouTube ids, in priority order. */
+    fun youtubeProviders(): List<Plugin> = active(Cap.STREAM).filter { it.manifest.youtube }
+
+    /**
+     * A playable stream for a YouTube video id. [attempt] counts retries after a failed stream,
+     * so a plugin with several extraction methods can move to the next one.
+     */
+    suspend fun resolveYoutube(id: String, attempt: Int = 0): PStream? {
+        if (!awaitReady()) return null
+        val t = PTrack(id = id, source = "youtube", videoId = id, streamUrl = "https://www.youtube.com/watch?v=$id")
+        val list = youtubeProviders().ifEmpty { active(Cap.STREAM).filter { it.manifest.match } }
+        for (p in list) {
+            val r = guarded(p, "resolve") { rt, d -> rt.call("resolve", obj("track" to t.json(), "attempt" to attempt), d)?.let { PStream.from(it) } ?: rt.resolve(t, d) }
+            if (r != null && !r.page) return r
+        }
+        return null
+    }
+
+    private fun obj(vararg kv: Pair<String, Any?>): JsonObject = toJson(kv.toMap()) as JsonObject
+
     // ------------------------------------------------------------ public API
 
     /** Lyrics from the plugin behind a lyrics-source key ("p:<id>", as listed by [lyricSources]). */
@@ -139,7 +212,7 @@ object Plugins {
     }
 
     /** Lyric plugins for the lyrics-source settings: key → display name. */
-    fun lyricSources(): List<Pair<String, String>> = active(Cap.LYRICS).map { "p:${it.id}" to "${it.name} (plugin)" }
+    fun lyricSources(): List<Pair<String, String>> = providers(Cap.LYRICS).map { "p:${it.id}" to it.name }
 
     private val searchCache = object : LinkedHashMap<String, Pair<Long, List<PluginSection>>>(16, 0.75f, true) {
         override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, Pair<Long, List<PluginSection>>>?) = size > 16
@@ -180,6 +253,9 @@ object Plugins {
     }
 
     private val collections = ConcurrentHashMap<String, PCollection>()
+    fun find0(id: String): Plugin? = byId[id]
+    fun remember(c: PCollection) { collections["p:${c.source}:${c.id}"] = c }
+    fun collection(url: String): PCollection? = collections[url]
 
     /** Open a plugin collection (Album.url "p:<plugin>:<id>"). */
     suspend fun open(url: String): AlbumPage? {
@@ -206,32 +282,46 @@ object Plugins {
         }.awaitAll().filterNotNull()
     }
 
-    private class Cached(val url: String, val at: Long)
+    private class Cached(val s: PStream, val at: Long)
     private val resolved = ConcurrentHashMap<String, Cached>()
 
-    /** A playable URL for a plugin track id "p:<plugin>:<track>" (YouTube-matched tracks go through Repo). */
-    suspend fun resolve(id: String): String? {
+    /**
+     * How a song is played (meofishes): its own plugin's stream → its streamUrl → the match
+     * plugins in priority order. Works for "p:<plugin>:<track>" ids.
+     */
+    suspend fun resolve(id: String, attempt: Int = 0): PStream? {
         val (pid, tid) = Tracks.parse(id) ?: return null
-        resolved[id]?.takeIf { System.currentTimeMillis() - it.at < 30 * 60_000 }?.let { return it.url }
+        if (attempt == 0) resolved[id]?.takeIf { System.currentTimeMillis() - it.at < 30 * 60_000 }?.let { return it.s }
         if (!awaitReady()) return null
         val t = Tracks.get(id) ?: PTrack(id = tid, source = pid)
         val p = byId[pid]
         val stream: PStream? = if (p != null && isEnabled(pid) && p.can(Cap.STREAM)) guarded(p, "resolve") { rt, d -> rt.resolve(t, d) } else null
-        val url = runCatching {
-            runInterruptible(Dispatchers.IO) {
-                when {
-                    stream != null && !stream.page -> stream.url
-                    stream != null -> Match.youtubeId(stream.url).takeIf { it.isNotEmpty() }?.let { Repo.resolveBlocking(it) }
-                        ?: Match.matchYoutube(t)?.let { Repo.resolveBlocking(it) }
-                    p?.manifest?.source?.resolver != "match" && p?.manifest?.source?.resolver != "ytdlp" && t.streamUrl.isNotEmpty() && !Match.looksLikePage(t.streamUrl) -> t.streamUrl
-                    else -> Match.matchYoutube(t)?.let { Repo.resolveBlocking(it) }
-                }
+        val out = runCatching {
+            when {
+                stream != null && !stream.page -> stream
+                stream != null -> Match.youtubeId(stream.url).takeIf { it.isNotEmpty() }?.let { resolveYoutube(it, attempt) } ?: matchStream(t, attempt)
+                p?.manifest?.source?.resolver != "match" && p?.manifest?.source?.resolver != "ytdlp" && t.streamUrl.isNotEmpty() && !Match.looksLikePage(t.streamUrl) -> PStream(t.streamUrl, false)
+                Match.youtubeId(t.streamUrl).isNotEmpty() -> resolveYoutube(Match.youtubeId(t.streamUrl), attempt)
+                else -> matchStream(t, attempt)
             }
         }.onFailure { com.ykwim.util.Log.w("plugin", "resolve $id", it) }.getOrNull()
-        if (url == null) { p?.log?.add('W', "Could not play \"${t.artist} – ${t.title}\""); return null }
-        resolved[id] = Cached(url, System.currentTimeMillis())
-        return url
+        if (out == null) { p?.log?.add('W', "Could not play \"${t.artist} – ${t.title}\""); return null }
+        resolved[id] = Cached(out, System.currentTimeMillis())
+        return out
     }
+
+    /** Plays any track through the match plugins: they find it by title + artist. */
+    private suspend fun matchStream(t: PTrack, attempt: Int): PStream? {
+        for (m in active(Cap.STREAM).filter { it.manifest.match && it.id != t.source }) {
+            val s = guarded(m, "match") { rt, d -> rt.resolve(t, d) } ?: continue
+            if (!s.page) return s
+            Match.youtubeId(s.url).takeIf { it.isNotEmpty() }?.let { y -> resolveYoutube(y, attempt)?.let { return it } }
+        }
+        // Last resort: search the YouTube plugin by title + artist.
+        return Match.matchYoutube(t)?.let { resolveYoutube(it, attempt) }
+    }
+
+    fun forgetStream(id: String) { resolved.remove(id) }
 
     /** Fire-and-forget: deliver a player event to enabled evt plugins that subscribed to it. */
     fun emit(event: String, payload: Map<String, Any?>) {
@@ -268,7 +358,7 @@ object Plugins {
     // ------------------------------------------------------------ management (Plugins screen)
 
     private fun changed(id: String? = null) {
-        if (id != null) { byId[id]?.close(); resolved.keys.removeIf { it.startsWith("p:$id:") } }
+        if (id != null) { resolved.keys.removeIf { it.startsWith("p:$id:") } }
         synchronized(searchCache) { searchCache.clear() }
         homeCache = null; artCache.clear()
         publish()
@@ -290,10 +380,25 @@ object Plugins {
         changed()
     }
 
-    fun setSetting(id: String, key: String, value: String) = scope.launch {
+    fun setSetting(id: String, key: String, value0: String) = scope.launch {
+        // Password settings (cookies, tokens) are encrypted at rest with a Keystore key.
+        val secret = byId[id]?.manifest?.settings?.firstOrNull { it.key == key }?.kind == "password" || byId[id]?.manifest?.login?.setting == key
+        val value = if (secret && value0.isNotEmpty()) "enc:" + com.ykwim.data.Account.encrypt(value0) else value0
         stateFile.update { s -> s.copy(settings = s.settings + (id to (s.settings[id].orEmpty() + (key to value)))) }
+        byId[id]?.runtime?.settingsChanged()
         changed(id)
     }
+
+    /** Per-capability priority (Settings → Plugin priority). */
+    fun setCapOrder(cap: Cap, ids: List<String>) = scope.launch {
+        stateFile.update { s -> s.copy(capOrder = s.capOrder + (cap.key to ids)) }
+        changed()
+    }
+
+    fun setIconPack(id: String?) = scope.launch { stateFile.update { it.copy(iconPack = id.orEmpty()) }; publish() }
+
+    /** Default repository / catalogs the user picked on first launch. */
+    fun addCatalog(url: String) = scope.launch { stateFile.update { it.copy(catalogs = (it.catalogs + url).distinct()) }; publish() }
 
     fun uninstall(id: String) = scope.launch {
         unload(id)
@@ -305,7 +410,7 @@ object Plugins {
 
     fun setCatalogs(urls: List<String>) = scope.launch { stateFile.update { it.copy(catalogs = urls.distinct()) }; publish() }
 
-    internal fun unload(id: String) { byId.remove(id)?.close() }
+    internal fun unload(id: String) { byId.remove(id)?.close(); DexRuntime.forget(id) }
 
     /** Install through [how] on a background thread; returns the manifest or the error message. */
     suspend fun install(how: () -> Manifest): Result<Manifest> {

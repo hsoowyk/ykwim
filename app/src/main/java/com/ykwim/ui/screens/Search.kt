@@ -83,11 +83,11 @@ object SearchState {
 
 private val FILTERS = listOf(
     "All" to "",
-    "Songs" to org.schabi.newpipe.extractor.services.youtube.linkHandler.YoutubeSearchQueryHandlerFactory.MUSIC_SONGS,
-    "Videos" to org.schabi.newpipe.extractor.services.youtube.linkHandler.YoutubeSearchQueryHandlerFactory.MUSIC_VIDEOS,
-    "Albums" to org.schabi.newpipe.extractor.services.youtube.linkHandler.YoutubeSearchQueryHandlerFactory.MUSIC_ALBUMS,
-    "Artists" to org.schabi.newpipe.extractor.services.youtube.linkHandler.YoutubeSearchQueryHandlerFactory.MUSIC_ARTISTS,
-    "Playlists" to org.schabi.newpipe.extractor.services.youtube.linkHandler.YoutubeSearchQueryHandlerFactory.MUSIC_PLAYLISTS,
+    "Songs" to Repo.F_SONGS,
+    "Videos" to Repo.F_VIDEOS,
+    "Albums" to Repo.F_ALBUMS,
+    "Artists" to Repo.F_ARTISTS,
+    "Playlists" to Repo.F_PLAYLISTS,
     "By a lyric line" to LYRICS,
 )
 private const val LYRICS = "lyrics"

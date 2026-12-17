@@ -214,7 +214,7 @@ private fun Note(title: String, body: String) {
 }
 
 @Composable
-private fun Button(text: String, icon: ImageVector? = null, primary: Boolean = false, modifier: Modifier = Modifier, enabled: Boolean = true, onClick: () -> Unit) {
+internal fun Button(text: String, icon: ImageVector? = null, primary: Boolean = false, modifier: Modifier = Modifier, enabled: Boolean = true, onClick: () -> Unit) {
     val c = Yk.colors
     Row(
         modifier.clip(RoundedCornerShape(18.dp)).background(if (primary) c.accent else c.surfaceHigh)
@@ -227,7 +227,7 @@ private fun Button(text: String, icon: ImageVector? = null, primary: Boolean = f
 }
 
 @Composable
-private fun Field(
+internal fun Field(
     value: String, onChange: (String) -> Unit, placeholder: String = "", password: Boolean = false,
     number: Boolean = false, multiline: Boolean = false, mono: Boolean = false,
 ) {
@@ -434,7 +434,7 @@ private fun InstallPage(bottomPad: Dp, onInstalled: (String) -> Unit) {
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         SettingCard("From a link") {
-            Txt("A .zip, a plugin.json or a .js with a plugin.json header.", size = 12.sp, weight = FontWeight.SemiBold, color = c.muted, maxLines = 2, modifier = Modifier.padding(bottom = 8.dp))
+            Txt("A .yk plugin (name.yk.src…), a .zip, a plugin.json or a .js.", size = 12.sp, weight = FontWeight.SemiBold, color = c.muted, maxLines = 2, modifier = Modifier.padding(bottom = 8.dp))
             Field(url, { url = it }, placeholder = "https://…/plugin.zip")
             Spacer(Modifier.height(10.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -442,7 +442,7 @@ private fun InstallPage(bottomPad: Dp, onInstalled: (String) -> Unit) {
                     val u = url; run { Installer.fromUrl(u) }
                 }
                 Button("From file", YkIcons.file, enabled = !busy, modifier = Modifier.weight(1f)) {
-                    picker.launch(arrayOf("application/zip", "application/json", "application/javascript", "text/*", "application/octet-stream"))
+                    picker.launch(arrayOf("*/*")) // .yk.TYPE files have no MIME type of their own
                 }
             }
             Spacer(Modifier.height(6.dp))
@@ -492,22 +492,23 @@ private fun InstallPage(bottomPad: Dp, onInstalled: (String) -> Unit) {
                         }
                     }
                 }
-                if (cat != Installer.DEFAULT_CATALOG) {
-                    Row(Modifier.padding(top = 4.dp)) {
-                        Button("Remove catalog", YkIcons.trash) { Plugins.setCatalogs(state.catalogs - cat); loaded.remove(cat) }
-                    }
+                Row(Modifier.padding(top = 4.dp)) {
+                    Button("Remove catalog", YkIcons.trash) { Plugins.setCatalogs(state.catalogs - cat); loaded.remove(cat) }
                 }
                 Spacer(Modifier.height(4.dp))
             }
         }
 
-        SettingCard("Add a catalog") {
+        SettingCard("Add a repository") {
             var cat by rememberSaveable { mutableStateOf("") }
-            Txt("An index.json in the meofishes catalog format.", size = 12.sp, weight = FontWeight.SemiBold, color = c.muted, modifier = Modifier.padding(bottom = 8.dp))
-            Field(cat, { cat = it }, placeholder = "https://…/index.json")
+            Txt("A GitHub repo link or an index.json (meofishes catalog format). ykwim's default: github.com/hsoowyk/ykwim/tree/plugins", size = 12.sp, weight = FontWeight.SemiBold, color = c.muted, maxLines = 3, modifier = Modifier.padding(bottom = 8.dp))
+            Field(cat, { cat = it }, placeholder = "github.com/you/your-plugins")
             Spacer(Modifier.height(10.dp))
-            Button("Add catalog", YkIcons.store, enabled = cat.startsWith("http"), modifier = Modifier.fillMaxWidth()) {
-                Plugins.setCatalogs(state.catalogs + cat.trim()); cat = ""
+            Button("Add repository", YkIcons.store, enabled = cat.length > 4, modifier = Modifier.fillMaxWidth()) {
+                Plugins.setCatalogs(state.catalogs + Installer.repoUrl(cat)); cat = ""
+            }
+            if (Installer.DEFAULT_REPO !in state.catalogs) Button("Add ykwim's default repository", YkIcons.store, modifier = Modifier.fillMaxWidth().padding(top = 8.dp)) {
+                Plugins.setCatalogs(state.catalogs + Installer.DEFAULT_REPO)
             }
             Spacer(Modifier.height(6.dp))
         }

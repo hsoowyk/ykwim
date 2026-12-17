@@ -1,6 +1,8 @@
 package com.ykwim.data
 
 import android.content.Context
+import com.ykwim.plugins.get
+import com.ykwim.plugins.text
 import android.security.keystore.KeyGenParameterSpec
 import android.security.keystore.KeyProperties
 import android.util.Base64
@@ -12,40 +14,63 @@ import javax.crypto.KeyGenerator
 import javax.crypto.SecretKey
 import javax.crypto.spec.GCMParameterSpec
 
-/** The signed-in Google account: its YouTube Music cookie, encrypted with a key that never leaves the Keystore. */
+/**
+ * Sign-in, through plugins: a plugin with a "login" block (e.g. YouTube Music) opens its page
+ * in a WebView and keeps the cookies in its password setting (encrypted here with a key that
+ * never leaves the Keystore). [me] is the account name/photo from the plugin's `account`.
+ */
 object Account {
     data class Me(val name: String, val photo: String)
 
     private const val ALIAS = "ykwim-account"
     private lateinit var app: Context
     private val _cookie = MutableStateFlow<String?>(null)
+    /** The main sign-in plugin's cookie, when signed in. */
     val cookie: StateFlow<String?> = _cookie
     private val _me = MutableStateFlow<Me?>(null)
     val me: StateFlow<Me?> = _me
 
-    val signedIn get() = _cookie.value?.contains("SAPISID") == true
+    val signedIn get() = !_cookie.value.isNullOrBlank()
 
     fun init(context: Context) {
         app = context.applicationContext
         val sp = prefs()
-        _cookie.value = sp.getString("c", null)?.let { runCatching { decrypt(it) }.getOrNull() }
         val n = sp.getString("name", null)
         if (n != null) _me.value = Me(n, sp.getString("photo", "") ?: "")
     }
 
-    fun signIn(cookie: String) {
-        _cookie.value = cookie
-        prefs().edit().putString("c", encrypt(cookie)).apply()
+    /** The first enabled plugin that can sign in. */
+    fun loginPlugin(): com.ykwim.plugins.Plugin? =
+        com.ykwim.plugins.Plugins.plugins.value.firstOrNull { it.manifest.login != null && com.ykwim.plugins.Plugins.isEnabled(it.id) }
+
+    /** Re-read the cookie from the plugin's settings (after the plugin host starts or settings change). */
+    fun sync() {
+        val p = loginPlugin()
+        _cookie.value = p?.let { it.settings()[it.manifest.login!!.setting] }?.ifBlank { null }
     }
 
-    fun setMe(me: Me) {
+    fun signIn(pluginId: String, cookie: String) {
+        val p = com.ykwim.plugins.Plugins.find0(pluginId) ?: return
+        com.ykwim.plugins.Plugins.setSetting(pluginId, p.manifest.login?.setting ?: "cookie", cookie)
+        _cookie.value = cookie
+    }
+
+    fun setMe(me: Me?) {
         _me.value = me
-        prefs().edit().putString("name", me.name).putString("photo", me.photo).apply()
+        if (me == null) prefs().edit().remove("name").remove("photo").apply()
+        else prefs().edit().putString("name", me.name).putString("photo", me.photo).apply()
+    }
+
+    /** Asks the plugins with `account` who is signed in. */
+    suspend fun refreshMe() {
+        val e = com.ykwim.plugins.Plugins.first(com.ykwim.plugins.Cap.ACCOUNT, "account", kotlinx.serialization.json.JsonObject(emptyMap()))?.second ?: return
+        val name = e["name"].text()
+        if (name.isNotBlank()) setMe(Me(name, e["avatar"].text().ifEmpty { e["photo"].text() }))
     }
 
     fun signOut() {
-        _cookie.value = null; _me.value = null
-        prefs().edit().clear().apply()
+        loginPlugin()?.let { com.ykwim.plugins.Plugins.setSetting(it.id, it.manifest.login!!.setting, "") }
+        _cookie.value = null; setMe(null)
         android.webkit.CookieManager.getInstance().removeAllCookies(null)
     }
 

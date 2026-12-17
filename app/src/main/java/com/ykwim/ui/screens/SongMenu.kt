@@ -142,7 +142,7 @@ fun SongMenuSheet(onArtist: (Artist) -> Unit) {
                 Action(if (fav) YkIcons.heartFilled else YkIcons.heart, if (fav) "Unfavorite" else "Favorite", w) {
                     LocalStore.toggleFavorite(song)
                     val on = LocalStore.isFavorite(song.id)
-                    if (com.ykwim.data.Account.cookie.value != null) scope.launch(kotlinx.coroutines.Dispatchers.IO) { runCatching { com.ykwim.data.InnerTube.like(song.id, on) } }
+                    com.ykwim.data.Repo.like(song, on)
                     done(if (on) "Saved to favorites" else "Removed")
                 }
                 Action(YkIcons.download, "Download", w) { com.ykwim.playback.Downloads.add(listOf(song)); done("Downloading") }

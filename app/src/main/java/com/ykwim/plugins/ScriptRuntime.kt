@@ -1,6 +1,5 @@
 package com.ykwim.plugins
 
-import com.ykwim.data.Repo
 import com.ykwim.lyrics.LyricsDoc
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
@@ -50,7 +49,7 @@ private object Factory : ContextFactory() {
 }
 
 /**
- * JavaScript plugins on Rhino (already in the APK through NewPipe). One scope and one
+ * JavaScript plugins on Rhino. One scope and one
  * thread per plugin, so a slow plugin never blocks another and scripts stay single-threaded.
  * Everything crosses the bridge as JSON strings; the JS side (PRELUDE) builds the modules.
  */
@@ -210,7 +209,7 @@ internal class ScriptRuntime(p: Plugin) : Runtime(p) {
                 val id = Match.youtubeId(s(0)).ifEmpty { error("not a YouTube URL") }
                 Match.youtubeSearch(id, 1, "youtube").firstOrNull { it.videoId == id }?.json() ?: PTrack(id = id, source = "youtube", videoId = id, streamUrl = s(0)).json()
             }
-            "ytdlp.stream" -> JsonPrimitive(Repo.resolveBlocking(Match.youtubeId(s(0)).ifEmpty { error("only YouTube URLs can be extracted on Android") }))
+            "ytdlp.stream" -> JsonPrimitive(kotlinx.coroutines.runBlocking { Plugins.resolveYoutube(Match.youtubeId(s(0)).ifEmpty { error("only YouTube URLs can be extracted on Android") }) }?.url ?: error("no YouTube plugin could play it"))
             else -> error("unknown native op $op")
         }
         "{\"v\":$v}"
@@ -285,6 +284,23 @@ internal class ScriptRuntime(p: Plugin) : Runtime(p) {
     override fun artwork(q: LQuery, deadline: Long): String? = call("artwork", listOf(q.json()), deadline).text().ifEmpty { null }
 
     override fun event(name: String, payload: JsonElement, deadline: Long) { call("onEvent", listOf(JsonPrimitive(name), payload), deadline) }
+
+    /** ykwim methods map to exports with natural arguments: suggest(query), artist(artist), link(url), track(track), account(). */
+    override fun call(method: String, params: JsonObject, deadline: Long): JsonElement? {
+        val args: List<JsonElement> = when (method) {
+            "suggest" -> listOf(params["query"] ?: JsonPrimitive(""))
+            "artist" -> listOf(params["artist"] ?: params)
+            "link" -> listOf(params["url"] ?: JsonPrimitive(""))
+            "track" -> listOf(params["track"] ?: params)
+            "account" -> emptyList()
+            "search" -> listOf(params["query"] ?: JsonPrimitive(""), params)
+            "open" -> listOf(params["collection"] ?: params, params)
+            "resolve" -> listOf(params["track"] ?: params, params)
+            "recommend" -> listOf(params["track"] ?: params, params)
+            else -> listOf(params)
+        }
+        return call(method, args, deadline)
+    }
 
     override fun close() { exec.shutdownNow() }
 }

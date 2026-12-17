@@ -9,11 +9,6 @@ import coil3.request.crossfade
 import com.ykwim.data.Http
 import com.ykwim.data.LocalStore
 import com.ykwim.data.Prefs
-import com.ykwim.data.NewPipeDownloader
-import org.schabi.newpipe.extractor.NewPipe
-import org.schabi.newpipe.extractor.localization.ContentCountry
-import org.schabi.newpipe.extractor.localization.Localization
-import java.util.Locale
 
 class App : Application(), SingletonImageLoader.Factory {
     override fun onCreate() {
@@ -27,8 +22,6 @@ class App : Application(), SingletonImageLoader.Factory {
         com.ykwim.playback.Downloads.init(this)
         com.ykwim.playback.Discord.init(this)
         com.ykwim.plugins.Plugins.init(this)
-        val country = Locale.getDefault().country.ifBlank { "US" }
-        NewPipe.init(NewPipeDownloader, Localization("en", country), ContentCountry(country))
     }
 
     override fun newImageLoader(context: PlatformContext): ImageLoader =

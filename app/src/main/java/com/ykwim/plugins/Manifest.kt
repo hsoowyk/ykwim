@@ -33,8 +33,22 @@ data class Manifest(
     val lyrics: DeclLyrics? = null,
     val artwork: DeclArtwork? = null,
     val animations: String = "",
+    val easings: Map<String, List<Float>> = emptyMap(),
     val icons: String = "",
+    val iconsTint: Boolean = true,
     val player: Boolean = false,
+    val bin: String = "",
+    // ── ykwim extensions ──
+    /** dex runtime: the class to load (it has a constructor taking a Map and a call(String, String) method). */
+    @kotlinx.serialization.SerialName("class") val className: String = "",
+    /** Capabilities, declared so the app doesn't have to start the plugin to list them. */
+    val capabilities: List<String> = emptyList(),
+    /** Can play bare YouTube video ids (the songs Listen Together, Metrolist backups and links use). */
+    val youtube: Boolean = false,
+    /** Sign-in through a web page; the cookies end up in a password setting. */
+    val login: LoginDef? = null,
+    /** Minimum ykwim plugin API this needs. */
+    val api: Int = 1,
 ) {
     /** Types with the pre-0.2 names converted (source → fnt+src, lyrics → fnt, hook → evt). */
     val kinds: Set<String> by lazy {
@@ -48,14 +62,19 @@ data class Manifest(
 
     val isDeclarative get() = runtime == "declarative" || (runtime.isEmpty() && (source != null || lyrics != null || artwork != null))
     val isScript get() = runtime == "script"
+    /** ykwim's native runtime: Android code (dex/jar/apk) speaking the process protocol through method calls. */
+    val isDex get() = runtime == "dex" || runtime == "native" || (runtime == "process" && dexEntry)
+    private val dexEntry get() = entry.substringBefore(' ').let { it.endsWith(".dex") || it.endsWith(".jar") || it.endsWith(".apk") }
+    /** Plugins with no code: icon packs, animations, dep folders. */
+    val isAsset get() = runtime.isEmpty() && !isDeclarative
 
     /** Why this plugin cannot run here, or null when it can. */
     val unsupported: String? get() = when {
-        runtime == "process" -> "Desktop only (process runtime)"
-        player -> "Desktop only (player replacement)"
-        kinds.isNotEmpty() && kinds.all { it == T_ANI || it == T_XTM } -> "Desktop only (${kinds.joinToString(" + ")})"
-        !isDeclarative && !isScript && runtime.isNotEmpty() -> "Unknown runtime \"$runtime\""
-        !isDeclarative && !isScript -> "Desktop only (asset plugin)"
+        api > API -> "Needs a newer ykwim (plugin API $api)"
+        runtime == "process" && !dexEntry -> "Desktop program — Android plugins use the dex runtime (.yk packages)"
+        player -> "Player replacement is desktop only (ykwim's player is built in)"
+        isAsset && kinds.none { it == T_ANI || it == T_XTM || it == T_DEP } -> "Nothing to run (no runtime)"
+        !isDeclarative && !isScript && !isDex && !isAsset -> "Unknown runtime \"$runtime\""
         else -> null
     }
 
@@ -63,6 +82,7 @@ data class Manifest(
         !Regex("^[a-z0-9][a-z0-9._-]{0,63}$").matches(id) -> "Invalid plugin id \"$id\""
         name.isBlank() -> "plugin.json has no name"
         isScript && entry.isBlank() -> "Script plugin without \"entry\""
+        isDex && (entry.isBlank() || className.isBlank()) -> "dex plugin needs \"entry\" and \"class\""
         else -> null
     }
 
@@ -70,11 +90,28 @@ data class Manifest(
         const val T_FNT = "fnt"; const val T_SRC = "src"; const val T_EVT = "evt"
         const val T_DEP = "dep"; const val T_ANI = "ani"; const val T_XTM = "xtm"
 
+        /** The plugin API this ykwim speaks (meofishes' + the ykwim extensions). */
+        const val API = 1
         val json = Json { ignoreUnknownKeys = true; isLenient = true; coerceInputValues = true }
 
         fun parse(text: String): Manifest = json.decodeFromString(serializer(), text)
     }
 }
+
+/**
+ * "Sign in" for a plugin: open [url], wait until the page reaches [done] (a URL prefix) and the
+ * cookies of [cookieUrl] contain [cookie] (a cookie name), then keep those cookies in [setting].
+ */
+@Serializable
+data class LoginDef(
+    val url: String = "",
+    val done: String = "",
+    val cookieUrl: String = "",
+    val cookie: String = "",
+    val setting: String = "cookie",
+    val label: String = "Sign in",
+    val userAgent: String = "",
+)
 
 @Serializable
 data class SettingDef(
@@ -174,6 +211,20 @@ enum class Cap(val key: String, val type: String, val label: String) {
     LYRICS("lyrics", Manifest.T_FNT, "Lyrics"),
     ARTWORK("artwork", Manifest.T_FNT, "Covers"),
     EVENTS("onEvent", Manifest.T_EVT, "Events"),
+    // ykwim extensions
+    SUGGEST("suggest", Manifest.T_SRC, "Search suggestions"),
+    ARTIST("artist", Manifest.T_SRC, "Artist pages"),
+    LINK("link", Manifest.T_SRC, "Open links"),
+    TRACK("track", Manifest.T_SRC, "Track info"),
+    ACCOUNT("account", Manifest.T_SRC, "Account"),
+    ;
+    companion object {
+        /** Names from the process protocol's capability list (resolve = stream, events = onEvent). */
+        fun of(name: String): Cap? = when (name) {
+            "stream", "resolve" -> STREAM; "events", "onEvent", "event" -> EVENTS
+            else -> entries.firstOrNull { it.key == name }
+        }
+    }
 }
 
 // ---------------------------------------------------------------- JSON helpers

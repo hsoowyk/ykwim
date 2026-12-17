@@ -1,4 +1,4 @@
-# NewPipe Extractor: Rhino is used through reflection to run YouTube's player JS.
+# Rhino (script plugins) uses reflection.
 -keep class org.mozilla.javascript.** { *; }
 -keep class org.mozilla.classfile.ClassFileWriter
 -dontwarn org.mozilla.javascript.**
@@ -6,8 +6,6 @@
 -dontwarn javax.script.**
 -dontwarn jdk.dynalink.**
 -dontwarn org.slf4j.**
--keep class org.schabi.newpipe.extractor.timeago.patterns.** { *; }
--keep class org.schabi.newpipe.extractor.services.youtube.** { *; }
 
 # kotlinx.serialization
 -keepattributes *Annotation*, InnerClasses

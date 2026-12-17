@@ -272,7 +272,7 @@ private fun ControlsPanel(ui: PlayerUi, motion: Motion, glow: Color, onOpenMore:
                     LocalStore.toggleFavorite(song)
                     if (com.ykwim.data.Account.signedIn) {
                         val on = LocalStore.isFavorite(song.id)
-                        kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.IO).launch { runCatching { com.ykwim.data.InnerTube.like(song.id, on) } }
+                        com.ykwim.data.Repo.like(song, on)
                     }
                     view.performHapticFeedback(HapticFeedbackConstants.CONFIRM)
                     if (LocalStore.isFavorite(song.id)) com.ykwim.ui.components.Sounds.chime()

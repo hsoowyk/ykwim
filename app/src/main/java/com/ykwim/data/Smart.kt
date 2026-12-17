@@ -52,4 +52,24 @@ object Smart {
     }
 
     fun shuffle(songs: List<Song>): List<Song> = shuffle(songs, ::artistKey)
+
+    private val variant = Regex("""(?i)\b(best part|sped ?up|slowed|reverb|nightcore|8d|bass ?boost(ed)?|1 ?hour|10 ?hours?|loop|lyrics?|letra|karaoke|instrumental|cover|tiktok|mashup|reaction|tutorial|but it.s)\b""")
+
+    /**
+     * Drops re-uploads and variants of the seed ("creep but it's the best part", "creep sped up",
+     * covers), repeats, and anything already-known as the same song.
+     */
+    fun withoutReuploads(seed: Song, list: List<Song>): List<Song> {
+        val seedTitle = key(seed).substringBefore('|')
+        val seen = HashSet<String>().apply { add(key(seed)) }
+        return list.filter { s ->
+            if (s.id == seed.id) return@filter false
+            val k = key(s)
+            if (!seen.add(k)) return@filter false
+            val title = k.substringBefore('|')
+            val sameSong = seedTitle.length >= 3 && (title.contains(seedTitle) || seedTitle.contains(title) && title.length >= 3)
+            // A different version of the seed, or a junk upload ("1 hour", "sped up"…), is out.
+            !(sameSong) && !(variant.containsMatchIn(s.title) && !variant.containsMatchIn(seed.title))
+        }
+    }
 }

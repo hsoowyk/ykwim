@@ -1,17 +1,11 @@
 package com.ykwim.plugins
 
-import com.ykwim.data.Repo
 import com.ykwim.lyrics.LyricLine
 import com.ykwim.lyrics.LyricWord
 import com.ykwim.lyrics.LyricsDoc
 import com.ykwim.lyrics.Parse
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
-import org.schabi.newpipe.extractor.ServiceList
-import org.schabi.newpipe.extractor.playlist.PlaylistInfo
-import org.schabi.newpipe.extractor.search.SearchInfo
-import org.schabi.newpipe.extractor.stream.StreamInfoItem
-import org.schabi.newpipe.extractor.services.youtube.linkHandler.YoutubeSearchQueryHandlerFactory as Q
 import kotlin.math.abs
 
 /** Title/artist matching (ported from meofishes), YouTube lookups and lyric parsing for plugins. */
@@ -74,25 +68,20 @@ object Match {
         return listOf("youtube.com/", "youtu.be/", "soundcloud.com/", "bandcamp.com/").any { l.contains(it) }
     }
 
-    private val yt get() = ServiceList.YouTube
+    /** The plugin that plays YouTube ids (it also answers YouTube searches for matching). */
+    private fun ytPlugin() = Plugins.youtubeProviders().firstOrNull { it.can(Cap.SEARCH) } ?: Plugins.providers(Cap.SEARCH).firstOrNull { it.manifest.youtube }
 
-    /** YouTube search (one request, songs filter unless [site] says videos). Blocking. */
+    /** YouTube search through the YouTube plugin (songs, or videos when [site] is "youtube"). Blocking. */
     fun youtubeSearch(query: String, limit: Int, site: String = "ytmusic"): List<PTrack> {
-        val filter = if (site == "youtube") Q.VIDEOS else Q.MUSIC_SONGS
-        val items = SearchInfo.getInfo(yt, yt.searchQHFactory.fromQuery(query, listOf(filter), "")).relatedItems
-        return items.filterIsInstance<StreamInfoItem>().take(limit.coerceIn(1, 50)).map { it.toTrack() }
+        val p = ytPlugin() ?: error("no YouTube plugin installed")
+        val r = kotlinx.coroutines.runBlocking { Plugins.searchOn(p.id, query, if (site == "youtube") "videos" else "songs", "") } ?: return emptyList()
+        return (r.tracks + r.sections.flatMap { it.tracks }).take(limit.coerceIn(1, 50))
     }
 
-    fun youtubePlaylist(url: String, limit: Int): List<PTrack> =
-        PlaylistInfo.getInfo(yt, url).relatedItems.take(limit.coerceIn(1, 200)).map { it.toTrack() }
-
-    private fun StreamInfoItem.toTrack(): PTrack {
-        val id = runCatching { Repo.idFromUrl(url) }.getOrDefault(youtubeId(url))
-        return PTrack(
-            id = id, source = "youtube", title = name, artist = uploaderName.orEmpty().removeSuffix(" - Topic"),
-            durationMs = duration.coerceAtLeast(0) * 1000, cover = Repo.bigThumb(thumbnails),
-            streamUrl = "https://www.youtube.com/watch?v=$id", videoId = id,
-        )
+    fun youtubePlaylist(url: String, limit: Int): List<PTrack> {
+        val p = ytPlugin() ?: error("no YouTube plugin installed")
+        val e = kotlinx.coroutines.runBlocking { Plugins.call(p.id, "open", toJson(mapOf("collection" to mapOf("id" to url))) as JsonObject) }
+        return PResult.from(e, p.id).tracks.take(limit.coerceIn(1, 200))
     }
 
     /** Find a metadata-only track on YouTube and return its video id. Blocking. */

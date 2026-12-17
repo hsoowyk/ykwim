@@ -105,7 +105,7 @@ object Mepw {
                         ?: (Repo.parseLink(t.streamUrl.ifBlank { t.id }) as? Repo.Link.Track)?.id
                     val song = if (id != null) Song(id, t.title, t.artist, t.cover.ifBlank { "https://i.ytimg.com/vi/$id/hqdefault.jpg" }, t.durationMs / 1000)
                     else if (t.title.isNotBlank()) runCatching {
-                        Repo.searchOne("${t.title} ${t.artist}".trim(), org.schabi.newpipe.extractor.services.youtube.linkHandler.YoutubeSearchQueryHandlerFactory.MUSIC_SONGS).songs.firstOrNull()
+                        Repo.searchOne("${t.title} ${t.artist}".trim(), Repo.F_SONGS).songs.firstOrNull()
                     }.getOrNull() else null
                     progress(++done)
                     song
@@ -166,7 +166,7 @@ object LyricSearch {
         hits.map { h ->
             async(Dispatchers.IO) {
                 runCatching {
-                    Repo.searchOne("${h.title} ${h.artist}", org.schabi.newpipe.extractor.services.youtube.linkHandler.YoutubeSearchQueryHandlerFactory.MUSIC_SONGS).songs.firstOrNull()
+                    Repo.searchOne("${h.title} ${h.artist}", Repo.F_SONGS).songs.firstOrNull()
                 }.getOrNull()?.let { h to it }
             }
         }.awaitAll().filterNotNull()

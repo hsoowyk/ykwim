@@ -85,6 +85,8 @@ object Links { val pending = kotlinx.coroutines.flow.MutableStateFlow<String?>(n
 
 @Composable
 fun AppRoot() {
+    val setupDone by com.ykwim.data.Prefs.setupDone.state.collectAsState()
+    if (!setupDone) { com.ykwim.ui.screens.SetupScreen { }; return }
     val c = Yk.colors
     val ui by PlayerConnection.ui.collectAsState()
     var tab by rememberSaveable { mutableStateOf(Tab.Home) }
@@ -118,7 +120,12 @@ fun AppRoot() {
                 ?: Toast.makeText(ctx, "Couldn't open that link", Toast.LENGTH_SHORT).show()
             is com.ykwim.data.Repo.Link.List -> { playerOpen = false; stack.add(Page.AlbumPage(Album(l.url, "", "", "", false))) }
             is com.ykwim.data.Repo.Link.Channel -> { playerOpen = false; stack.add(Page.ArtistP(com.ykwim.data.Artist(l.url, "", ""))) }
-            null -> Toast.makeText(ctx, "Not a YouTube link", Toast.LENGTH_SHORT).show()
+            null -> when (val o = runCatching { com.ykwim.data.Repo.openLink(raw) }.getOrNull()) {
+                is com.ykwim.data.Song -> { PlayerConnection.radio(o); playerOpen = true }
+                is Album -> { playerOpen = false; stack.add(Page.AlbumPage(o)) }
+                is com.ykwim.data.Artist -> { playerOpen = false; stack.add(Page.ArtistP(o)) }
+                else -> Toast.makeText(ctx, "No plugin understands that link", Toast.LENGTH_SHORT).show()
+            }
         }
     }
     var crashed by remember { mutableStateOf(com.ykwim.util.Log.crashes().isNotEmpty()) }

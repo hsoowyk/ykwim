@@ -17,7 +17,15 @@ class Plugin internal constructor(val manifest: Manifest, val dir: File) {
         internal set
 
     /** Capabilities the plugin implements (scripts: from a scan of their source). */
-    val implemented: Set<Cap> by lazy { if (manifest.unsupported != null) emptySet() else if (manifest.isScript) ScriptRuntime.scanCaps(this) else Declarative.caps(manifest) }
+    val implemented: Set<Cap> by lazy {
+        when {
+            manifest.unsupported != null || manifest.isAsset -> emptySet()
+            manifest.capabilities.isNotEmpty() -> manifest.capabilities.mapNotNull(Cap::of).toSet()
+            manifest.isScript -> ScriptRuntime.scanCaps(this)
+            manifest.isDex -> runCatching { (runtime() as DexRuntime).capabilities() }.getOrDefault(emptySet())
+            else -> Declarative.caps(manifest)
+        }
+    }
     /** …of which its types allow these. */
     val allowed: Set<Cap> by lazy { implemented.filter { it.type in manifest.kinds }.toSet() }
     /** …and these it implements but may not use. */
@@ -28,7 +36,11 @@ class Plugin internal constructor(val manifest: Manifest, val dir: File) {
     @Volatile internal var runtime: Runtime? = null
 
     internal fun runtime(): Runtime = runtime ?: synchronized(this) {
-        runtime ?: (if (manifest.isScript) ScriptRuntime(this) else Declarative(this)).also { runtime = it }
+        runtime ?: when {
+            manifest.isScript -> ScriptRuntime(this)
+            manifest.isDex -> DexRuntime(this)
+            else -> Declarative(this)
+        }.also { runtime = it }
     }
 
     internal fun close() = synchronized(this) { runtime?.close(); runtime = null }
@@ -54,6 +66,10 @@ internal abstract class Runtime(val p: Plugin) {
     abstract fun lyrics(q: LQuery, deadline: Long): com.ykwim.lyrics.LyricsDoc?
     abstract fun artwork(q: LQuery, deadline: Long): String?
     open fun event(name: String, payload: kotlinx.serialization.json.JsonElement, deadline: Long) {}
+    /** Any other method of the plugin API (ykwim's suggest, artist, link, track, account; paged search…). */
+    open fun call(method: String, params: kotlinx.serialization.json.JsonObject, deadline: Long): kotlinx.serialization.json.JsonElement? = null
+    /** Settings were changed. */
+    open fun settingsChanged() {}
     open fun close() {}
 }
 

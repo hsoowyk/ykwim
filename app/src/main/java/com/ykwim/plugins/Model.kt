@@ -29,10 +29,13 @@ data class PTrack(
     val isrc: String = "",
     val videoId: String = "",
     val extra: Map<String, String> = emptyMap(),
+    /** ykwim: "song" or "video" (music first: videos are shown apart). */
+    val kind: String = "",
 ) {
     fun json(): JsonObject = buildJsonObject {
         put("id", id); put("source", source); put("title", title); put("artist", artist); put("album", album)
         put("durationMs", durationMs); put("cover", cover); put("streamUrl", streamUrl); put("isrc", isrc); put("videoId", videoId)
+        if (kind.isNotEmpty()) put("kind", kind)
         put("extra", JsonObject(extra.mapValues { JsonPrimitive(it.value) }))
     }
 
@@ -56,6 +59,7 @@ data class PTrack(
                 isrc = o["isrc"].text(),
                 videoId = o["videoId"].text(),
                 extra = (o["extra"] as? JsonObject)?.mapValues { it.value.text() }.orEmpty(),
+                kind = o["kind"].text(),
             )
             return if (t.title.isBlank()) null else t
         }
@@ -78,23 +82,58 @@ data class PCollection(val id: String, val source: String, val kind: String, val
 }
 
 /** What search/home/recommend/open return. */
-data class PResult(val title: String, val tracks: List<PTrack>, val collections: List<PCollection>) {
+data class PResult(
+    val title: String, val tracks: List<PTrack>, val collections: List<PCollection>,
+    val artists: List<PArtist> = emptyList(),
+    /** ykwim: shelves (home, artist pages, "All" search). */
+    val sections: List<PResult> = emptyList(),
+    /** ykwim: paging token for the next page. */
+    val next: String = "",
+) {
     companion object {
         val EMPTY = PResult("", emptyList(), emptyList())
         fun from(e: JsonElement?, source: String): PResult {
+            val base = from0(e, source)
+            val secs = e["sections"].arr()?.map { from0(it, source) }.orEmpty()
+            return base.copy(artists = e["artists"].arr()?.mapNotNull { PArtist.from(it, source) }.orEmpty(), sections = secs, next = e["next"].text())
+        }
+        private fun from0(e: JsonElement?, source: String): PResult {
             val tracks = when (e) {
                 is JsonArray -> e
                 is JsonObject -> e["tracks"].arr() ?: e["items"].arr()
                 else -> null
             }?.mapNotNull { PTrack.from(it, source) }.orEmpty()
             val cols = listOf("collections", "albums", "playlists").flatMap { k -> e[k].arr().orEmpty() }.mapNotNull { PCollection.from(it, source) }
-            return PResult(e["title"].text(), tracks, cols)
+            return PResult(e["title"].text(), tracks, cols, e["artists"].arr()?.mapNotNull { PArtist.from(it, source) }.orEmpty())
         }
     }
 }
 
 /** A stream: a URL, maybe a web page that still needs extracting. */
-data class PStream(val url: String, val page: Boolean, val headers: Map<String, String> = emptyMap())
+data class PStream(val url: String, val page: Boolean, val headers: Map<String, String> = emptyMap(), val source: String = "", val expiresAt: Long = 0) {
+    companion object {
+        /** A string URL, or { url, headers, page, source, expiresAt }. */
+        fun from(e: JsonElement?): PStream? = when (e) {
+            is JsonPrimitive -> e.text().takeIf { it.isNotEmpty() }?.let { PStream(it, Match.looksLikePage(it)) }
+            is JsonObject -> e["url"].text().takeIf { it.isNotEmpty() }?.let { u ->
+                PStream(u, e["page"].text() == "true", (e["headers"] as? JsonObject)?.mapValues { it.value.text() }.orEmpty(),
+                    e["source"].text(), e["expiresAt"].text().toLongOrNull() ?: 0)
+            }
+            else -> null
+        }
+    }
+}
+
+/** An artist a plugin returns (ykwim). */
+data class PArtist(val id: String, val source: String, val name: String, val cover: String) {
+    companion object {
+        fun from(e: JsonElement?, source: String): PArtist? {
+            val o = e as? JsonObject ?: return null
+            val id = o["id"].text().ifEmpty { return null }
+            return PArtist(id, source, o["name"].text().ifEmpty { o["title"].text() }, o["cover"].text().ifEmpty { o["thumbnail"].text() })
+        }
+    }
+}
 
 /** The song a lyrics/artwork request is about. */
 data class LQuery(val title: String, val artist: String, val album: String, val durationMs: Long, val isrc: String, val videoId: String, val track: PTrack) {

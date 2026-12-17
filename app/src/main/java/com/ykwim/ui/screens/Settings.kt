@@ -241,15 +241,12 @@ private fun LyricsSettings() {
         Txt("Japanese kana, Korean hangul and Cyrillic, romanized", size = 13.sp, weight = FontWeight.SemiBold, color = c.muted)
         Segmented(listOf("Off", "Under the line", "Instead"), Prefs.romanize.v()) { Prefs.romanize.set(it) }
     }
-    SettingCard("Sources (tap to toggle)") {
-        val enabled = Prefs.lyricsSources.v().split(',').filter { it.isNotBlank() }
-        val all = com.ykwim.lyrics.Lyrics.sources + com.ykwim.plugins.Plugins.lyricSources()
-        all.forEach { (key, name) ->
-            SwitchRow(name, null, key in enabled) { on ->
-                val list = if (on) enabled + key else enabled - key
-                Prefs.lyricsSources.set(all.map { it.first }.filter { it in list }.joinToString(","))
-            }
-        }
+    SettingCard("Sources") {
+        com.ykwim.plugins.Plugins.plugins.collectAsState().value
+        val src = com.ykwim.plugins.Plugins.lyricSources()
+        if (src.isEmpty()) Txt("No lyrics plugin enabled. Install one (LRCLIB, Kugou, NetEase…) in Under the hood → Plugins.", size = 13.sp, weight = FontWeight.SemiBold, color = c.muted, maxLines = 3)
+        src.forEachIndexed { i, (_, name) -> SettingRow("${i + 1}. $name", if (i == 0) "Asked first; word-synced lyrics always win" else null) }
+        Txt("Order them in Plugins → Priority.", size = 12.sp, weight = FontWeight.SemiBold, color = c.muted)
     }
 }
 

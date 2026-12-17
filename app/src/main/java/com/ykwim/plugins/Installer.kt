@@ -13,12 +13,37 @@ import java.util.zip.ZipInputStream
 data class CatalogEntry(
     val id: String, val name: String, val version: String, val author: String, val description: String,
     val types: List<String>, val runtime: String, val url: String, val catalog: String,
+    /** Pre-selected in the first-run setup. */
+    val recommended: Boolean = false,
 )
 
-/** Installs plugins from zips, plugin.json URLs, single .js files, catalogs and the bundled assets. */
+/**
+ * Installs plugins from .yk packages, zips, plugin.json URLs, single .js files and repositories.
+ * Nothing ships inside the app: the first-run setup installs from a repository.
+ *
+ * A `.yk` package is ykwim's own plugin file: `NAME_SEPARATED_BY_UNDERSCORES.yk.TYPE`
+ * (e.g. `youtube_music.yk.src`, `lrclib_lyrics.yk.fnt`), a zip with plugin.json at the root,
+ * where TYPE is one of the plugin's types.
+ */
 object Installer {
-    const val DEFAULT_CATALOG = "https://raw.githubusercontent.com/hsoowyk/meofishes/main/assets/catalog.json"
-    private const val MAX_BYTES = 20L shl 20
+    /** ykwim's default plugin repository on GitHub (only its address is in the app). */
+    const val DEFAULT_REPO = "https://raw.githubusercontent.com/hsoowyk/ykwim/plugins/index.json"
+    private const val MAX_BYTES = 40L shl 20
+    private val ykName = Regex("""^([A-Za-z0-9]+(?:_[A-Za-z0-9]+)*)\.yk\.(fnt|src|ani|dep|xtm|evt)$""")
+
+    /** Is this a .yk package name? Returns its type. */
+    fun ykType(name: String): String? = ykName.find(name.substringAfterLast('/').substringBefore('?'))?.groupValues?.get(2)
+
+    /** Turns what the user typed into a repository index URL (GitHub repo links work too). */
+    fun repoUrl(input: String): String {
+        val u = input.trim().removeSuffix("/").let { if (it.startsWith("http")) it else "https://$it" }
+        val gh = Regex("""^https://github\.com/([^/]+)/([^/]+?)(?:\.git)?(?:/tree/([^/]+)(/.*)?)?$""").find(u)
+        if (gh != null) {
+            val (owner, repo, branch, path) = gh.destructured
+            return "https://raw.githubusercontent.com/$owner/$repo/${branch.ifEmpty { "HEAD" }}${path}/index.json"
+        }
+        return if (u.endsWith(".json")) u else "$u/index.json"
+    }
 
     private fun fetch(url: String): ByteArray {
         val call = Http.client.newCall(Request.Builder().url(url).header("User-Agent", Plugins.userAgent).build())
@@ -92,7 +117,8 @@ object Installer {
                 }
                 root = tmp
             }
-            return place(root)
+            val m = place(root, ykType(name))
+            return m
         } finally {
             tmp.deleteRecursively()
         }
@@ -129,10 +155,12 @@ object Installer {
     }
 
     /** Validate and move a plugin folder into place (replacing an older copy). */
-    private fun place(root: File): Manifest {
+    private fun place(root: File, ykType: String? = null): Manifest {
         val m = Manifest.parse(File(root, "plugin.json").readText())
         m.validate()?.let { error(it) }
+        if (ykType != null) require(ykType in m.kinds) { "the file says .yk.$ykType but the plugin's types are ${m.kinds.joinToString()}" }
         if (m.isScript) require(File(root, m.entry).isFile) { "entry file \"${m.entry}\" is missing" }
+        if (m.isDex) require(File(root, m.entry.substringBefore(' ')).isFile) { "code file \"${m.entry}\" is missing" }
         val target = File(Plugins.dir, m.id)
         Plugins.unload(m.id)
         val old = File(Plugins.dir, ".old-${m.id}")
@@ -162,63 +190,12 @@ object Installer {
             CatalogEntry(
                 id, e["name"].text().ifEmpty { id }, e["version"].text(), e["author"].text(), e["description"].text(),
                 e["types"].arr()?.map { it.text() }.orEmpty(), e["runtime"].text(), link, url,
+                recommended = e["recommended"].text() == "true",
             )
         }
         return doc["name"].text().ifEmpty { url.substringAfter("://").substringBefore('/') } to entries
     }
 
-    fun fromCatalog(e: CatalogEntry): Manifest =
-        if (Bundled.has(e.id)) Bundled.install(e.id) else fromUrl(e.url)
+    fun fromCatalog(e: CatalogEntry): Manifest = fromUrl(e.url)
 }
 
-/** Plugins shipped in assets/plugins/<id>/ (copied from meofishes' samples). */
-internal object Bundled {
-    /** Turned on at first run: lyric providers. The rest wait for the user. */
-    private val onByDefault = setOf("lrclib")
-    private lateinit var ctx: Context
-
-    fun init(context: Context) { ctx = context }
-
-    fun ids(): List<String> = runCatching { ctx.assets.list("plugins")?.toList() }.getOrNull().orEmpty()
-    fun has(id: String) = id in ids()
-
-    private fun manifest(id: String): Manifest? = runCatching { Manifest.parse(ctx.assets.open("plugins/$id/plugin.json").bufferedReader().readText()) }.getOrNull()
-
-    fun install(id: String): Manifest {
-        val target = File(Plugins.dir, id)
-        Plugins.unload(id)
-        target.deleteRecursively()
-        copy("plugins/$id", target)
-        return manifest(id) ?: error("bundled plugin $id is broken")
-    }
-
-    private fun copy(asset: String, to: File) {
-        val kids = ctx.assets.list(asset).orEmpty()
-        if (kids.isEmpty()) {
-            to.parentFile?.mkdirs()
-            ctx.assets.open(asset).use { i -> to.outputStream().use { i.copyTo(it) } }
-        } else {
-            to.mkdirs(); kids.forEach { copy("$asset/$it", File(to, it)) }
-        }
-    }
-
-    /** First run: install every bundled plugin once; later, refresh untouched copies when the app ships a new version. */
-    fun sync(state: StateFile) {
-        val seen = state.value.bundled
-        val newly = HashMap<String, String>()
-        val enable = HashMap<String, Boolean>()
-        for (id in ids()) {
-            val m = manifest(id) ?: continue
-            val installed = runCatching { Manifest.parse(File(Plugins.dir, "$id/plugin.json").readText()) }.getOrNull()
-            val prev = seen[id]
-            when {
-                prev == null && installed == null -> { install(id); enable[id] = id in onByDefault }
-                prev != null && installed != null && installed.version == prev && m.version != prev -> install(id)
-                prev == null -> {}
-                else -> if (prev == m.version) continue
-            }
-            newly[id] = m.version
-        }
-        if (newly.isNotEmpty()) state.update { s -> s.copy(bundled = s.bundled + newly, enabled = enable + s.enabled) }
-    }
-}

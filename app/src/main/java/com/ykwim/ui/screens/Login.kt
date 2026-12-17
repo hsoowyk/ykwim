@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
@@ -28,34 +29,47 @@ import com.ykwim.ui.components.YkIcons
 import com.ykwim.ui.components.press
 import com.ykwim.ui.theme.Yk
 
-/** Google sign-in inside a WebView; when YouTube Music sets its auth cookie we keep it (encrypted). */
+/**
+ * Sign in for the main source plugin, as its manifest's `login` block says: open its page in a
+ * WebView and, once the page reaches `done` with the `cookie` set, keep the cookies (encrypted).
+ */
 @SuppressLint("SetJavaScriptEnabled")
 @Composable
 fun LoginScreen(onDone: () -> Unit) {
     val c = Yk.colors
+    val plugin = remember { Account.loginPlugin() }
+    val login = plugin?.manifest?.login
     Column(Modifier.fillMaxSize().background(c.bg).windowInsetsPadding(WindowInsets.safeDrawing)) {
         Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.size(44.dp).press(onClick = onDone), contentAlignment = Alignment.Center) { Icon(YkIcons.close, c.text, contentDescription = "Cancel") }
-            Txt("Sign in to YouTube Music", size = 18.sp, weight = FontWeight.Black)
+            Txt(login?.label?.takeIf { it != "Sign in" } ?: "Sign in · ${plugin?.name ?: ""}", size = 18.sp, weight = FontWeight.Black, maxLines = 1)
         }
+        if (plugin == null || login == null) {
+            Txt("No installed plugin offers sign-in.", size = 14.sp, weight = FontWeight.SemiBold, color = c.muted, modifier = Modifier.padding(24.dp))
+            return@Column
+        }
+        val cookieUrl = login.cookieUrl.ifEmpty { login.done }
         AndroidView(
             modifier = Modifier.fillMaxSize(),
             factory = { ctx ->
                 WebView(ctx).apply {
                     settings.javaScriptEnabled = true
                     settings.domStorageEnabled = true
+                    if (login.userAgent.isNotEmpty()) settings.userAgentString = login.userAgent
                     CookieManager.getInstance().setAcceptThirdPartyCookies(this, true)
                     webViewClient = object : WebViewClient() {
+                        var finished = false
                         override fun onPageFinished(view: WebView, url: String) {
-                            if (!url.startsWith("https://music.youtube.com")) return
-                            val cookie = CookieManager.getInstance().getCookie("https://music.youtube.com") ?: return
-                            if ("SAPISID" in cookie) {
-                                Account.signIn(cookie)
+                            if (finished || (login.done.isNotEmpty() && !url.startsWith(login.done))) return
+                            val cookie = CookieManager.getInstance().getCookie(cookieUrl) ?: return
+                            if (login.cookie.isEmpty() || login.cookie in cookie) {
+                                finished = true
+                                Account.signIn(plugin.id, cookie)
                                 onDone()
                             }
                         }
                     }
-                    loadUrl("https://accounts.google.com/ServiceLogin?ltmpl=music&service=youtube&passive=true&continue=https%3A%2F%2Fmusic.youtube.com%2F")
+                    loadUrl(login.url)
                 }
             },
         )

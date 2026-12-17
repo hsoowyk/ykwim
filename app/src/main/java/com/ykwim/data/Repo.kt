@@ -1,171 +1,208 @@
 package com.ykwim.data
 
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.async
-import kotlinx.coroutines.coroutineScope
-import kotlinx.coroutines.withContext
-import org.schabi.newpipe.extractor.Image
-import org.schabi.newpipe.extractor.InfoItem
-import org.schabi.newpipe.extractor.ServiceList
-import org.schabi.newpipe.extractor.channel.ChannelInfoItem
-import org.schabi.newpipe.extractor.channel.ChannelInfo
-import org.schabi.newpipe.extractor.playlist.PlaylistInfo
-import org.schabi.newpipe.extractor.playlist.PlaylistInfoItem
-import org.schabi.newpipe.extractor.search.SearchInfo
-import org.schabi.newpipe.extractor.services.youtube.linkHandler.YoutubeSearchQueryHandlerFactory as Q
-import org.schabi.newpipe.extractor.services.youtube.linkHandler.YoutubeStreamLinkHandlerFactory
-import org.schabi.newpipe.extractor.stream.AudioStream
-import org.schabi.newpipe.extractor.stream.DeliveryMethod
-import org.schabi.newpipe.extractor.stream.StreamInfo
-import org.schabi.newpipe.extractor.stream.StreamInfoItem
-import org.schabi.newpipe.extractor.MediaFormat
+import com.ykwim.plugins.Cap
+import com.ykwim.plugins.PArtist
+import com.ykwim.plugins.PCollection
+import com.ykwim.plugins.PResult
+import com.ykwim.plugins.PTrack
+import com.ykwim.plugins.Plugins
+import com.ykwim.plugins.Tracks
+import com.ykwim.plugins.arr
+import com.ykwim.plugins.get
+import com.ykwim.plugins.text
+import com.ykwim.plugins.toJson
+import kotlinx.coroutines.runBlocking
+import kotlinx.serialization.json.JsonObject
 import java.util.concurrent.ConcurrentHashMap
 
+/**
+ * Where music comes from: plugins, and only plugins. The app ships no source of its own —
+ * YouTube Music (NewPipe Extractor + InnerTube) is a plugin installed from a repository on
+ * first run. This keeps the screens' simple API on top of the plugin host.
+ *
+ * Ids: songs from YouTube keep their bare video id (what Listen Together, Metrolist backups and
+ * links use); other plugins' songs are "p:<plugin>:<id>". Albums/artists from a plugin with
+ * "youtube": true keep their URL; others are "p:<plugin>:<id>".
+ */
 object Repo {
-    private val yt get() = ServiceList.YouTube
+    /** A stream ready for the player. */
+    class Stream(val url: String, val source: String, val headers: Map<String, String>, val expiresAt: Long)
 
-    private val resolved = ConcurrentHashMap<String, Streams.Stream>()
+    private val resolved = ConcurrentHashMap<String, Stream>()
+    private val attempts = ConcurrentHashMap<String, Int>()
     private val relatedCache = ConcurrentHashMap<String, List<Song>>()
 
-    suspend fun suggestions(query: String): List<String> = withContext(Dispatchers.IO) {
-        runCatching { yt.suggestionExtractor.suggestionList(query).take(6) }.getOrDefault(emptyList())
+    private fun o(vararg kv: Pair<String, Any?>) = toJson(kv.toMap()) as JsonObject
+
+    /** The plugin that answers search first (the main source). */
+    private fun primary() = Plugins.providers(Cap.SEARCH).firstOrNull()
+
+    // ── conversions ──
+
+    fun song(t: PTrack): Song = Tracks.toSong(t)
+
+    fun album(c: PCollection): Album {
+        val bare = Plugins.find0(c.source)?.manifest?.youtube == true && c.id.startsWith("http")
+        if (!bare) Plugins.remember(c)
+        return Album(if (bare) c.id else "p:${c.source}:${c.id}", c.title, c.subtitle, upscale(c.cover), c.kind == "album")
     }
 
-    suspend fun search(query: String): SearchResults = coroutineScope {
-        fun items(filter: String) = async(Dispatchers.IO) {
-            runCatching {
-                SearchInfo.getInfo(yt, yt.searchQHFactory.fromQuery(query, listOf(filter), "")).relatedItems
-            }.getOrDefault(emptyList())
-        }
-        val artists = items(Q.MUSIC_ARTISTS)
-        val songs = items(Q.MUSIC_SONGS)
-        val albums = items(Q.MUSIC_ALBUMS)
-        val playlists = items(Q.MUSIC_PLAYLISTS)
-        val videos = items(Q.MUSIC_VIDEOS)
-        SearchResults(
-            artists = artists.await().filterIsInstance<ChannelInfoItem>().map { it.toArtist() }.take(10),
-            songs = songs.await().filterIsInstance<StreamInfoItem>().map { it.toSong() }.take(6),
-            albums = albums.await().filterIsInstance<PlaylistInfoItem>().map { it.toAlbum(true) }.take(10),
-            playlists = playlists.await().filterIsInstance<PlaylistInfoItem>().map { it.toAlbum(false) }.take(10),
-            videos = videos.await().filterIsInstance<StreamInfoItem>().map { it.toSong(video = true) }.take(10),
+    fun artist(a: PArtist): Artist {
+        val bare = Plugins.find0(a.source)?.manifest?.youtube == true && a.id.startsWith("http")
+        return Artist(if (bare) a.id else "p:${a.source}:${a.id}", a.name, upscale(a.cover))
+    }
+
+    private fun splitSongs(r: PResult): Pair<List<Song>, List<Song>> {
+        val (videos, songs) = r.tracks.partition { it.kind == "video" }
+        return songs.map(::song) to videos.map(::song)
+    }
+
+    // ── search ──
+
+    suspend fun suggestions(query: String): List<String> =
+        Plugins.first(Cap.SUGGEST, "suggest", o("query" to query))?.second?.let { e ->
+            (e.arr() ?: e["suggestions"].arr()).orEmpty().map { it.text() }.filter { it.isNotBlank() }
+        }.orEmpty().take(6)
+
+    /** "All" results from the main source, music first (songs before videos). */
+    suspend fun search(query: String): SearchResults {
+        val p = primary() ?: error("No source plugin is enabled — open Settings → Plugins")
+        val r = Plugins.searchOn(p.id, query, "", "") ?: return SearchResults()
+        val all = listOf(r) + r.sections
+        val tracks = all.flatMap { it.tracks }.distinctBy { it.id }
+        val cols = all.flatMap { it.collections }.distinctBy { it.id }
+        val (videos, songs) = tracks.partition { it.kind == "video" }
+        return SearchResults(
+            artists = all.flatMap { it.artists }.distinctBy { it.id }.map(::artist).take(10),
+            songs = songs.map(::song).take(8),
+            albums = cols.filter { it.kind == "album" }.map(::album).take(10),
+            playlists = cols.filter { it.kind != "album" }.map(::album).take(10),
+            videos = videos.map(::song).take(10),
         )
     }
 
-    suspend fun album(url: String): AlbumPage = withContext(Dispatchers.IO) {
-        val info = PlaylistInfo.getInfo(yt, url)
-        AlbumPage(
-            title = info.name,
-            subtitle = listOfNotNull(info.uploaderName?.takeIf { it.isNotBlank() }, "${info.relatedItems.size} songs").joinToString(" · "),
-            thumb = bigThumb(info.thumbnails),
-            description = info.description?.content.orEmpty(),
-            songs = info.relatedItems.map { it.toSong() },
+    /** One search category with paging, for the filter chips. */
+    class Page(val songs: List<Song>, val albums: List<Album>, val artists: List<Artist>, val next: String?)
+
+    const val F_SONGS = "songs"; const val F_VIDEOS = "videos"; const val F_ALBUMS = "albums"
+    const val F_ARTISTS = "artists"; const val F_PLAYLISTS = "playlists"
+
+    suspend fun searchOne(query: String, filter: String, page: String? = null): Page {
+        val p = primary() ?: error("No source plugin is enabled")
+        val r = Plugins.searchOn(p.id, query, filter, page.orEmpty()) ?: return Page(emptyList(), emptyList(), emptyList(), null)
+        val all = listOf(r) + r.sections
+        return Page(
+            songs = all.flatMap { it.tracks }.map(::song),
+            albums = all.flatMap { it.collections }.map(::album),
+            artists = all.flatMap { it.artists }.map(::artist),
+            next = r.next.ifEmpty { null },
         )
     }
 
-    /** Called from the player's loading thread: a playable audio stream for a video id, with fallbacks. */
-    fun resolveStream(id: String): Streams.Stream {
-        if (id.startsWith("p:")) {
-            val url = kotlinx.coroutines.runBlocking { com.ykwim.plugins.Plugins.resolve(id) } ?: error("plugin could not resolve $id")
-            return Streams.Stream(url, "plugin", null, System.currentTimeMillis() + 3_600_000)
-        }
-        resolved[id]?.takeIf { it.expiresAt > System.currentTimeMillis() }?.let { return it }
-        val s = com.ykwim.util.Log.timed("stream", "Resolve $id") { Streams.resolve(id) { newpipe(id) } }
-        resolved[id] = s
-        return s
+    // ── collections & artists ──
+
+    private fun owner(url: String): Pair<String, String> =
+        Tracks.parse(url) ?: ((Plugins.youtubeProviders().firstOrNull() ?: primary())?.id ?: error("No source plugin is enabled")) to url
+
+    suspend fun album(url: String, page: String? = null): AlbumPage {
+        val (pid, id) = owner(url)
+        val c = Plugins.collection(url) ?: PCollection(id, pid, "playlist", "", "", "", o("id" to id))
+        val e = Plugins.call(pid, "open", o("collection" to c.raw, "page" to page.orEmpty())) ?: error("${Plugins.find0(pid)?.name ?: pid} couldn't open this")
+        val r = PResult.from(e, pid)
+        return AlbumPage(
+            title = r.title.ifEmpty { e["name"].text() }.ifEmpty { c.title },
+            subtitle = e["subtitle"].text().ifEmpty { c.subtitle.ifEmpty { "${r.tracks.size} songs" } },
+            thumb = upscale(e["cover"].text().ifEmpty { c.cover }),
+            description = e["description"].text(),
+            songs = r.tracks.map(::song),
+        )
     }
 
-    fun resolveBlocking(id: String): String = resolveStream(id).url
-
-    /** Which source the current URL for [id] came from (for retry-with-next-source). */
-    fun sourceOf(id: String): String? = resolved[id]?.source
-    fun invalidate(id: String) { resolved.remove(id) }
-
-    private fun newpipe(id: String): Streams.Stream? {
-        val info = StreamInfo.getInfo(yt, "https://www.youtube.com/watch?v=$id")
-        relatedCache[id] = info.relatedItems.filterIsInstance<StreamInfoItem>().map { it.toSong() }
-        val best = pickAudio(info.audioStreams) ?: run {
-            com.ykwim.util.Log.w("stream", "NewPipe: no progressive audio for $id (${info.audioStreams.size} audio streams, ${info.name})")
-            return null
-        }
-        com.ykwim.util.Log.i("stream", "$id → ${best.format?.name ?: "?"} ${best.averageBitrate} kbps · ${info.name}")
-        return Streams.Stream(best.content, "newpipe", null, System.currentTimeMillis() + 4 * 60 * 60 * 1000L)
-    }
-
-    suspend fun related(id: String): List<Song> = withContext(Dispatchers.IO) {
-        relatedCache[id] ?: runCatching {
-            // Related songs come from NewPipe's watch page, even if the audio came from elsewhere.
-            StreamInfo.getInfo(yt, "https://www.youtube.com/watch?v=$id").relatedItems
-                .filterIsInstance<StreamInfoItem>().map { it.toSong() }.also { relatedCache[id] = it }
-        }.getOrDefault(emptyList())
-    }
-
-    private fun pickAudio(streams: List<AudioStream>): AudioStream? =
-        streams.filter { it.deliveryMethod == DeliveryMethod.PROGRESSIVE_HTTP && it.isUrl }
-            .sortedWith(
-                compareByDescending<AudioStream> { it.averageBitrate }
-                    .thenByDescending { it.format == MediaFormat.WEBMA_OPUS }
-            )
-            .firstOrNull()
-
-    /** Artist page: channel header from YouTube plus their songs and releases from music search. */
-    suspend fun artist(a: Artist): ArtistPage = coroutineScope {
-        val channel = async(Dispatchers.IO) { runCatching { ChannelInfo.getInfo(yt, a.url) }.getOrNull() }
-        // Opened from a link we may only know the channel URL: get the name first.
-        val ch0 = if (a.name.isBlank()) channel.await() else null
-        val name = a.name.ifBlank { ch0?.name.orEmpty() }
-        fun items(filter: String) = async(Dispatchers.IO) {
-            runCatching { SearchInfo.getInfo(yt, yt.searchQHFactory.fromQuery(name, listOf(filter), "")).relatedItems }.getOrDefault(emptyList())
-        }
-        val songs = items(Q.MUSIC_SONGS)
-        val albums = items(Q.MUSIC_ALBUMS)
-        val key = name.lowercase()
-        val mine = { s: String -> s.lowercase().contains(key) }
-        val ch = ch0 ?: channel.await()
-        val releases = albums.await().filterIsInstance<PlaylistInfoItem>().filter { mine(it.uploaderName.orEmpty()) }
-        ArtistPage(
-            name = ch?.name ?: a.name,
-            avatar = ch?.avatars?.let { bigThumb(it) }?.ifBlank { null } ?: a.thumb,
-            banner = ch?.banners?.maxByOrNull { it.width }?.url.orEmpty(),
-            description = ch?.description.orEmpty(),
-            subscribers = ch?.subscriberCount ?: -1,
-            top = songs.await().filterIsInstance<StreamInfoItem>().map { it.toSong() }.filter { mine(it.artist) }.take(10),
-            albums = releases.filter { it.streamCount < 0 || it.streamCount > 3 }.map { it.toAlbum(true) },
-            singles = releases.filter { it.streamCount in 0..3 }.map { it.toAlbum(true) },
+    suspend fun artist(a: Artist): ArtistPage {
+        val (pid, id) = owner(a.url)
+        val e = Plugins.call(pid, "artist", o("artist" to mapOf("id" to id, "name" to a.name, "cover" to a.thumb))) ?: error("This source has no artist pages")
+        val r = PResult.from(e, pid)
+        val secs = r.sections
+        fun sec(vararg words: String) = secs.firstOrNull { s -> words.any { s.title.contains(it, true) } }
+        val albums = sec("album")?.collections.orEmpty()
+        val singles = sec("single", "ep")?.collections.orEmpty()
+        return ArtistPage(
+            name = e["name"].text().ifEmpty { a.name },
+            avatar = upscale(e["cover"].text().ifEmpty { a.thumb }),
+            banner = e["banner"].text(),
+            description = e["description"].text(),
+            subscribers = e["subscribers"].text().toLongOrNull() ?: -1,
+            top = (r.tracks.ifEmpty { secs.flatMap { it.tracks } }).map(::song).take(12),
+            albums = (albums.ifEmpty { secs.filter { it !== sec("single", "ep") }.flatMap { it.collections } }).map(::album),
+            singles = singles.map(::album),
         )
     }
 
     /** Best artist match for a name (used by "Go to artist" from a song). */
-    suspend fun findArtist(name: String): Artist? = withContext(Dispatchers.IO) {
+    suspend fun findArtist(name: String): Artist? {
         val first = name.split(',', '&', '·').first().trim()
-        runCatching {
-            SearchInfo.getInfo(yt, yt.searchQHFactory.fromQuery(first, listOf(Q.MUSIC_ARTISTS), "")).relatedItems
-                .filterIsInstance<ChannelInfoItem>().map { it.toArtist() }
-                .let { l -> l.firstOrNull { it.name.equals(first, true) } ?: l.firstOrNull() }
-        }.getOrNull()
+        val l = runCatching { searchOne(first, F_ARTISTS).artists }.getOrDefault(emptyList())
+        return l.firstOrNull { it.name.equals(first, true) } ?: l.firstOrNull()
     }
 
-    /** One search category with paging, for the filter chips. */
-    class Page(val songs: List<Song>, val albums: List<Album>, val artists: List<Artist>, val next: org.schabi.newpipe.extractor.Page?)
+    // ── playback ──
 
-    suspend fun searchOne(query: String, filter: String, page: org.schabi.newpipe.extractor.Page? = null): Page = withContext(Dispatchers.IO) {
-        val handler = yt.searchQHFactory.fromQuery(query, listOf(filter), "")
-        val (items, next) = if (page == null) {
-            val info = SearchInfo.getInfo(yt, handler); info.relatedItems to info.nextPage
-        } else {
-            val more = SearchInfo.getMoreItems(yt, handler, page); more.items to more.nextPage
-        }
-        val video = filter == Q.MUSIC_VIDEOS
-        Page(
-            songs = items.filterIsInstance<StreamInfoItem>().map { it.toSong(video) },
-            albums = items.filterIsInstance<PlaylistInfoItem>().map { it.toAlbum(filter == Q.MUSIC_ALBUMS) },
-            artists = items.filterIsInstance<ChannelInfoItem>().map { it.toArtist() },
-            next = next,
-        )
+    /** Called from the player's loading thread: a playable stream, from the song's plugin. */
+    fun resolveStream(id: String): Stream {
+        resolved[id]?.takeIf { it.expiresAt == 0L || it.expiresAt > System.currentTimeMillis() + 60_000 }?.let { return it }
+        val n = attempts[id] ?: 0
+        val s = com.ykwim.util.Log.timed("stream", "Resolve $id") {
+            runBlocking { if (id.startsWith("p:")) Plugins.resolve(id, n) else Plugins.resolveYoutube(id, n) }
+        } ?: error(if (!Plugins.hasSource()) "No source plugin installed" else "No plugin could play $id")
+        val out = Stream(s.url, s.source.ifEmpty { "plugin" }, s.headers, if (s.expiresAt > 0) s.expiresAt else System.currentTimeMillis() + 3_600_000)
+        resolved[id] = out
+        com.ykwim.util.Log.i("stream", "$id → ${out.source}")
+        return out
     }
 
-    /** Parses a YouTube / YouTube Music link into something playable or openable. */
+    fun sourceOf(id: String): String? = resolved[id]?.source
+
+    /** The stream broke: forget it and ask the plugin for its next way (true while there may be one). */
+    fun retry(id: String): Boolean {
+        resolved.remove(id); Plugins.forgetStream(id)
+        val n = (attempts[id] ?: 0) + 1
+        attempts[id] = n
+        return n < 5
+    }
+
+    /** The user's playlists from every source plugin with an account. */
+    suspend fun libraryPlaylists(): List<Album> = Plugins.playlists().flatMap { it.albums }
+
+    /** The account's liked songs: the source's "Liked" playlist, when it has one. */
+    suspend fun likedSongs(): List<Song> {
+        val liked = libraryPlaylists().firstOrNull { a -> a.title.contains("liked", true) || a.title.contains("curtid", true) } ?: return emptyList()
+        return album(liked.url).songs
+    }
+
+    /** Tell source plugins the user liked/unliked a song (they sync it to the account). */
+    fun like(song: Song, on: Boolean) = Plugins.emit(if (on) "track.like" else "track.unlike", mapOf("track" to song, "liked" to on))
+
+    fun resetAttempts(id: String) { attempts.remove(id) }
+    fun invalidate(id: String) { resolved.remove(id); Plugins.forgetStream(id) }
+
+    /**
+     * Songs to play after [id]: the plugins' recommendations, music only, without re-uploads of
+     * the same song ("creep but it's the best part", "sped up", covers of the seed…).
+     */
+    suspend fun related(id: String, seed: Song? = null): List<Song> {
+        relatedCache[id]?.let { return it }
+        val s = seed ?: Brain.data.value.songs[id] ?: LocalStore.history.value.firstOrNull { it.id == id } ?: Song(id, "", "", "")
+        val raw = Plugins.recommendRaw(s).flatMap { r -> r.tracks.filter { it.kind != "video" }.ifEmpty { r.tracks } }
+        val out = Smart.withoutReuploads(s, raw.map(::song))
+        if (out.isNotEmpty()) relatedCache[id] = out
+        return out
+    }
+
+    // ── links ──
+
     sealed interface Link { data class Track(val id: String) : Link; data class List(val url: String) : Link; data class Channel(val url: String) : Link }
 
+    /** Quick, offline: is this a YouTube / YouTube Music link, and of what. */
     fun parseLink(raw: String): Link? {
         val url = raw.trim()
         val list = Regex("[?&]list=([A-Za-z0-9_-]+)").find(url)?.groupValues?.get(1)
@@ -179,44 +216,28 @@ object Repo {
         }
     }
 
-    suspend fun song(id: String): Song? = withContext(Dispatchers.IO) {
-        runCatching {
-            val info = StreamInfo.getInfo(yt, "https://www.youtube.com/watch?v=$id")
-            Song(id, info.name, info.uploaderName.orEmpty().removeSuffix(" - Topic"), bigThumb(info.thumbnails), info.duration)
-        }.getOrNull()
+    /** Any link a plugin understands (ykwim's `link` capability): a track, a collection or an artist. */
+    suspend fun openLink(raw: String): Any? {
+        val (p, e) = Plugins.first(Cap.LINK, "link", o("url" to raw)) ?: return null
+        PTrack.from(e["track"], p.id)?.let { return song(it) }
+        PCollection.from(e["collection"], p.id)?.let { return album(it) }
+        PArtist.from(e["artist"], p.id)?.let { return artist(it) }
+        return null
     }
 
-    fun idFromUrl(url: String): String =
-        runCatching { YoutubeStreamLinkHandlerFactory.getInstance().getId(url) }.getOrDefault(url)
+    /** Song info for a bare id or plugin id. */
+    suspend fun song(id: String): Song? {
+        Brain.data.value.songs[id]?.let { return it }
+        val t = PTrack(id = id, source = "youtube", videoId = id, streamUrl = "https://www.youtube.com/watch?v=$id")
+        val (p, e) = Plugins.first(Cap.TRACK, "track", o("track" to t.json())) ?: return null
+        return PTrack.from(e["track"] ?: e, p.id)?.let(::song)
+    }
 
-    private fun StreamInfoItem.toSong(video: Boolean = false) = Song(
-        id = idFromUrl(url),
-        title = name,
-        artist = uploaderName.orEmpty().removeSuffix(" - Topic"),
-        thumb = if (video) bestThumb(thumbnails) else bigThumb(thumbnails),
-        durationSec = duration.coerceAtLeast(0),
-    )
-
-    private fun PlaylistInfoItem.toAlbum(isAlbum: Boolean) = Album(
-        url = url, title = name,
-        subtitle = uploaderName.orEmpty(),
-        thumb = bigThumb(thumbnails), isAlbum = isAlbum,
-    )
-
-    private fun ChannelInfoItem.toArtist() = Artist(url = url, name = name, thumb = bigThumb(thumbnails))
-
-    private fun bestThumb(images: List<Image>): String = images.maxByOrNull { it.height }?.url.orEmpty()
-
-    /** YouTube Music serves tiny square art; ask Google's image server for a bigger copy. */
-    fun bigThumb(images: List<Image>): String = upscale(bestThumb(images))
-
-    fun upscale(url: String): String = when {
+    /** Google's image server serves any size: ask for a sharp one. */
+    fun upscale(url: String, size: Int = 720): String = when {
         url.contains("googleusercontent.com") || url.contains("ggpht.com") ->
-            url.replace(Regex("=w\\d+-h\\d+[^/]*$"), "=w544-h544-l90-rj")
-                .replace(Regex("=s\\d+[^/]*$"), "=s544")
+            url.replace(Regex("=w\\d+-h\\d+[^/]*$"), "=w$size-h$size-l90-rj").replace(Regex("=s\\d+[^/]*$"), "=s$size")
+        url.contains("i.ytimg.com/vi/") -> url.replace(Regex("/(default|mqdefault|hqdefault|sddefault)\\.jpg"), "/hqdefault.jpg")
         else -> url
     }
 }
-
-@Suppress("unused")
-private fun InfoItem.debugName() = "$infoType:$name"

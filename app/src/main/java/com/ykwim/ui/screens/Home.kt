@@ -4,6 +4,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -52,7 +53,9 @@ fun HomeScreen(bottomPad: androidx.compose.ui.unit.Dp, currentId: String?, onSet
     val feed by com.ykwim.data.Feed.home.collectAsState()
     val me by com.ykwim.data.Account.me.collectAsState()
     val cookie by com.ykwim.data.Account.cookie.collectAsState()
-    androidx.compose.runtime.LaunchedEffect(cookie) { com.ykwim.data.Feed.refresh() }
+    val plugs by com.ykwim.plugins.Plugins.plugins.collectAsState()
+    val hasSource = remember(plugs) { com.ykwim.plugins.Plugins.hasSource() }
+    androidx.compose.runtime.LaunchedEffect(cookie, plugs) { com.ykwim.data.Feed.refresh() }
     val greeting = remember {
         when (Calendar.getInstance().get(Calendar.HOUR_OF_DAY)) {
             in 5..11 -> "Good morning"
@@ -64,7 +67,6 @@ fun HomeScreen(bottomPad: androidx.compose.ui.unit.Dp, currentId: String?, onSet
     val capsule = remember(brain.log.size / 20) { com.ykwim.data.Brain.timeCapsule() }
     val onRepeat = remember(brain.stats.size, brain.log.size / 10) { com.ykwim.data.Brain.mostPlayed(12) }
     val forgotten = remember(brain.stats.size) { com.ykwim.data.Brain.forgotten(6) }
-    val pluginHome by androidx.compose.runtime.produceState(emptyList<com.ykwim.plugins.PluginSection>()) { value = com.ykwim.plugins.Plugins.home() }
     LazyColumn(
         Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.statusBars),
         contentPadding = PaddingValues(bottom = bottomPad),
@@ -87,6 +89,17 @@ fun HomeScreen(bottomPad: androidx.compose.ui.unit.Dp, currentId: String?, onSet
                 Box(Modifier.size(46.dp).clip(CircleShape).background(c.surface).press(onClick = onSettings), contentAlignment = Alignment.Center) {
                     com.ykwim.ui.components.Icon(com.ykwim.ui.components.YkIcons.settings, c.textSoft, size = 22.dp, contentDescription = "Settings")
                 }
+            }
+        }
+        if (!hasSource && (plugs.isNotEmpty() || com.ykwim.plugins.Plugins.isReady)) item {
+            Column(
+                Modifier.padding(horizontal = 16.dp).fillMaxWidth().clip(RoundedCornerShape(22.dp)).background(c.accent.copy(alpha = 0.14f)).padding(18.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                Txt("No music source yet", size = 18.sp, weight = FontWeight.Black, color = c.accent)
+                Txt("Songs come from plugins. Install a source plugin (like YouTube Music) to search and play.", size = 13.sp, weight = FontWeight.SemiBold, color = c.textSoft, maxLines = 4)
+                Txt("Set up plugins", size = 14.sp, weight = FontWeight.Black, color = c.onAccent,
+                    modifier = Modifier.clip(CircleShape).background(c.accent).press { com.ykwim.data.Prefs.setupDone.set(false) }.padding(horizontal = 16.dp, vertical = 10.dp))
             }
         }
         val quick = feed.justLikeYou.ifEmpty { history.take(12) }
@@ -144,15 +157,6 @@ fun HomeScreen(bottomPad: androidx.compose.ui.unit.Dp, currentId: String?, onSet
         if (feed.cultured.isNotEmpty()) {
             item { Spacer(Modifier.height(6.dp)); SectionTitle("Get cultured") }
             item { FeedRow(feed.cultured, onOpenAlbum, onOpenArtist) }
-        }
-        pluginHome.forEach { sec ->
-            item { Spacer(Modifier.height(6.dp)); SectionTitle(sec.title) }
-            if (sec.songs.isNotEmpty()) item {
-                LazyRow(contentPadding = PaddingValues(horizontal = 20.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    itemsIndexed(sec.songs, key = { i, s -> "ph$i" + s.id }) { i, s -> SmallCard(s) { PlayerConnection.play(sec.songs, i) } }
-                }
-            }
-            if (sec.albums.isNotEmpty()) item { FeedRow(sec.albums.map { com.ykwim.data.FeedItem.A(it) }, onOpenAlbum, onOpenArtist) }
         }
         if (feed.loading && quick.isEmpty()) item { Txt("Warming up your feed…", size = 15.sp, color = c.muted, modifier = Modifier.padding(20.dp)) }
         if (!feed.loading && feed.error != null && quick.isEmpty()) item { EmptyNote("Feed didn't load", feed.error ?: "") }

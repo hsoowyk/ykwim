@@ -28,6 +28,7 @@ object Prefs {
     val pureBlack = pref("pureBlack", false)
     val palette = pref("palette", 0)              // Palettes (0 = ykwim)
     val name = pref("name", "")                   // for the greeting
+    val setupDone = pref("setupDone", false)      // first-run plugin setup answered
     // Player
     val haptics = pref("haptics", true)
     val autoRadio = pref("autoRadio", true)
@@ -63,7 +64,6 @@ object Prefs {
     val smartShuffle = pref("smartShuffle", true)
     val alarmAt = pref("alarmAt", -1)             // minutes after midnight, -1 off
     // Lyrics
-    val lyricsSources = pref("lyricsSources", "better,lrclib,netease,ytm")
     val lyricsSize = pref("lyricsSize", 30f)
     val lyricsStretch = pref("lyricsStretch", true)
     val romanize = pref("romanize", 0)            // 0 off, 1 under the line, 2 instead

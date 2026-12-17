@@ -189,7 +189,7 @@ fun SongListScreen(kind: SongListKind, bottomPad: Dp, currentId: String?, onBack
     val favorites by LocalStore.favorites.collectAsState()
     val cached = rememberCached()
     val downloads by com.ykwim.playback.Downloads.done.collectAsState()
-    val liked by produceState<List<Song>?>(null, kind) { if (kind == SongListKind.Liked) value = runCatching { com.ykwim.data.InnerTube.likedSongs() }.getOrDefault(emptyList()) }
+    val liked by produceState<List<Song>?>(null, kind) { if (kind == SongListKind.Liked) value = runCatching { com.ykwim.data.Repo.likedSongs() }.getOrDefault(emptyList()) }
     val songs = when (kind) { SongListKind.Favorites -> favorites; SongListKind.Cached -> cached; SongListKind.Downloads -> downloads; SongListKind.Liked -> liked.orEmpty() }
     LazyColumn(
         Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.statusBars),
@@ -230,7 +230,7 @@ fun SongListScreen(kind: SongListKind, bottomPad: Dp, currentId: String?, onBack
 @Composable
 fun PlaylistsScreen(bottomPad: Dp, onBack: () -> Unit, onOpen: (com.ykwim.data.Album) -> Unit) {
     val c = Yk.colors
-    val lists by produceState<Result<List<com.ykwim.data.Album>>?>(null) { value = runCatching { com.ykwim.data.InnerTube.libraryPlaylists() } }
+    val lists by produceState<Result<List<com.ykwim.data.Album>>?>(null) { value = runCatching { com.ykwim.data.Repo.libraryPlaylists() } }
     LazyColumn(
         Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.statusBars),
         contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = bottomPad),

@@ -11,9 +11,12 @@ data class HostState(
     val order: List<String> = emptyList(),
     val enabled: Map<String, Boolean> = emptyMap(),
     val settings: Map<String, Map<String, String>> = emptyMap(),
-    val catalogs: List<String> = listOf(Installer.DEFAULT_CATALOG),
-    /** Bundled plugins already offered once (so uninstalling one sticks). */
-    val bundled: Map<String, String> = emptyMap(),
+    /** Plugin repositories (catalog index.json URLs). Empty until the first-run setup picks one. */
+    val catalogs: List<String> = emptyList(),
+    /** Per-capability order (meofishes' Plugin priority): capability key → plugin ids. */
+    val capOrder: Map<String, List<String>> = emptyMap(),
+    /** The xtm icon pack in use, or "". */
+    val iconPack: String = "",
 )
 
 internal class StateFile(dir: File) {
