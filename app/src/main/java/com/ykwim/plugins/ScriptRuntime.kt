@@ -79,6 +79,7 @@ internal class ScriptRuntime(p: Plugin) : Runtime(p) {
             return Cap.entries.filter { it.key in names }.toSet()
         }
 
+        private val constDecl = Regex("""(?<![\w$.'"])const\s+(?=[\w$\[{])""")
         private fun str(a: Array<out Any?>, i: Int): String = if (i < a.size) Context.toString(a[i]) else ""
     }
 
@@ -178,7 +179,8 @@ internal class ScriptRuntime(p: Plugin) : Runtime(p) {
     private fun compile(cx: Context, sc: Scriptable, key: String): Any {
         val base = key.substringBefore('|'); val rel = key.substringAfter('|')
         val root = if (base.startsWith("dep:")) Plugins.find(base.removePrefix("dep:"))!!.dir else p.dir
-        val src = File(root, rel).readText()
+        // Rhino scopes `const` to the function (and rejects `for (const x of …)`); `let` is block-scoped there.
+        val src = constDecl.replace(File(root, rel).readText(), "let ")
         return cx.evaluateString(sc, "(function (exports, require, module) {" + src + "\n})", "${p.id}/$rel".removePrefix("${p.id}/dep:"), 1, null)
     }
 

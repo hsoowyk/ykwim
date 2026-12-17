@@ -69,6 +69,13 @@ object YkIcons {
     val check = icon("M5 12.5l4.5 4.5L19 7.5", width = 2.6f)
     val plus = icon("M12 5v14M5 12h14")
     val minus = icon("M5 12h14")
+    // plugins
+    val plugin = icon("M9 3v5M15 3v5", "M6 8h12v3a6 6 0 0 1-12 0z", "M12 17v4")
+    val link = icon("M10 14a4.5 4.5 0 0 0 6.4 0l3-3a4.5 4.5 0 0 0-6.4-6.4l-1 1", "M14 10a4.5 4.5 0 0 0-6.4 0l-3 3a4.5 4.5 0 0 0 6.4 6.4l1-1")
+    val file = icon("M6 3.5h8l4.5 4.5v12.5H6z", "M14 3.5V8h4.5")
+    val trash = icon("M4.5 7h15", "M9.5 7V4.5h5V7", "M6.5 7l1 13h9l1-13", "M10.5 11v5.5M13.5 11v5.5")
+    val log = icon("M5 4.5h14v15H5z", "M8.5 9h7M8.5 12h7M8.5 15h4")
+    val store = icon("M4 9.5l1.5-5h13l1.5 5", "M4 9.5h16v1a2.7 2.7 0 0 1-5.3 0 2.7 2.7 0 0 1-5.4 0 2.7 2.7 0 0 1-5.3 0z", "M5.5 13v6.5h13V13")
 }
 
 @Composable

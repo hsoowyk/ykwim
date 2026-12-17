@@ -92,6 +92,7 @@ object Plugins {
         val keep = found.associateBy { it.id }
         byId.keys.filter { it !in keep }.forEach { byId.remove(it)?.close() }
         keep.forEach { (id, p) -> if (byId[id]?.manifest != p.manifest) { byId.remove(id)?.close(); byId[id] = p } }
+        byId.values.forEach { it.allowed } // scan script exports here, off the main thread
         publish()
     }
 
@@ -134,9 +135,7 @@ object Plugins {
     suspend fun lyrics(key: String, song: Song): LyricsDoc? {
         if (!awaitReady()) return null
         val p = byId[key.removePrefix("p:")]?.takeIf { isEnabled(it.id) && it.can(Cap.LYRICS) } ?: return null
-        val doc = guarded(p, "lyrics") { rt, d -> rt.lyrics(query(song), d) }
-        if (doc != null) emit("lyrics.found", mapOf("track" to song, "provider" to p.id, "sync" to doc.rank))
-        return doc
+        return guarded(p, "lyrics") { rt, d -> rt.lyrics(query(song), d) }
     }
 
     /** Lyric plugins for the lyrics-source settings: key → display name. */
@@ -311,13 +310,15 @@ object Plugins {
     /** Install through [how] on a background thread; returns the manifest or the error message. */
     suspend fun install(how: () -> Manifest): Result<Manifest> {
         awaitReady()
-        return runCatching { runInterruptible(Dispatchers.IO) { how() } }
-            .onSuccess { m ->
-                stateFile.update { s -> s.copy(enabled = s.enabled + (m.id to (m.unsupported == null && (s.enabled[m.id] ?: true)))) }
-                reload(); changed(m.id)
-                byId[m.id]?.log?.add('I', "Installed ${m.name} ${m.version}")
+        return runCatching {
+            runInterruptible(Dispatchers.IO) {
+                how().also { m ->
+                    stateFile.update { s -> s.copy(enabled = s.enabled + (m.id to (m.unsupported == null && (s.enabled[m.id] ?: true)))) }
+                    reload(); changed(m.id)
+                    byId[m.id]?.log?.add('I', "Installed ${m.name} ${m.version}")
+                }
             }
-            .onFailure { com.ykwim.util.Log.w("plugin", "Install failed", it) }
+        }.onFailure { com.ykwim.util.Log.w("plugin", "Install failed", it) }
     }
 
     suspend fun catalog(url: String): Result<Pair<String, List<CatalogEntry>>> =
