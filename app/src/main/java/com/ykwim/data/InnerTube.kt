@@ -52,6 +52,15 @@ object InnerTube {
         }
     }
 
+    /** visitorData for other InnerTube clients (stream fallbacks). */
+    fun visitor(): String? { bootstrap(); return visitorData }
+    fun authHeader(cookie: String, origin: String): String? {
+        val sapisid = Regex("""(?:^|;\s*)(?:__Secure-3PAPISID|SAPISID)=([^;]+)""").find(cookie)?.groupValues?.get(1) ?: return null
+        val ts = System.currentTimeMillis() / 1000
+        val sha = MessageDigest.getInstance("SHA-1").digest("$ts $sapisid $origin".toByteArray()).joinToString("") { "%02x".format(it) }
+        return "SAPISIDHASH ${ts}_$sha"
+    }
+
     private fun sapisidHash(cookie: String): String? {
         val sapisid = Regex("""(?:^|;\s*)(?:__Secure-3PAPISID|SAPISID)=([^;]+)""").find(cookie)?.groupValues?.get(1) ?: return null
         val ts = System.currentTimeMillis() / 1000

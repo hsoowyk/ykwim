@@ -24,8 +24,8 @@ import java.util.concurrent.ConcurrentHashMap
 object Repo {
     private val yt get() = ServiceList.YouTube
 
-    private class Resolved(val url: String, val related: List<Song>, val expiresAt: Long)
-    private val resolved = ConcurrentHashMap<String, Resolved>()
+    private val resolved = ConcurrentHashMap<String, Streams.Stream>()
+    private val relatedCache = ConcurrentHashMap<String, List<Song>>()
 
     suspend fun suggestions(query: String): List<String> = withContext(Dispatchers.IO) {
         runCatching { yt.suggestionExtractor.suggestionList(query).take(6) }.getOrDefault(emptyList())
@@ -62,25 +62,40 @@ object Repo {
         )
     }
 
-    /** Called from the player's loading thread: returns a playable audio URL for a video id. */
-    fun resolveBlocking(id: String): String {
-        if (id.startsWith("p:")) return kotlinx.coroutines.runBlocking { com.ykwim.plugins.Plugins.resolve(id) } ?: error("plugin could not resolve $id")
-        resolved[id]?.takeIf { it.expiresAt > System.currentTimeMillis() }?.let { return it.url }
-        val info = com.ykwim.util.Log.timed("stream", "Resolve $id") { StreamInfo.getInfo(yt, "https://www.youtube.com/watch?v=$id") }
+    /** Called from the player's loading thread: a playable audio stream for a video id, with fallbacks. */
+    fun resolveStream(id: String): Streams.Stream {
+        if (id.startsWith("p:")) {
+            val url = kotlinx.coroutines.runBlocking { com.ykwim.plugins.Plugins.resolve(id) } ?: error("plugin could not resolve $id")
+            return Streams.Stream(url, "plugin", null, System.currentTimeMillis() + 3_600_000)
+        }
+        resolved[id]?.takeIf { it.expiresAt > System.currentTimeMillis() }?.let { return it }
+        val s = com.ykwim.util.Log.timed("stream", "Resolve $id") { Streams.resolve(id) { newpipe(id) } }
+        resolved[id] = s
+        return s
+    }
+
+    fun resolveBlocking(id: String): String = resolveStream(id).url
+
+    /** Which source the current URL for [id] came from (for retry-with-next-source). */
+    fun sourceOf(id: String): String? = resolved[id]?.source
+    fun invalidate(id: String) { resolved.remove(id) }
+
+    private fun newpipe(id: String): Streams.Stream? {
+        val info = StreamInfo.getInfo(yt, "https://www.youtube.com/watch?v=$id")
+        relatedCache[id] = info.relatedItems.filterIsInstance<StreamInfoItem>().map { it.toSong() }
         val best = pickAudio(info.audioStreams) ?: run {
-            com.ykwim.util.Log.e("stream", "No playable audio for $id (${info.audioStreams.size} audio streams, ${info.name})")
-            error("No playable audio for $id")
+            com.ykwim.util.Log.w("stream", "NewPipe: no progressive audio for $id (${info.audioStreams.size} audio streams, ${info.name})")
+            return null
         }
         com.ykwim.util.Log.i("stream", "$id → ${best.format?.name ?: "?"} ${best.averageBitrate} kbps · ${info.name}")
-        val related = info.relatedItems.filterIsInstance<StreamInfoItem>().map { it.toSong() }
-        resolved[id] = Resolved(best.content, related, System.currentTimeMillis() + 4 * 60 * 60 * 1000L)
-        return best.content
+        return Streams.Stream(best.content, "newpipe", null, System.currentTimeMillis() + 4 * 60 * 60 * 1000L)
     }
 
     suspend fun related(id: String): List<Song> = withContext(Dispatchers.IO) {
-        resolved[id]?.related ?: runCatching {
-            resolveBlocking(id)
-            resolved[id]?.related.orEmpty()
+        relatedCache[id] ?: runCatching {
+            // Related songs come from NewPipe's watch page, even if the audio came from elsewhere.
+            StreamInfo.getInfo(yt, "https://www.youtube.com/watch?v=$id").relatedItems
+                .filterIsInstance<StreamInfoItem>().map { it.toSong() }.also { relatedCache[id] = it }
         }.getOrDefault(emptyList())
     }
 

@@ -48,8 +48,8 @@ object PlayerConnection {
                 override fun onEvents(player: Player, events: Player.Events) = refresh()
                 override fun onPlayerError(error: PlaybackException) {
                     com.ykwim.util.Log.e("play", "Playback failed on ${c.currentMediaItem?.mediaId} (${c.currentMediaItem?.mediaMetadata?.title}): ${error.errorCodeName}", error)
-                    _ui.value = _ui.value.copy(error = "Couldn't play this one. Skipping…")
-                    if (c.hasNextMediaItem()) { c.seekToNextMediaItem(); c.prepare(); c.play() }
+                    // The service retries with other sources and skips only if all fail.
+                    _ui.value = _ui.value.copy(error = "Hiccup with this one — trying another way…")
                 }
             })
             refresh()

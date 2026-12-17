@@ -70,8 +70,11 @@ object AudioCache {
     /** Network → stream cache, resolving ykwim://song/<id> to a real audio URL. */
     fun streamFactory(context: Context): CacheDataSource.Factory {
         val upstream = ResolvingDataSource.Factory(OkHttpDataSource.Factory(Http.client)) { spec ->
-            if (spec.uri.scheme == "ykwim") spec.withUri(Uri.parse(Repo.resolveBlocking(spec.uri.lastPathSegment!!)))
-            else spec
+            if (spec.uri.scheme == "ykwim") {
+                val s = Repo.resolveStream(spec.uri.lastPathSegment!!)
+                // Android/iOS client URLs expect the same User-Agent that asked for them.
+                spec.withUri(Uri.parse(s.url)).let { d -> s.userAgent?.let { d.withAdditionalHeaders(mapOf("User-Agent" to it)) } ?: d }
+            } else spec
         }
         return CacheDataSource.Factory()
             .setCache(get(context))
@@ -146,7 +149,28 @@ class PlaybackService : MediaSessionService() {
                 }
             }
             override fun onPlayerError(error: androidx.media3.common.PlaybackException) {
-                com.ykwim.util.Log.e("play", "Player error ${error.errorCodeName} on ${player.currentMediaItem?.mediaId}", error)
+                val item = player.currentMediaItem
+                val id = item?.mediaId
+                com.ykwim.util.Log.e("play", "Player error ${error.errorCodeName} on $id (${item?.mediaMetadata?.title})", error)
+                if (id == null) return
+                // Stream broke (expired URL, 403, network): retry the same spot with the next source.
+                val src = Repo.sourceOf(id)
+                val io = error.errorCode in 2000..2999
+                if (io && src != null && src != "plugin") {
+                    com.ykwim.data.Streams.markFailed(id, src)
+                    Repo.invalidate(id)
+                    if (!com.ykwim.data.Streams.exhausted(id) && retries++ < 4) {
+                        val pos = player.currentPosition
+                        com.ykwim.util.Log.i("play", "Retrying $id at ${pos / 1000}s with another source")
+                        player.seekTo(player.currentMediaItemIndex, pos); player.prepare(); player.play()
+                        return
+                    }
+                }
+                // Nothing worked: move on.
+                retries = 0
+                com.ykwim.data.Streams.reset(id)
+                com.ykwim.util.Log.w("play", "Giving up on $id, skipping")
+                if (player.hasNextMediaItem()) { player.seekToNextMediaItem(); player.prepare(); player.play() }
             }
             override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
                 // Close out the song that just stopped being current.
@@ -154,7 +178,7 @@ class PlaybackService : MediaSessionService() {
                     com.ykwim.plugins.Plugins.emit("track.end", mapOf("track" to prev.toSong(), "positionMs" to listenedMs))
                     if (!Prefs.privateSession.value) com.ykwim.data.Brain.record(prev.toSong(), listenedMs, lastDurationMs, userSkip && reason == Player.MEDIA_ITEM_TRANSITION_REASON_SEEK)
                 }
-                lastItem = mediaItem; listenedMs = 0; userSkip = false
+                lastItem = mediaItem; listenedMs = 0; userSkip = false; retries = 0
                 lastDurationMs = mediaItem?.mediaMetadata?.extras?.getLong("dur")?.times(1000) ?: 0
                 if (reason == Player.MEDIA_ITEM_TRANSITION_REASON_REPEAT && RepeatN.left.value > 0) {
                     RepeatN.left.value -= 1
@@ -270,6 +294,7 @@ class PlaybackService : MediaSessionService() {
     @Volatile private var listenedMs = 0L
     private var lastDurationMs = 0L
     private var userSkip = false
+    private var retries = 0
 
     /** Per-song memory: speed, pitch and "start at" follow the song; otherwise global settings. */
     private fun applySongSettings(player: ExoPlayer, id: String, seek: Boolean = true) {
