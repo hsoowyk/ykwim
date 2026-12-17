@@ -76,12 +76,13 @@ sealed interface Page {
 fun AppRoot() {
     val c = Yk.colors
     val ui by PlayerConnection.ui.collectAsState()
-    val motion = rememberMotion(ui.playing)
     var tab by rememberSaveable { mutableStateOf(Tab.Home) }
     val stack = remember { mutableStateListOf<Page>() }
     var playerOpen by rememberSaveable { mutableStateOf(false) }
     var queueOpen by rememberSaveable { mutableStateOf(false) }
     var lyricsOpen by rememberSaveable { mutableStateOf(false) }
+    // The music clock only ticks while a screen that draws with it is open.
+    val motion = rememberMotion(ui.playing, visible = playerOpen || lyricsOpen)
     var moreOpen by rememberSaveable { mutableStateOf(false) }
     LaunchedEffect(ui.current?.id) { com.ykwim.lyrics.Lyrics.load(ui.current) }
     val ctx = LocalContext.current

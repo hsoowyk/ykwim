@@ -38,6 +38,7 @@ object PlayerConnection {
             c.addListener(object : Player.Listener {
                 override fun onEvents(player: Player, events: Player.Events) = refresh()
                 override fun onPlayerError(error: PlaybackException) {
+                    com.ykwim.util.Log.e("play", "Playback failed on ${c.currentMediaItem?.mediaId} (${c.currentMediaItem?.mediaMetadata?.title}): ${error.errorCodeName}", error)
                     _ui.value = _ui.value.copy(error = "Couldn't play this one. Skipping…")
                     if (c.hasNextMediaItem()) { c.seekToNextMediaItem(); c.prepare(); c.play() }
                 }
@@ -68,6 +69,7 @@ object PlayerConnection {
     }
 
     val positionMs: Long get() = controller?.currentPosition ?: 0
+    val isPlaying: Boolean get() = controller?.isPlaying == true
 
     fun play(songs: List<Song>, start: Int = 0) {
         val c = controller ?: return

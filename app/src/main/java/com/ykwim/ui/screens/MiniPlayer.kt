@@ -25,7 +25,6 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
@@ -91,7 +90,7 @@ fun MiniPlayer(ui: PlayerUi, onOpen: () -> Unit, modifier: Modifier = Modifier) 
                 Spacer(Modifier.width(10.dp))
                 Box(Modifier.weight(1f).height(72.dp).clip(RoundedCornerShape(12.dp)).background(c.surfaceHigh)) {
                     if (song.thumb.isNotBlank()) {
-                        AsyncImage(song.thumb, null, contentScale = ContentScale.Crop, modifier = Modifier.matchParentSize().blur(20.dp).graphicsLayer { alpha = 0.7f })
+                        com.ykwim.ui.components.BlurImage(song.thumb, Modifier.matchParentSize(), alpha = 0.7f)
                     }
                     Box(Modifier.matchParentSize().background(c.bg.copy(alpha = 0.35f)))
                     Txt(

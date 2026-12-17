@@ -30,12 +30,22 @@ object Normalizer : BaseAudioProcessor() {
         val out = replaceOutputBuffer(size)
         val enabled = Prefs.normalize.value
         val src = inputBuffer.order(ByteOrder.nativeOrder())
+        if (!enabled && gain > 0.999f && gain < 1.001f) {
+            // Off and settled: straight copy, no per-sample math.
+            out.put(src); out.flip(); return
+        }
+        // Gain is recomputed once per block of 256 samples; the smoothing per sample is cheap.
+        var want = 1f
+        var n = 0
         while (src.remaining() >= 2) {
             val s = src.short / 32768f
             // ~3 s window at 48 kHz stereo.
             meanSquare += (s * s - meanSquare) * 0.000007f
-            val rms = sqrt(meanSquare).coerceAtLeast(1e-4f)
-            val want = if (enabled) (TARGET / rms).coerceIn(MIN_GAIN, MAX_GAIN) else 1f
+            if (n and 255 == 0) {
+                val rms = sqrt(meanSquare).coerceAtLeast(1e-4f)
+                want = if (enabled) (TARGET / rms).coerceIn(MIN_GAIN, MAX_GAIN) else 1f
+            }
+            n++
             gain += (want - gain) * 0.00002f
             var y = s * gain
             if (y > 0.9f) y = 0.9f + (y - 0.9f) / (1f + (y - 0.9f) * 10f)

@@ -1,13 +1,16 @@
 package com.ykwim.ui.components
 
 import android.view.HapticFeedbackConstants
+import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.interaction.collectIsPressedAsState
+import androidx.compose.foundation.interaction.PressInteraction
+import androidx.compose.runtime.LaunchedEffect
+import kotlinx.coroutines.launch
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -25,7 +28,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.composed
-import androidx.compose.ui.draw.blur
+import androidx.compose.ui.graphics.FilterQuality
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -42,6 +45,9 @@ import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil3.compose.AsyncImage
+import coil3.compose.LocalPlatformContext
+import coil3.request.ImageRequest
+import coil3.size.Precision
 import com.ykwim.data.Song
 import com.ykwim.ui.theme.Nunito
 import com.ykwim.ui.theme.Shapes
@@ -50,15 +56,17 @@ import com.ykwim.ui.theme.Yk
 /** Squishy press: the element shrinks with a springy overshoot and gives a tiny haptic tick. */
 fun Modifier.press(enabled: Boolean = true, scaleTo: Float = 0.92f, onClick: () -> Unit): Modifier = composed {
     val source = remember { MutableInteractionSource() }
-    val pressed by source.collectIsPressedAsState()
-    val scale by animateFloatAsState(
-        if (pressed) scaleTo else 1f,
-        spring(dampingRatio = 0.42f, stiffness = Spring.StiffnessMediumLow),
-        label = "press",
-    )
+    val scale = remember { Animatable(1f) }
     val view = LocalView.current
+    // Collect interactions directly: no recomposition on press, only the layer redraws.
+    LaunchedEffect(source, scaleTo) {
+        source.interactions.collect { i ->
+            val to = when (i) { is PressInteraction.Press -> scaleTo; else -> 1f }
+            launch { scale.animateTo(to, spring(dampingRatio = 0.42f, stiffness = Spring.StiffnessMediumLow)) }
+        }
+    }
     this
-        .graphicsLayer { scaleX = scale; scaleY = scale }
+        .graphicsLayer { val v = scale.value; scaleX = v; scaleY = v }
         .clickable(source, indication = null, enabled = enabled) {
             if (com.ykwim.data.Prefs.haptics.value) view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
             Sounds.tick()
@@ -99,6 +107,19 @@ fun SectionTitle(text: String, modifier: Modifier = Modifier) {
     Txt(text, size = 19.sp, weight = FontWeight.Black, modifier = modifier.padding(horizontal = 20.dp))
 }
 
+/**
+ * "Blur" for free: decode the picture at a few pixels and let the GPU stretch it with
+ * bilinear filtering. No RenderEffect, no offscreen pass, and the bitmap is ~2 KB.
+ */
+@Composable
+fun BlurImage(url: String, modifier: Modifier = Modifier, alpha: Float = 1f, px: Int = 20) {
+    val ctx = LocalPlatformContext.current
+    val req = remember(url, px) {
+        ImageRequest.Builder(ctx).data(url).size(px).precision(Precision.EXACT).memoryCacheKey("$url#blur$px").build()
+    }
+    AsyncImage(req, null, modifier, contentScale = ContentScale.Crop, alpha = alpha, filterQuality = FilterQuality.Low)
+}
+
 /** A song shown as a banner: blurred cover glow behind, round cover, title and artist. */
 @Composable
 fun SongBanner(song: Song, onClick: () -> Unit, modifier: Modifier = Modifier, highlight: Boolean = false, trailing: @Composable () -> Unit = {}) {
@@ -111,12 +132,7 @@ fun SongBanner(song: Song, onClick: () -> Unit, modifier: Modifier = Modifier, h
             .background(c.surface)
             .press(scaleTo = 0.96f, onClick = onClick)
     ) {
-        if (song.thumb.isNotBlank()) {
-            AsyncImage(
-                model = song.thumb, contentDescription = null, contentScale = ContentScale.Crop,
-                modifier = Modifier.matchParentSize().graphicsLayer { scaleX = 1.5f; scaleY = 1.5f }.blur(24.dp).graphicsLayer { alpha = if (highlight) 0.75f else 0.5f },
-            )
-        }
+        if (song.thumb.isNotBlank()) BlurImage(song.thumb, Modifier.matchParentSize(), alpha = if (highlight) 0.75f else 0.5f)
         Box(Modifier.matchParentSize().background(Brush.horizontalGradient(listOf(c.bg.copy(alpha = .3f), c.bg.copy(alpha = .82f)))))
         Row(Modifier.matchParentSize().padding(start = 10.dp, end = 6.dp), verticalAlignment = Alignment.CenterVertically) {
             Cover(song.thumb, Shapes.song, 48.dp)

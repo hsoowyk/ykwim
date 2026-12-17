@@ -18,6 +18,7 @@ import java.util.Locale
 class App : Application(), SingletonImageLoader.Factory {
     override fun onCreate() {
         super.onCreate()
+        com.ykwim.util.Log.init(this)
         Prefs.init(this)
         com.ykwim.data.Account.init(this)
         LocalStore.init(this)

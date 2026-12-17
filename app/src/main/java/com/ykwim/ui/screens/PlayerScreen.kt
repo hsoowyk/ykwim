@@ -38,7 +38,6 @@ import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.runtime.withFrameMillis
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -126,26 +125,29 @@ private fun ControlsPanel(ui: PlayerUi, motion: Motion, glow: Color, onOpenMore:
     val song = ui.current ?: return
     val durMs = ui.durationMs.coerceAtLeast(1)
 
-    var position by remember { mutableLongStateOf(0L) }
+    // Position sampled 4x a second: enough for the clock text and to wake the canvas when
+    // seeking while paused. The bar itself reads the live position in the draw phase.
+    val clock = com.ykwim.ui.components.rememberClock(periodMs = 250)
     var scrubbing by remember { mutableStateOf(false) }
     var scrubFrac by remember { mutableFloatStateOf(0f) }
     var lastTouch by remember { mutableLongStateOf(System.currentTimeMillis()) }
-    var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
+    var showLabels by remember { mutableStateOf(true) }
     var menuOpen by remember { mutableStateOf(false) }
     var widthPx by remember { mutableFloatStateOf(1f) }
     val favorites by LocalStore.favorites.collectAsState()
     val liked = favorites.any { it.id == song.id }
 
-    LaunchedEffect(Unit) {
-        while (true) withFrameMillis {
-            position = PlayerConnection.positionMs
-            now = System.currentTimeMillis()
-        }
-    }
     fun touch() { lastTouch = System.currentTimeMillis() }
-    val showLabels = scrubbing || now - lastTouch < com.ykwim.data.Prefs.labelsHideSec.value * 1000
-    val labelAlpha by animateFloatAsState(if (showLabels) 1f else 0f, tween(500), label = "labels")
-    val frac = if (scrubbing) scrubFrac else (position.toFloat() / durMs).coerceIn(0f, 1f)
+    LaunchedEffect(lastTouch, scrubbing) {
+        showLabels = true
+        if (!scrubbing) { kotlinx.coroutines.delay((com.ykwim.data.Prefs.labelsHideSec.value * 1000).toLong()); showLabels = false }
+    }
+    val labelAlpha = animateFloatAsState(if (showLabels) 1f else 0f, tween(500), label = "labels")
+    /** Draw-phase only: never call from composition. */
+    fun frac(): Float {
+        clock.ms // subscribe so a paused seek still redraws
+        return if (scrubbing) scrubFrac else (PlayerConnection.positionMs.toFloat() / durMs).coerceIn(0f, 1f)
+    }
 
     Box(Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
         Column(
@@ -176,16 +178,18 @@ private fun ControlsPanel(ui: PlayerUi, motion: Motion, glow: Color, onOpenMore:
                     }
             ) {
                 SnakeWaves(
-                    motion, progress = { frac },
+                    motion, progress = { frac() },
                     played = listOf(c.accent, c.accent2, c.text),
                     rest = c.text.copy(alpha = 0.3f),
                     modifier = Modifier.fillMaxSize(),
                 )
-                TimeLabel(position.div(1000).formatTime(), labelAlpha, Modifier.align(Alignment.CenterStart).padding(start = 12.dp))
-                TimeLabel((ui.durationMs / 1000).formatTime(), labelAlpha, Modifier.align(Alignment.CenterEnd).padding(end = 12.dp))
-                val pinAlpha by animateFloatAsState(if (scrubbing) 1f else 0f, tween(if (scrubbing) 140 else 600), label = "pin")
+                ElapsedLabel(clock, { if (scrubbing) (scrubFrac * durMs).toLong() else null }, { labelAlpha.value }, Modifier.align(Alignment.CenterStart).padding(start = 12.dp))
+                TimeLabel((ui.durationMs / 1000).formatTime(), { labelAlpha.value }, Modifier.align(Alignment.CenterEnd).padding(end = 12.dp))
+                val pinAnim = animateFloatAsState(if (scrubbing) 1f else 0f, tween(if (scrubbing) 140 else 600), label = "pin")
                 Canvas(Modifier.fillMaxSize()) {
-                    val x = frac * size.width
+                    motion.phase // follow the waves while playing
+                    val pinAlpha = pinAnim.value
+                    val x = frac() * size.width
                     // Always on: a barely-there glow that marks where the song is.
                     val r = 34.dp.toPx()
                     drawCircle(
@@ -277,7 +281,7 @@ private fun ControlsPanel(ui: PlayerUi, motion: Motion, glow: Color, onOpenMore:
         if (scrubbing) {
             Box(
                 Modifier
-                    .offset { IntOffset((16.dp.toPx() + frac * widthPx - 26.dp.toPx()).roundToInt(), (-40).dp.roundToPx()) }
+                    .offset { IntOffset((16.dp.toPx() + scrubFrac * widthPx - 26.dp.toPx()).roundToInt(), (-40).dp.roundToPx()) }
                     .clip(RoundedCornerShape(10.dp)).background(c.text).padding(horizontal = 10.dp, vertical = 3.dp)
             ) { Txt((scrubFrac * durMs / 1000).toLong().formatTime(), size = 20.sp, weight = FontWeight.SemiBold, color = c.bg, family = Condensed) }
         }
@@ -285,9 +289,16 @@ private fun ControlsPanel(ui: PlayerUi, motion: Motion, glow: Color, onOpenMore:
 }
 
 @Composable
-private fun TimeLabel(text: String, alpha: Float, modifier: Modifier) {
+private fun ElapsedLabel(clock: com.ykwim.ui.components.PositionClock, override: () -> Long?, alpha: () -> Float, modifier: Modifier) {
+    // Recomposes once per second of music, not per sample.
+    val sec by remember { androidx.compose.runtime.derivedStateOf { (override() ?: clock.ms) / 1000 } }
+    TimeLabel(sec.formatTime(), alpha, modifier)
+}
+
+@Composable
+private fun TimeLabel(text: String, alpha: () -> Float, modifier: Modifier) {
     val c = Yk.colors
-    Box(modifier.graphicsLayer { this.alpha = alpha }.clip(RoundedCornerShape(8.dp)).background(c.surface.copy(alpha = 0.9f)).padding(horizontal = 6.dp)) {
+    Box(modifier.graphicsLayer { this.alpha = alpha() }.clip(RoundedCornerShape(8.dp)).background(c.surface.copy(alpha = 0.9f)).padding(horizontal = 6.dp)) {
         Txt(text, size = 18.sp, weight = FontWeight.SemiBold, family = Condensed)
     }
 }

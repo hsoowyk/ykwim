@@ -32,7 +32,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.Brush
@@ -69,10 +68,10 @@ fun ArtistScreen(artist: Artist, bottomPad: Dp, onBack: () -> Unit, onOpenAlbum:
         item {
             Box(Modifier.fillMaxWidth().height(300.dp)) {
                 val banner = p?.banner?.ifBlank { null } ?: p?.avatar ?: artist.thumb
-                if (banner.isNotBlank()) AsyncImage(
-                    banner, null, contentScale = ContentScale.Crop,
-                    modifier = Modifier.fillMaxWidth().height(220.dp).let { if (p?.banner.isNullOrBlank()) it.blur(40.dp) else it },
-                )
+                if (banner.isNotBlank()) {
+                    if (p?.banner.isNullOrBlank()) com.ykwim.ui.components.BlurImage(banner, Modifier.fillMaxWidth().height(220.dp), px = 14)
+                    else AsyncImage(banner, null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxWidth().height(220.dp))
+                }
                 Box(Modifier.fillMaxWidth().height(220.dp).background(Brush.verticalGradient(listOf(c.bg.copy(alpha = 0.2f), c.bg.copy(alpha = 0.1f), c.bg))))
                 Box(Modifier.windowInsetsPadding(WindowInsets.statusBars).padding(8.dp).size(44.dp).clip(CircleShape).background(c.bg.copy(alpha = 0.5f)).press(onClick = onBack), contentAlignment = Alignment.Center) {
                     Icon(YkIcons.back, c.text, contentDescription = "Back")

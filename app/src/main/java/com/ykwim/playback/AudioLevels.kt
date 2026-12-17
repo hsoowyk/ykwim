@@ -20,6 +20,8 @@ import kotlin.math.sqrt
 object AudioLevels : BaseAudioProcessor() {
     @Volatile var bass = 0f; private set
     @Volatile var treble = 0f; private set
+    /** Set by the UI clock: when nothing on screen reacts to the music, skip the analysis. */
+    @Volatile var wanted = false
 
     private var channels = 2
     private var aLow = 0f
@@ -42,6 +44,7 @@ object AudioLevels : BaseAudioProcessor() {
         val remaining = inputBuffer.remaining()
         if (remaining == 0) return
         val out = replaceOutputBuffer(remaining)
+        if (!wanted) { out.put(inputBuffer); out.flip(); return }
         val shorts = inputBuffer.duplicate().order(ByteOrder.LITTLE_ENDIAN).asShortBuffer()
         var bassSum = 0f
         var trebleSum = 0f

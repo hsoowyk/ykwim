@@ -1,0 +1,12 @@
+# Ahead-of-time compile hints read by profileinstaller: the app's own code, Compose runtime,
+# UI, foundation and the player stack are compiled on install instead of interpreted at first
+# use, which removes most first-scroll and first-open jank.
+HSPLcom/ykwim/**->**(**)**
+Lcom/ykwim/**;
+HSPLandroidx/compose/runtime/**->**(**)**
+HSPLandroidx/compose/ui/**->**(**)**
+HSPLandroidx/compose/foundation/**->**(**)**
+HSPLandroidx/compose/animation/**->**(**)**
+HSPLandroidx/media3/session/**->**(**)**
+HSPLandroidx/media3/exoplayer/**->**(**)**
+HSPLcoil3/**->**(**)**

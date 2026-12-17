@@ -115,8 +115,26 @@ class PlaybackService : MediaSessionService() {
             .build()
 
         player.addListener(object : Player.Listener {
+            private var bufferingSince = 0L
+            override fun onPlaybackStateChanged(state: Int) {
+                val now = System.currentTimeMillis()
+                when (state) {
+                    Player.STATE_BUFFERING -> bufferingSince = now
+                    Player.STATE_READY -> if (bufferingSince > 0) {
+                        val ms = now - bufferingSince
+                        if (ms > 2500) com.ykwim.util.Log.w("play", "Stalled ${ms} ms buffering ${player.currentMediaItem?.mediaId} at ${player.currentPosition / 1000}s")
+                        else com.ykwim.util.Log.d("play", "Ready after ${ms} ms")
+                        bufferingSince = 0
+                    }
+                    Player.STATE_ENDED -> com.ykwim.util.Log.i("play", "Queue ended")
+                }
+            }
+            override fun onPlayerError(error: androidx.media3.common.PlaybackException) {
+                com.ykwim.util.Log.e("play", "Player error ${error.errorCodeName} on ${player.currentMediaItem?.mediaId}", error)
+            }
             override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
                 mediaItem ?: return
+                com.ykwim.util.Log.i("play", "▶ ${mediaItem.mediaMetadata.title} — ${mediaItem.mediaMetadata.artist} [${mediaItem.mediaId}] (${listOf("repeat", "auto", "seek", "playlist")[reason.coerceIn(0, 3)]})")
                 if (!Prefs.privateSession.value) LocalStore.addToHistory(mediaItem.toSong())
                 if (Prefs.autoRadio.value && player.mediaItemCount - player.currentMediaItemIndex <= 2) extendRadio(player, mediaItem.mediaId)
                 if (reason == Player.MEDIA_ITEM_TRANSITION_REASON_AUTO && SleepTimer.endOfTrack.value) {

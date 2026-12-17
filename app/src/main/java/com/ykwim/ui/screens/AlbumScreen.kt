@@ -28,7 +28,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.Brush
@@ -65,7 +64,7 @@ fun AlbumScreen(album: Album, bottomPad: Dp, currentId: String?, onBack: () -> U
 
     Box(Modifier.fillMaxSize()) {
         if (thumb.isNotBlank()) {
-            AsyncImage(thumb, null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxWidth().height(380.dp).blur(60.dp).graphicsLayer { alpha = 0.5f })
+            com.ykwim.ui.components.BlurImage(thumb, Modifier.fillMaxWidth().height(380.dp), alpha = 0.5f, px = 12)
             Box(Modifier.fillMaxWidth().height(380.dp).background(Brush.verticalGradient(listOf(c.bg.copy(alpha = 0f), c.bg))))
         }
         LazyColumn(

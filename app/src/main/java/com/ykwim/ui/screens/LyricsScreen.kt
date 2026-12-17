@@ -37,7 +37,10 @@ import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
-import androidx.compose.runtime.withFrameMillis
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.graphics.drawscope.clipRect
+import com.ykwim.ui.components.rememberClock
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -81,20 +84,14 @@ fun LyricsDoc.lineAt(pos: Long): Int {
 }
 
 @Composable
-fun rememberPosition(): Long {
-    var pos by remember { mutableLongStateOf(PlayerConnection.positionMs) }
-    LaunchedEffect(Unit) { while (true) withFrameMillis { pos = PlayerConnection.positionMs } }
-    return pos
-}
-
-@Composable
 fun LyricsScreen(ui: PlayerUi, motion: Motion, onClose: () -> Unit) {
     val c = Yk.colors
     val song = ui.current ?: return
     val tint by rememberCoverTint(song.thumb)
     val state by Lyrics.state.collectAsState()
     val offset by Lyrics.offset.collectAsState()
-    val pos = rememberPosition() + offset
+    // Frame-accurate position, but only read in the draw phase / via derivedStateOf.
+    val clock = rememberClock(frames = true)
     val scope = rememberCoroutineScope()
     var dragY by remember { mutableFloatStateOf(0f) }
     val settle by animateFloatAsState(dragY, label = "drag")
@@ -133,7 +130,7 @@ fun LyricsScreen(ui: PlayerUi, motion: Motion, onClose: () -> Unit) {
                             Txt("Try again", size = 14.sp, weight = FontWeight.ExtraBold)
                         }
                     }
-                    is LyricsState.Ready -> LyricsBody(s.doc, pos)
+                    is LyricsState.Ready -> LyricsBody(s.doc) { clock.ms + offset }
                 }
             }
             // Offset nudges and refetch.
@@ -157,9 +154,10 @@ private fun Chip(text: String, onClick: () -> Unit) {
 }
 
 @Composable
-private fun LyricsBody(doc: LyricsDoc, pos: Long) {
+private fun LyricsBody(doc: LyricsDoc, pos: () -> Long) {
     val list = rememberLazyListState()
-    val active = doc.lineAt(pos)
+    // Only changes when a new line starts, so the list recomposes once per line.
+    val active by remember(doc) { derivedStateOf { doc.lineAt(pos()) } }
     LaunchedEffect(active) {
         if (active >= 0) list.animateScrollToItem(active, scrollOffset = -(list.layoutInfo.viewportSize.height * 0.28f).toInt())
     }
@@ -172,52 +170,69 @@ private fun LyricsBody(doc: LyricsDoc, pos: Long) {
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun Line(line: LyricLine, active: Boolean, past: Boolean, synced: Boolean, pos: Long) {
+private fun Line(line: LyricLine, active: Boolean, past: Boolean, synced: Boolean, pos: () -> Long) {
     val c = Yk.colors
     val size = Prefs.lyricsSize.state.collectAsState().value
     val stretch = Prefs.lyricsStretch.state.collectAsState().value
-    val scale by animateFloatAsState(if (active) 1f else 0.94f, tween(350), label = "scale")
-    val color by animateColorAsState(
+    val scale = animateFloatAsState(if (active) 1f else 0.94f, tween(350), label = "scale")
+    val color = animateColorAsState(
         when { !synced -> c.text; active -> c.text; past -> c.text.copy(alpha = 0.35f); else -> c.text.copy(alpha = 0.5f) },
         tween(350), label = "color",
     )
     val mod = Modifier.fillMaxWidth()
-        .graphicsLayer { scaleX = scale; scaleY = scale; transformOrigin = androidx.compose.ui.graphics.TransformOrigin(0f, 0.5f) }
+        .graphicsLayer { val v = scale.value; scaleX = v; scaleY = v; transformOrigin = androidx.compose.ui.graphics.TransformOrigin(0f, 0.5f) }
         .let { if (synced) it.press(scaleTo = 0.97f) { PlayerConnection.seekTo((line.start).coerceAtLeast(0)) } else it }
     val base = TextStyle(fontFamily = Nunito, fontWeight = FontWeight.Black, fontSize = size.sp, lineHeight = (size * 1.2f).sp)
     if (active && line.words.isNotEmpty()) {
         FlowRow(mod) {
-            line.words.forEach { w ->
-                val p = ((pos - w.start).toFloat() / (w.end - w.start).coerceAtLeast(1)).coerceIn(0f, 1f)
-                // The sung syllable stretches out and settles back as it ends.
-                val bump = if (stretch && pos in w.start..w.end) sin(p * PI).toFloat() else 0f
-                val fill = Brush.horizontalGradient(
-                    0f to c.accent, (p - 0.04f).coerceAtLeast(0f) to c.accent,
-                    (p + 0.04f).coerceAtMost(1f) to c.text.copy(alpha = 0.45f), 1f to c.text.copy(alpha = 0.45f),
-                )
-                BasicText(
-                    w.text,
-                    style = base.copy(
-                        brush = if (p >= 1f) Brush.horizontalGradient(listOf(c.text, c.text)) else fill,
-                        letterSpacing = (0.07f * bump).em,
-                    ),
-                    modifier = Modifier.graphicsLayer { translationY = -bump * 3.dp.toPx() },
-                )
-            }
+            line.words.forEach { w -> Word(w, base, stretch, pos) }
         }
+    } else if (active && synced) {
+        BasicText(line.text, style = base, color = { c.accent }, modifier = mod)
     } else {
-        BasicText(line.text, style = base.copy(color = if (active && synced) c.accent else color), modifier = mod)
+        // Color animates in the draw phase: no recomposition while fading.
+        BasicText(line.text, style = base, color = { color.value }, modifier = mod)
     }
 }
 
-/** For the mini player: the line being sung right now. */
+/**
+ * One karaoke syllable. Laid out once; the fill, color and stretch all happen in the draw
+ * phase, so the line never recomposes while it is being sung.
+ */
+@Composable
+private fun Word(w: com.ykwim.lyrics.LyricWord, base: TextStyle, stretch: Boolean, pos: () -> Long) {
+    val c = Yk.colors
+    val len = (w.end - w.start).coerceAtLeast(1).toFloat()
+    fun progress() = ((pos() - w.start) / len).coerceIn(0f, 1f)
+    Box(
+        Modifier.graphicsLayer {
+            if (!stretch) return@graphicsLayer
+            val t = pos()
+            // The sung syllable swells and settles back as it ends.
+            val bump = if (t in w.start..w.end) sin(progress() * PI).toFloat() else 0f
+            scaleX = 1f + 0.07f * bump; scaleY = 1f + 0.03f * bump
+            translationY = -bump * 3.dp.toPx()
+        }
+    ) {
+        BasicText(w.text, style = base, color = { if (progress() >= 1f) c.text else c.text.copy(alpha = 0.45f) })
+        BasicText(
+            w.text, style = base, color = { c.accent },
+            modifier = Modifier.drawWithContent {
+                val p = progress()
+                if (p > 0f && p < 1f) clipRect(right = size.width * p) { this@drawWithContent.drawContent() }
+            },
+        )
+    }
+}
+
+/** For the mini player: the line being sung right now. Recomposes once per line. */
 @Composable
 fun liveLyric(): String? {
     val state by Lyrics.state.collectAsState()
     val doc = (state as? LyricsState.Ready)?.doc ?: return null
     if (!doc.synced) return null
     val offset by Lyrics.offset.collectAsState()
-    val i = doc.lineAt(rememberPosition() + offset)
+    val clock = rememberClock(periodMs = 120)
+    val i by remember(doc, offset) { derivedStateOf { doc.lineAt(clock.ms + offset) } }
     return doc.lines.getOrNull(i)?.text
 }
-

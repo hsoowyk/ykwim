@@ -65,8 +65,12 @@ object Repo {
     /** Called from the player's loading thread: returns a playable audio URL for a video id. */
     fun resolveBlocking(id: String): String {
         resolved[id]?.takeIf { it.expiresAt > System.currentTimeMillis() }?.let { return it.url }
-        val info = StreamInfo.getInfo(yt, "https://www.youtube.com/watch?v=$id")
-        val best = pickAudio(info.audioStreams) ?: error("No playable audio for $id")
+        val info = com.ykwim.util.Log.timed("stream", "Resolve $id") { StreamInfo.getInfo(yt, "https://www.youtube.com/watch?v=$id") }
+        val best = pickAudio(info.audioStreams) ?: run {
+            com.ykwim.util.Log.e("stream", "No playable audio for $id (${info.audioStreams.size} audio streams, ${info.name})")
+            error("No playable audio for $id")
+        }
+        com.ykwim.util.Log.i("stream", "$id → ${best.format?.name ?: "?"} ${best.averageBitrate} kbps · ${info.name}")
         val related = info.relatedItems.filterIsInstance<StreamInfoItem>().map { it.toSong() }
         resolved[id] = Resolved(best.content, related, System.currentTimeMillis() + 4 * 60 * 60 * 1000L)
         return best.content

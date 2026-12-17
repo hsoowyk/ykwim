@@ -1,5 +1,8 @@
 package com.ykwim.ui.components
 
+import androidx.compose.ui.graphics.drawscope.translate
+import androidx.compose.ui.draw.drawWithCache
+import androidx.compose.foundation.layout.Spacer
 import android.graphics.Bitmap
 import androidx.compose.foundation.Canvas
 import androidx.compose.runtime.Composable
@@ -62,24 +65,27 @@ fun ReactiveBackground(tint: CoverTint, motion: Motion, modifier: Modifier = Mod
     val bg = Yk.colors.bg
     val top by animateColorAsState(lerp(tint.primary, tint.tertiary, 0.5f), tween(900), label = "top")
     val bottom by animateColorAsState(lerp(tint.primary, tint.secondary, 0.5f), tween(900), label = "bottom")
-    Canvas(modifier) {
-        val w = size.width
-        val h = size.height
-        val b = motion.bass
-        val t = motion.treble
-        scale(scaleX = 1.5f, scaleY = 0.75f + 0.55f * b, pivot = Offset(w / 2, 0f)) {
-            drawCircle(
-                Brush.radialGradient(listOf(top.copy(alpha = 0.85f), top.copy(alpha = 0f)), center = Offset(w / 2, 0f), radius = h * 0.55f),
-                radius = h * 0.55f, center = Offset(w / 2, 0f),
-            )
+    Spacer(
+        modifier.drawWithCache {
+            val w = size.width
+            val h = size.height
+            // Shaders are built only when the size or the (slowly animating) colors change.
+            val topBrush = Brush.radialGradient(listOf(top.copy(alpha = 0.85f), top.copy(alpha = 0f)), center = Offset(w / 2, 0f), radius = h * 0.55f)
+            val bottomBrush = Brush.radialGradient(listOf(bottom.copy(alpha = 0.6f), bottom.copy(alpha = 0f)), center = Offset(w / 2, h * 1.05f), radius = h * 0.45f)
+            val veil = Brush.verticalGradient(0f to bg.copy(alpha = 0.1f), 0.6f to bg.copy(alpha = 0.6f), 1f to bg.copy(alpha = 0.25f))
+            onDrawBehind {
+                val b = motion.bass
+                val t = motion.treble
+                scale(scaleX = 1.5f, scaleY = 0.75f + 0.55f * b, pivot = Offset(w / 2, 0f)) {
+                    drawCircle(topBrush, radius = h * 0.55f, center = Offset(w / 2, 0f))
+                }
+                translate(top = -h * 0.12f * t) {
+                    scale(scaleX = 1.4f + 0.1f * t, scaleY = 0.8f, pivot = Offset(w / 2, h)) {
+                        drawCircle(bottomBrush, radius = h * 0.45f, center = Offset(w / 2, h * 1.05f))
+                    }
+                }
+                drawRect(veil)
+            }
         }
-        val by = h * (1.05f - 0.12f * t)
-        scale(scaleX = 1.4f + 0.1f * t, scaleY = 0.8f, pivot = Offset(w / 2, h)) {
-            drawCircle(
-                Brush.radialGradient(listOf(bottom.copy(alpha = 0.6f), bottom.copy(alpha = 0f)), center = Offset(w / 2, by), radius = h * 0.45f),
-                radius = h * 0.45f, center = Offset(w / 2, by),
-            )
-        }
-        drawRect(Brush.verticalGradient(0f to bg.copy(alpha = 0.1f), 0.6f to bg.copy(alpha = 0.6f), 1f to bg.copy(alpha = 0.25f)))
-    }
+    )
 }

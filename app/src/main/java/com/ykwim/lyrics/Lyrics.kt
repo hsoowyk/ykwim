@@ -93,14 +93,17 @@ object Lyrics {
         val enabled = Prefs.lyricsSources.value.split(',')
         val jobs = sources.map { it.first }.filter { it in enabled }.map { key ->
             key to async {
-                withTimeoutOrNull(9000) {
+                val t0 = System.currentTimeMillis()
+                val r = withTimeoutOrNull(9000) {
                     runCatching {
                         when (key) {
                             "better" -> better(q); "kugou" -> kugou(q); "netease" -> netease(q); "lrclib" -> lrclib(q)
-                            else -> null
+                            else -> com.ykwim.plugins.Plugins.lyrics(key, song)
                         }
-                    }.getOrNull()
+                    }.onFailure { com.ykwim.util.Log.w("lyrics", "$key failed", it) }.getOrNull()
                 }
+                com.ykwim.util.Log.d("lyrics", "$key → " + (r?.let { "${it.lines.size} lines" + (if (it.wordSynced) ", word-synced" else if (it.synced) ", line-synced" else ", plain") } ?: "nothing") + " · ${System.currentTimeMillis() - t0} ms")
+                r
             }
         }
         if (jobs.isEmpty()) return@coroutineScope null
