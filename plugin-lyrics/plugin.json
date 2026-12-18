@@ -1,19 +1,38 @@
 {
   "id": "ykwim-lyrics",
   "name": "ykwim Lyrics",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "author": "ykwim",
-  "description": "Word-synced lyrics from Better Lyrics (Apple Music TTML), Kugou and NetEase, and line-synced lyrics from LRCLIB.",
+  "description": "Word-synced lyrics from Better Lyrics, Unison, lrc.red, Kugou and NetEase, line-synced from LRCLIB, and plain text from Genius as a last resort. Lyrics by lrc.red are credited in the player.",
   "homepage": "https://github.com/hsoowyk/ykwim/tree/main/plugin-lyrics",
-  "types": ["fnt"],
+  "types": [
+    "fnt"
+  ],
   "runtime": "dex",
   "entry": "plugin.apk",
   "class": "com.ykwim.lyr.Main",
   "api": 1,
   "timeout": 20000,
-  "capabilities": ["lyrics"],
-  "hosts": ["lyrics-api.boidu.dev", "mobileservice.kugou.com", "krcs.kugou.com", "lyrics.kugou.com", "music.163.com", "lrclib.net"],
+  "capabilities": [
+    "lyrics"
+  ],
+  "hosts": [
+    "lyrics-api.boidu.dev",
+    "unison.boidu.dev",
+    "lrc.red",
+    "mobileservice.kugou.com",
+    "krcs.kugou.com",
+    "lyrics.kugou.com",
+    "music.163.com",
+    "lrclib.net",
+    "genius.com"
+  ],
   "settings": [
-    { "key": "order", "label": "Order", "default": "better,kugou,netease,lrclib", "description": "Sources to try, first to last: better, kugou, netease, lrclib. Remove one to skip it." }
+    {
+      "key": "order",
+      "label": "Order",
+      "default": "better,unison,lrcred,kugou,netease,lrclib,genius",
+      "description": "Sources to try, first to last: better, unison, lrcred, kugou, netease, lrclib, genius. Remove one to skip it."
+    }
   ]
 }
