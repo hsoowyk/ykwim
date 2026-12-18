@@ -48,7 +48,7 @@ import java.util.Calendar
 
 /** Home shelves the user can hide (Settings → Home). */
 val HomeShelves = listOf(
-    "quick" to "Just like you", "again" to "One more time", "capsule" to "Time capsule", "repeat" to "On repeat",
+    "explore" to "Explore card", "quick" to "Just like you", "again" to "One more time", "capsule" to "Time capsule", "repeat" to "On repeat",
     "forgotten" to "You used to love these", "stylish" to "Stylish like you", "refine" to "Refine your taste", "cultured" to "Get cultured (charts)",
 )
 
@@ -111,6 +111,7 @@ fun HomeScreen(bottomPad: androidx.compose.ui.unit.Dp, currentId: String?, onSet
                     modifier = Modifier.clip(CircleShape).background(c.accent).press { com.ykwim.data.Prefs.setupDone.set(false) }.padding(horizontal = 16.dp, vertical = 10.dp))
             }
         }
+        if (shown("explore")) item { ExploreEntry(Modifier.padding(horizontal = 16.dp, vertical = 4.dp)) }
         val quick = feed.justLikeYou.ifEmpty { history.take(12) }
         if (shown("quick") && quick.isNotEmpty()) {
             item { SectionTitle("Just like you") }

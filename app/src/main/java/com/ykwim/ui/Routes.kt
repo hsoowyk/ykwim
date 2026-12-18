@@ -29,6 +29,7 @@ class RouteCtx(val bottomPad: Dp, val currentId: String?, val back: () -> Unit, 
 @Composable
 fun RouteScreen(name: String, arg: String, ctx: RouteCtx) {
     when (name) {
+        "explore" -> com.ykwim.ui.screens.ExploreScreen(arg, ctx)
         "queues" -> com.ykwim.ui.screens.QueuesScreen(ctx)
         "bookmarks" -> com.ykwim.ui.screens.BookmarksScreen(ctx)
         "snoozed" -> com.ykwim.ui.screens.SnoozedScreen(ctx)

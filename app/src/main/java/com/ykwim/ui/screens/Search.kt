@@ -184,6 +184,7 @@ fun SearchScreen(bottomPad: Dp, currentId: String?, onOpenAlbum: (Album) -> Unit
                 suggestions.isNotEmpty() -> items(suggestions) { q -> TextRow(q, YkIcons.search) { submit(q) } }
                 s.query.isEmpty() || (r == null && !s.loading) -> {
                     val history = searches
+                    item { ExploreEntry(Modifier.padding(horizontal = 16.dp, vertical = 6.dp)) }
                     if (history.isEmpty()) item { EmptyNote("Find your next obsession", "Type anything — a song, a mood, that one lyric stuck in your head (then pick \"By a lyric line\").") }
                     else {
                         item {
