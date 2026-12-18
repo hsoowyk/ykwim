@@ -87,13 +87,15 @@ fun Txt(
     color: Color = Yk.colors.text,
     modifier: Modifier = Modifier,
     maxLines: Int = 1,
-    family: FontFamily = Nunito,
+    family: FontFamily? = null,
     letterSpacing: TextUnit = TextUnit.Unspecified,
 ) {
+    // Big text (titles, headings) is set in the display face, the rest in the body face.
+    val fam = family ?: if (size.value >= 19f) com.ykwim.ui.theme.Display else Nunito
     BasicText(
         text = text,
         modifier = modifier,
-        style = TextStyle(color = color, fontSize = size, fontWeight = weight, fontFamily = family, letterSpacing = letterSpacing),
+        style = TextStyle(color = color, fontSize = size, fontWeight = weight, fontFamily = fam, letterSpacing = if (letterSpacing == TextUnit.Unspecified && fam === com.ykwim.ui.theme.Display) (-0.02f * size.value).sp else letterSpacing),
         maxLines = maxLines,
         overflow = TextOverflow.Ellipsis,
     )

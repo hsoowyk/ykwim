@@ -61,7 +61,10 @@ import com.ykwim.ui.screens.SongListKind
 import com.ykwim.ui.screens.SongListScreen
 import com.ykwim.ui.theme.Yk
 
-enum class Tab(val label: String, val icon: ImageVector) { Home("Home", YkIcons.home), Library("Library", YkIcons.library), Search("Search", YkIcons.search) }
+enum class Tab(val label: String, val icon: ImageVector) { Home("Home", YkIcons.home), Library("Library", YkIcons.library), Search("Search", YkIcons.search), Explore("Explore", YkIcons.explore) }
+
+/** Bottom bar order (the design: Home, Explore, Search, Library). Tab ordinals stay as saved in settings. */
+private val TabOrder = listOf(Tab.Home, Tab.Explore, Tab.Search, Tab.Library)
 
 /** A pushed page on top of a tab. Tiny hand-rolled back stack: no navigation library needed. */
 sealed interface Page {
@@ -154,7 +157,7 @@ fun AppRoot() {
         }
     }
 
-    val bottomPad = if (ui.current != null) 250.dp else 110.dp
+    val bottomPad = if (ui.current != null) 170.dp else 96.dp
     val currentId = ui.current?.id
 
     Box(Modifier.fillMaxSize().background(c.bg)) {
@@ -169,6 +172,7 @@ fun AppRoot() {
                 Tab.Library -> LibraryScreen(bottomPad, { stack.add(Page.List(it)) }, onLogin = { stack.add(Page.Login) }, onPlaylists = { stack.add(Page.Playlists) },
                     onLocal = { stack.add(Page.LocalList(it)) }, onStats = { stack.add(Page.Stats) }, onSmart = { stack.add(Page.Smart(it)) })
                 Tab.Search -> SearchScreen(bottomPad, currentId, { stack.add(Page.AlbumPage(it)) }, { stack.add(Page.ArtistP(it)) })
+                Tab.Explore -> com.ykwim.ui.screens.ExploreScreen("", RouteCtx(bottomPad, currentId, { tab = Tab.Home }, { stack.add(it) }), root = true)
                 is Page.AlbumPage -> AlbumScreen(target.album, bottomPad, currentId) { stack.removeAt(stack.lastIndex) }
                 is Page.List -> SongListScreen(target.kind, bottomPad, currentId) { stack.removeAt(stack.lastIndex) }
                 is Page.ArtistP -> com.ykwim.ui.screens.ArtistScreen(target.artist, bottomPad, { stack.removeAt(stack.lastIndex) }) { stack.add(Page.AlbumPage(it)) }
@@ -191,9 +195,9 @@ fun AppRoot() {
         if (top !is Page.Login && top !is Page.DiscordLogin) Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(bottomPad).background(Brush.verticalGradient(listOf(c.bg.copy(alpha = 0f), c.bg.copy(alpha = 0.92f)))))
 
         val immersive = top is Page.Login || top is Page.DiscordLogin
-        if (!immersive) Column(Modifier.align(Alignment.BottomCenter).windowInsetsPadding(WindowInsets.navigationBars).padding(bottom = 10.dp)) {
+        if (!immersive) Column(Modifier.align(Alignment.BottomCenter).windowInsetsPadding(WindowInsets.navigationBars).padding(bottom = 4.dp)) {
             AnimatedVisibility(ui.current != null, enter = slideInVertically { it } + fadeIn(), exit = slideOutVertically { it } + fadeOut()) {
-                MiniPlayer(ui, onOpen = { playerOpen = true }, modifier = Modifier.padding(bottom = 10.dp))
+                MiniPlayer(ui, onOpen = { playerOpen = true }, modifier = Modifier.padding(bottom = 2.dp))
             }
             NavBar(tab) { t -> if (t == tab) stack.clear() else { stack.clear(); tab = t } }
         }
@@ -203,7 +207,7 @@ fun AppRoot() {
             enter = slideInVertically(spring(dampingRatio = 0.85f, stiffness = 380f)) { it },
             exit = slideOutVertically(tween(260)) { it },
         ) {
-            PlayerScreen(ui, motion, onClose = { playerOpen = false }, onOpenMore = { moreOpen = true }, onOpenLyrics = { lyricsOpen = true })
+            PlayerScreen(ui, motion, onClose = { playerOpen = false }, onOpenMore = { moreOpen = true }, onOpenLyrics = { lyricsOpen = true }, onOpenQueue = { queueOpen = true })
         }
         AnimatedVisibility(
             lyricsOpen,
@@ -243,17 +247,16 @@ fun AppRoot() {
 @Composable
 private fun NavBar(selected: Tab, onSelect: (Tab) -> Unit) {
     val c = Yk.colors
-    Row(
-        Modifier.padding(horizontal = 40.dp).fillMaxWidth().height(62.dp).clip(RoundedCornerShape(31.dp)).background(c.surface).padding(horizontal = 8.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Tab.entries.forEach { t ->
+    Row(Modifier.fillMaxWidth().padding(top = 6.dp, bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+        TabOrder.forEach { t ->
             val on = t == selected
-            Box(Modifier.weight(if (on) 1.6f else 1f).height(46.dp).clip(RoundedCornerShape(23.dp)).background(if (on) c.accent.copy(alpha = 0.18f) else c.surface).press { onSelect(t) }, contentAlignment = Alignment.Center) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Icon(t.icon, if (on) c.accent else c.muted, size = 22.dp, contentDescription = t.label)
-                    if (on) Txt(t.label, size = 14.sp, weight = FontWeight.Black, color = c.accent, modifier = Modifier.padding(start = 8.dp))
-                }
+            val col by androidx.compose.animation.animateColorAsState(if (on) c.accent else c.muted, label = "tab")
+            androidx.compose.foundation.layout.Column(
+                Modifier.weight(1f).height(52.dp).press(scaleTo = 0.9f) { onSelect(t) },
+                horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = androidx.compose.foundation.layout.Arrangement.Center,
+            ) {
+                Icon(t.icon, col, size = 22.dp, contentDescription = t.label)
+                Txt(t.label, size = 11.sp, weight = if (on) FontWeight.ExtraBold else FontWeight.Normal, color = col, modifier = Modifier.padding(top = 4.dp))
             }
         }
     }

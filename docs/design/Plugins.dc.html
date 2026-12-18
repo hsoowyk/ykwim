@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Plugins</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700;12..96,800&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#0d0b0e}
+a{color:#FF8F8F}a:hover{color:#ffb3b3}
+.h{font-family:'Bricolage Grotesque',sans-serif}
+.r>*{flex-shrink:0}
+.lbl{font-size:11px;font-weight:600;letter-spacing:.08em;color:#ADA4AB;text-transform:uppercase}
+.sub{font-size:12px;color:#ADA4AB}
+.chip{display:inline-flex;align-items:center;height:30px;padding:0 11px;border-radius:999px;background:#26222A;color:#F4EEF0;font-size:12px;font-weight:500;white-space:nowrap;flex:none}
+.pg{display:flex;align-items:center;gap:12px;min-height:64px;border-top:1px solid #26222A}
+.ty{font-size:10px;font-weight:700;padding:2px 6px;border-radius:6px;background:#35303A;color:#F4EEF0;font-family:ui-monospace,monospace}
+.dot{width:8px;height:8px;border-radius:50%;flex:none}
+.sw{width:40px;height:24px;border-radius:12px;padding:3px;box-sizing:border-box;display:flex;flex:none}
+.sw span{width:18px;height:18px;border-radius:50%;background:#F4EEF0}
+</style>
+</helmet>
+<div class="r" style="width: 390px; height: 1100px; box-sizing: border-box; background: #121014; color: #F4EEF0; font-family: Inter, sans-serif; display: flex; flex-direction: column; gap: 14px; padding: 20px 16px">
+  <div style="display: flex; justify-content: space-between; align-items: center"><h1 class="h" style="margin: 0; font-size: 28px; font-weight: 700">Plugins</h1><span style="font-size: 13px; font-weight: 600; color: {{accent}}">+ Install</span></div>
+  <div style="border-radius: 18px; background: #1C191F; padding: 12px 14px; display: flex; flex-direction: column; gap: 8px">
+    <div style="display: flex; justify-content: space-between"><span style="font-size: 14px; font-weight: 600">Health check</span><span class="sub">2 min ago · Run again</span></div>
+    <div style="display: flex; gap: 14px; font-size: 13px"><span style="display: flex; align-items: center; gap: 6px"><span class="dot" style="background: #8FE3C0"></span>12 working</span><span style="display: flex; align-items: center; gap: 6px"><span class="dot" style="background: #FFE08A"></span>1 slow</span><span style="display: flex; align-items: center; gap: 6px"><span class="dot" style="background: #FF6B6B"></span>1 broken</span></div>
+  </div>
+  <div style="height: 44px; border-radius: 22px; background: #1C191F; border: 1px solid #35303A; display: flex; align-items: center; padding: 0 16px; font-size: 13px; color: #ADA4AB">Search plugins</div>
+  <div style="display: flex; gap: 6px; overflow: hidden"><span class="chip" style="background: {{accent}}; color: #1a0f10">All 14</span><span class="chip">Search</span><span class="chip">Stream</span><span class="chip">Lyrics</span><span class="chip">Login</span><span class="chip">Cast</span><span class="chip">AI</span></div>
+  <div style="border-radius: 18px; background: #23202a; padding: 12px 14px; display: flex; align-items: center; gap: 10px">
+    <div style="flex: 1; display: flex; flex-direction: column; gap: 2px"><span style="font-size: 14px; font-weight: 600">3 updates</span><span class="sub">Update by themselves · only on Wi-Fi</span></div>
+    <span class="chip" style="background: {{accent}}; color: #1a0f10">Update all</span>
+  </div>
+  <div style="display: flex; justify-content: space-between"><span class="lbl">Installed · drag to set priority</span><span class="sub">Priority per function</span></div>
+  <div style="display: flex; flex-direction: column">
+    <sc-for list="{{pl}}" as="p" hint-placeholder-count="7">
+      <div class="pg">
+        <span style="width: 40px; height: 40px; border-radius: 12px; background: {{p.bg}}; flex: none"></span>
+        <div style="flex: 1; display: flex; flex-direction: column; gap: 4px; min-width: 0">
+          <span style="display: flex; align-items: center; gap: 6px"><span style="font-size: 14px; font-weight: 500">{{p.t}}</span><span class="ty">{{p.ty}}</span><span class="dot" style="background: {{p.h}}"></span></span>
+          <span class="sub">{{p.can}}</span>
+        </div>
+        <span class="sw" style="background: {{p.swbg}}; justify-content: {{p.swj}}"><span></span></span>
+      </div>
+    </sc-for>
+  </div>
+  <span class="lbl">Repositories</span>
+  <div style="display: flex; flex-direction: column; gap: 8px">
+    <div style="display: flex; align-items: center; gap: 10px; font-size: 14px"><span style="flex: 1">ykwim default</span><span class="chip" style="height: 24px; font-size: 11px; color: #8FE3C0">Verified</span></div>
+    <div style="display: flex; align-items: center; gap: 10px; font-size: 14px"><span style="flex: 1">github.com/ana/meus-plugins</span><span class="sub">2 plugins</span></div>
+    <span style="font-size: 13px; font-weight: 600; color: {{accent}}">Add a repository</span>
+  </div>
+  <span class="sub">Install from a .yk, .zip, plugin.json or .js file, a link, or the catalog. Icon packs (xtm) and screen animations (ani) live here too.</span>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"accent":{"editor":"color","default":"#FF8F8F","options":["#FF8F8F","#C9A7FF","#8EC9FF","#8FE3C0"]},"$preview":{"width":390,"height":1100}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const accent = this.props.accent ?? '#FF8F8F';
+    const raw = [
+      { t: 'YouTube Music', ty: 'src', h: '#8FE3C0', can: 'search · home · radio · stream · login', bg: '#e5484d', on: true },
+      { t: 'Lyrics', ty: 'fnt', h: '#8FE3C0', can: 'lyrics · word sync', bg: '#2f7a52', on: true },
+      { t: 'LyricsPlus', ty: 'fnt', h: '#FFE08A', can: 'lyrics · syllable sync', bg: '#4b3a8c', on: true },
+      { t: 'Jellyfin', ty: 'src', h: '#8FE3C0', can: 'library · stream · offline', bg: '#7c5cff', on: true },
+      { t: 'SponsorBlock', ty: 'evt', h: '#8FE3C0', can: 'skip segments', bg: '#2f6f8f', on: true },
+      { t: 'Gemini (your key)', ty: 'brn', h: '#8FE3C0', can: 'Ask ykwim · AI playlist · Host', bg: '#8a5a12', on: true },
+      { t: 'Deezer', ty: 'src', h: '#FF6B6B', can: 'search · covers · stream (login expired)', bg: '#a3361f', on: false }
+    ];
+    const pl = raw.map((p) => ({ ...p, swbg: p.on ? accent : '#35303A', swj: p.on ? 'flex-end' : 'flex-start' }));
+    return { accent, pl };
+  }
+}
+</script>
+</body>
+</html>

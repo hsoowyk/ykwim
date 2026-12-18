@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Player more menu</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700;12..96,800&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#0d0b0e}
+a{color:#FF8F8F}a:hover{color:#ffb3b3}
+.h{font-family:'Bricolage Grotesque',sans-serif}
+.r>*{flex-shrink:0}
+.lbl{font-size:11px;font-weight:600;letter-spacing:.08em;color:#ADA4AB;text-transform:uppercase}
+.sub{font-size:12px;color:#ADA4AB}
+.chip{display:inline-flex;align-items:center;height:34px;padding:0 12px;border-radius:999px;background:#26222A;color:#F4EEF0;font-size:13px;font-weight:500;white-space:nowrap;border:0;font-family:Inter,sans-serif}
+.row{display:flex;align-items:center;gap:12px;min-height:48px}
+.sw{width:44px;height:26px;border-radius:13px;border:0;padding:3px;display:flex;flex:none}
+.sw span{width:20px;height:20px;border-radius:50%;background:#F4EEF0}
+.tile{display:flex;flex-direction:column;align-items:center;gap:6px;padding:12px 4px;border-radius:16px;background:#26222A;border:0;color:#F4EEF0;font:500 11px Inter,sans-serif;text-align:center}
+.ic{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+</style>
+</helmet>
+<div class="r" style="width: 390px; height: 1100px; box-sizing: border-box; background: #1C191F; color: #F4EEF0; font-family: Inter, sans-serif; display: flex; flex-direction: column; gap: 18px; padding: 12px 20px 24px; border-radius: 28px 28px 0 0">
+  <span style="align-self: center; width: 40px; height: 4px; border-radius: 2px; background: #4a4450"></span>
+  <div style="display: flex; flex-direction: column; gap: 10px">
+    <div style="display: flex; justify-content: space-between"><span class="lbl">Mood</span><span class="sub">Radio picks more new music</span></div>
+    <div style="height: 6px; border-radius: 3px; background: linear-gradient(90deg, {{accent}} 68%, #35303A 68%); position: relative"><span style="position: absolute; left: 64%; top: -8px; width: 22px; height: 22px; border-radius: 50%; background: #F4EEF0"></span></div>
+    <div style="display: flex; justify-content: space-between"><span class="sub">Comfort</span><span class="sub">Adventure</span></div>
+  </div>
+  <div style="display: flex; flex-direction: column; gap: 10px">
+    <span class="lbl">Co-DJ</span>
+    <div style="display: flex; gap: 6px; flex-wrap: wrap"><button class="chip">Off</button><button class="chip" style="background: {{accent}}; color: #1a0f10">One extra</button><button class="chip">Same artist twice</button><button class="chip">Deep cuts</button><button class="chip">Wander</button></div>
+    <div class="row"><span style="flex: 1; font-size: 14px">Hold this vibe</span><button class="sw" aria-label="Hold this vibe" aria-pressed="false" style="background: #35303A"><span></span></button></div>
+    <div class="row"><div style="flex: 1; display: flex; flex-direction: column; gap: 2px"><span style="font-size: 14px">Host</span><span class="sub">A voice between songs · every 3 songs</span></div><button class="sw" aria-label="Host" aria-pressed="true" style="background: {{accent}}; justify-content: flex-end"><span></span></button></div>
+  </div>
+  <div style="display: flex; flex-direction: column; gap: 10px">
+    <span class="lbl">Play mode</span>
+    <div style="display: flex; gap: 6px; flex-wrap: wrap"><button class="chip">Shuffle</button><button class="chip">Repeat all</button><button class="chip">Repeat one</button><button class="chip" style="background: {{accent}}; color: #1a0f10">Repeat ×3</button></div>
+    <div class="row"><span style="flex: 1; font-size: 14px">Speed <b>1.10×</b> · Pitch follows speed</span><button class="sw" aria-label="Pitch follows speed" aria-pressed="true" style="background: {{accent}}; justify-content: flex-end"><span></span></button></div>
+  </div>
+  <div style="display: flex; flex-direction: column; gap: 10px">
+    <span class="lbl">Sleep timer</span>
+    <div style="display: flex; gap: 6px; flex-wrap: wrap"><button class="chip">15 min</button><button class="chip">30 min</button><button class="chip">End of song</button><button class="chip" style="background: {{accent}}; color: #1a0f10">After 3 songs</button><button class="chip">End of album</button></div>
+    <span class="sub">Shake the phone to add 5 min · fades out at the end</span>
+  </div>
+  <div style="display: flex; flex-direction: column">
+    <div class="row" style="border-top: 1px solid #26222A"><span style="flex: 1; font-size: 14px">Output</span><span class="sub">Bluetooth · Fone sem fio X</span></div>
+    <div class="row" style="border-top: 1px solid #26222A"><span style="flex: 1; font-size: 14px">Pause rules</span><span class="sub">Calls, unplug, volume 0</span></div>
+    <div class="row" style="border-top: 1px solid #26222A"><span style="flex: 1; font-size: 14px">Bedtime</span><span class="sub">23:30 · starts the timer</span></div>
+    <div class="row" style="border-top: 1px solid #26222A"><span style="flex: 1; font-size: 14px">Alarm</span><span class="sub">06:30 · Right now mix</span></div>
+    <div class="row" style="border-top: 1px solid #26222A"><span style="flex: 1; font-size: 14px">Sound mode and ambience</span><span class="sub">Slowed + reverb · Rain 20%</span></div>
+  </div>
+  <div style="display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px">
+    <button class="tile"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12V9a3 3 0 0 1 3-3h12l-3-3M20 12v3a3 3 0 0 1-3 3H5l3 3"/></svg>Loop a part</button>
+    <button class="tile"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h12v18l-6-4-6 4z"/></svg>Bookmark</button>
+    <button class="tile"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3"/><path d="M3 20a6 6 0 0 1 12 0M16 5a3 3 0 0 1 0 6M21 20a6 6 0 0 0-4-5.6"/></svg>Listen together</button>
+    <button class="tile"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5v0"/></svg>Song info</button>
+    <button class="tile"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 18V12M8 18V6M12 18V9M16 18V4M20 18v-8"/></svg>Visualizer</button>
+    <button class="tile"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/></svg>Equalizer</button>
+    <button class="tile"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg>Download</button>
+    <button class="tile"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3h10v18H7zM11 18h2"/></svg>Ringtone</button>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"accent":{"editor":"color","default":"#FF8F8F","options":["#FF8F8F","#C9A7FF","#8EC9FF","#8FE3C0"]},"$preview":{"width":390,"height":1100}}'>
+class Component extends DCLogic {
+  renderVals() {
+    return { accent: this.props.accent ?? '#FF8F8F' };
+  }
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Artist page</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700;12..96,800&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#0d0b0e}
+a{color:#FF8F8F}a:hover{color:#ffb3b3}
+.h{font-family:'Bricolage Grotesque',sans-serif}
+.r>*{flex-shrink:0}
+.sub{font-size:12px;color:#ADA4AB}
+.sec{display:flex;justify-content:space-between;align-items:baseline;padding:0 20px}
+.sec h2{margin:0;font-family:'Bricolage Grotesque',sans-serif;font-size:20px;font-weight:700}
+.chip{display:inline-flex;align-items:center;height:32px;padding:0 12px;border-radius:999px;background:#26222A;color:#F4EEF0;font-size:13px;font-weight:500;white-space:nowrap;flex:none}
+.bub{position:absolute;border-radius:50%;display:flex;align-items:center;justify-content:center;text-align:center;font-size:11px;font-weight:600;color:#fff;line-height:1.15}
+.ln{position:absolute;height:2px;background:#35303A;transform-origin:0 50%}
+</style>
+</helmet>
+<div class="r" style="width: 390px; height: 1520px; box-sizing: border-box; background: #121014; color: #F4EEF0; font-family: Inter, sans-serif; display: flex; flex-direction: column; gap: 18px; padding-bottom: 20px">
+  <div style="height: 300px; position: relative; background: radial-gradient(circle at 70% 35%, #a8f0ff 0 14%, transparent 15%), linear-gradient(180deg, #0d4d5c 0%, #0b2f38 70%, #121014 100%); display: flex; flex-direction: column; justify-content: flex-end; padding: 0 20px 4px">
+    <span class="sub" style="color: #d6eef2">1.2M monthly listeners · On tour</span>
+    <h1 class="h" style="margin: 4px 0 0; font-size: 44px; font-weight: 800; letter-spacing: -0.02em">Maré Alta</h1>
+  </div>
+  <div style="display: flex; align-items: center; gap: 10px; padding: 0 20px">
+    <button style="height: 40px; padding: 0 18px; border-radius: 20px; border: 1px solid #35303A; background: transparent; color: #F4EEF0; font: 600 14px Inter, sans-serif">Following</button>
+    <button style="height: 40px; padding: 0 18px; border-radius: 20px; border: 1px solid #35303A; background: transparent; color: #F4EEF0; font: 600 14px Inter, sans-serif">Artist radio</button>
+    <span style="flex: 1"></span>
+    <button aria-label="Shuffle Maré Alta" style="width: 56px; height: 56px; border-radius: 28px; border: 0; background: {{accent}}; display: flex; align-items: center; justify-content: center"><svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true" style="fill: #1a0f10"><path d="M8 5v14l11-7z"/></svg></button>
+  </div>
+  <div style="display: flex; gap: 8px; padding: 0 20px">
+    <span class="chip" style="background: {{accent}}; color: #1a0f10">Essentials</span><span class="chip">Heyday 2014–2018</span><span class="chip">Deep cuts</span>
+  </div>
+  <div style="display: flex; flex-direction: column; padding: 0 20px">
+    <sc-for list="{{top}}" as="s" hint-placeholder-count="3">
+      <div style="display: flex; align-items: center; gap: 12px; min-height: 54px">
+        <span class="h" style="width: 18px; font-size: 15px; font-weight: 700; color: #ADA4AB">{{s.n}}</span>
+        <span style="width: 44px; height: 44px; border-radius: 8px; background: {{s.bg}}; flex: none"></span>
+        <div style="flex: 1; display: flex; flex-direction: column; gap: 2px"><span style="font-size: 14px; font-weight: 500">{{s.t}}</span><span class="sub">{{s.p}}</span></div>
+      </div>
+    </sc-for>
+  </div>
+  <div class="sec"><h2>Discography</h2><span class="sub">Newest</span></div>
+  <div style="display: flex; gap: 8px; padding: 0 20px"><span class="chip" style="border: 1px solid #F4EEF0; background: transparent">Albums</span><span class="chip">Singles and EPs</span><span class="chip">Appears on</span></div>
+  <div style="display: flex; gap: 12px; padding: 0 20px; overflow: hidden">
+    <div style="width: 120px; flex: none; display: flex; flex-direction: column; gap: 6px"><span style="display: block; width: 120px; height: 120px; border-radius: 12px; background: radial-gradient(circle at 30% 30%, #a8f0ff 0 20%, transparent 21%), #0d4d5c"></span><span style="font-size: 13px; font-weight: 500">Remanso</span><span class="sub">2026</span></div>
+    <div style="width: 120px; flex: none; display: flex; flex-direction: column; gap: 6px"><span style="display: block; width: 120px; height: 120px; border-radius: 12px; background: linear-gradient(180deg, #2bb3a3 50%, #0f5c63 50%)"></span><span style="font-size: 13px; font-weight: 500">Preamar</span><span class="sub">2018</span></div>
+    <div style="width: 120px; flex: none; display: flex; flex-direction: column; gap: 6px"><span style="display: block; width: 120px; height: 120px; border-radius: 12px; background: radial-gradient(circle at 50% 50%, #0b2f38 0 14%, #8ec9ff 15% 60%, #1d3f73 61%)"></span><span style="font-size: 13px; font-weight: 500">Ao vivo no Teatro</span><span class="sub">2016</span></div>
+  </div>
+  <div class="sec"><h2>Map</h2><span class="sub">Similar artists</span></div>
+  <div style="margin: 0 20px; height: 220px; border-radius: 20px; background: #1C191F; position: relative; overflow: hidden">
+    <span class="ln" style="left: 175px; top: 110px; width: 110px; transform: rotate(-35deg)"></span>
+    <span class="ln" style="left: 175px; top: 110px; width: 120px; transform: rotate(30deg)"></span>
+    <span class="ln" style="left: 175px; top: 110px; width: 115px; transform: rotate(200deg)"></span>
+    <span class="ln" style="left: 175px; top: 110px; width: 100px; transform: rotate(145deg)"></span>
+    <span class="bub" style="left: 135px; top: 70px; width: 80px; height: 80px; background: #0d4d5c; border: 2px solid {{accent}}">Maré Alta</span>
+    <span class="bub" style="left: 245px; top: 20px; width: 64px; height: 64px; background: #3d1f4f">Lua de Neon</span>
+    <span class="bub" style="left: 255px; top: 140px; width: 70px; height: 70px; background: #b4472d">Duda Vento</span>
+    <span class="bub" style="left: 22px; top: 40px; width: 62px; height: 62px; background: #174a3c">Os Pássaros Elétricos</span>
+    <span class="bub" style="left: 40px; top: 150px; width: 56px; height: 56px; background: #6b2f12">Kaori Sun</span>
+  </div>
+  <div class="sec"><h2>On tour</h2><span class="sub">Bandsintown</span></div>
+  <div style="display: flex; flex-direction: column; gap: 8px; padding: 0 20px">
+    <div style="display: flex; gap: 14px; align-items: center; border-radius: 16px; background: #1C191F; padding: 12px 14px"><div style="display: flex; flex-direction: column; align-items: center; width: 40px"><span class="sub">JAN</span><span class="h" style="font-size: 22px; font-weight: 700">24</span></div><div style="flex: 1; display: flex; flex-direction: column; gap: 2px"><span style="font-size: 14px; font-weight: 600">Manaus · Teatro Amazonas</span><span class="sub">Tickets on the venue site</span></div></div>
+    <div style="display: flex; gap: 14px; align-items: center; border-radius: 16px; background: #1C191F; padding: 12px 14px"><div style="display: flex; flex-direction: column; align-items: center; width: 40px"><span class="sub">FEB</span><span class="h" style="font-size: 22px; font-weight: 700">07</span></div><div style="flex: 1; display: flex; flex-direction: column; gap: 2px"><span style="font-size: 14px; font-weight: 600">Belém · Estação das Docas</span><span class="sub">Remind me</span></div></div>
+  </div>
+  <div style="margin: 0 20px; display: flex; flex-direction: column; gap: 6px">
+    <span style="font-size: 14px; line-height: 1.5; color: #ADA4AB">Band from Manaus mixing carimbó, dream pop and synths. Bio from Wikipedia and Last.fm.</span>
+    <span style="font-size: 13px; font-weight: 600; color: {{accent}}">Rabbit hole: credits, producers, other records</span>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"accent":{"editor":"color","default":"#FF8F8F","options":["#FF8F8F","#C9A7FF","#8EC9FF","#8FE3C0"]},"$preview":{"width":390,"height":1520}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const c = (a, b) => 'radial-gradient(circle at 30% 30%, ' + a + ' 0 20%, transparent 21%), ' + b;
+    return {
+      accent: this.props.accent ?? '#FF8F8F',
+      top: [
+        { n: '1', t: 'Remanso', p: '41M plays · you played 63', bg: c('#a8f0ff', '#0d4d5c') },
+        { n: '2', t: 'Preamar', p: '28M plays', bg: c('#2bb3a3', '#0f5c63') },
+        { n: '3', t: 'Maré Cheia (ao vivo)', p: '9M plays', bg: c('#8ec9ff', '#1d3f73') }
+      ]
+    };
+  }
+}
+</script>
+</body>
+</html>

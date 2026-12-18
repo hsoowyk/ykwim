@@ -33,6 +33,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.animation.core.animateFloat
 import coil3.compose.AsyncImage
 import com.ykwim.playback.PlayerConnection
 import com.ykwim.playback.PlayerUi
@@ -45,69 +46,50 @@ import com.ykwim.ui.theme.Shapes
 import com.ykwim.ui.theme.Yk
 
 /**
- * Mini player with a `=` handle: drag down → small, drag up → expanded,
- * drag far up (or tap) → full-screen player. Hidden when nothing is playing.
+ * Mini player (design: one rounded row): a spinning disc with the cover, the title over the
+ * live lyric line, play/pause and next. Drag up or tap → full player.
  */
 @Composable
 fun MiniPlayer(ui: PlayerUi, onOpen: () -> Unit, modifier: Modifier = Modifier) {
     val c = Yk.colors
     val song = ui.current ?: return
-    var expanded by rememberSaveable { mutableStateOf(true) }
     var drag by remember { mutableFloatStateOf(0f) }
     val d = LocalDensity.current.density
-    val shape = RoundedCornerShape(24.dp)
+    val shape = RoundedCornerShape(18.dp)
+    val spin = androidx.compose.animation.core.rememberInfiniteTransition(label = "disc")
+    val angle by spin.animateFloat(0f, 360f, androidx.compose.animation.core.infiniteRepeatable(androidx.compose.animation.core.tween(8000, easing = androidx.compose.animation.core.LinearEasing)), label = "a")
+    var frozen by remember { mutableFloatStateOf(0f) }
+    if (!ui.playing) frozen = angle
 
-    Column(
+    Row(
         modifier
             .fillMaxWidth()
-            .padding(horizontal = 12.dp)
+            .padding(horizontal = 8.dp)
             .graphicsLayer { translationY = (drag / 3f).coerceIn(-40f * d, 20f * d) }
             .clip(shape)
-            .background(c.surface.copy(alpha = 0.96f))
-            .border(1.dp, c.accent.copy(alpha = 0.18f), shape)
+            .background(c.surfaceHigh)
             .pointerInput(Unit) {
-                detectVerticalDragGestures(onDragEnd = {
-                    when {
-                        drag < -150 * d -> onOpen()
-                        drag < -20 * d -> expanded = true
-                        drag > 20 * d -> expanded = false
-                    }
-                    drag = 0f
-                }) { _, amount -> drag += amount }
+                detectVerticalDragGestures(onDragEnd = { if (drag < -60 * d) onOpen(); drag = 0f }) { _, amount -> drag += amount }
             }
             .press(scaleTo = 0.98f, onClick = onOpen)
-            .animateContentSize(spring(dampingRatio = 0.7f, stiffness = 400f))
-            .padding(start = 14.dp, end = 10.dp, top = 6.dp, bottom = 10.dp)
+            .padding(8.dp),
+        verticalAlignment = Alignment.CenterVertically,
     ) {
-        Column(Modifier.align(Alignment.CenterHorizontally).padding(bottom = 6.dp)) {
-            repeat(2) {
-                Box(Modifier.padding(vertical = 1.5.dp).width(26.dp).height(3.dp).clip(CircleShape).background(c.muted.copy(alpha = 0.5f)))
-            }
+        Box(Modifier.size(44.dp).graphicsLayer { rotationZ = if (ui.playing) angle else frozen }.clip(CircleShape).background(c.bg), contentAlignment = Alignment.Center) {
+            Cover(song.thumb, CircleShape, 44.dp)
+            Box(Modifier.size(7.dp).clip(CircleShape).background(c.surfaceHigh))
         }
-        if (expanded) {
-            Row(Modifier.fillMaxWidth().height(72.dp).padding(bottom = 8.dp)) {
-                Cover(song.thumb, Shapes.album, 72.dp)
-                Spacer(Modifier.width(10.dp))
-                Box(Modifier.weight(1f).height(72.dp).clip(RoundedCornerShape(12.dp)).background(c.surfaceHigh)) {
-                    if (song.thumb.isNotBlank()) {
-                        com.ykwim.ui.components.BlurImage(song.thumb, Modifier.matchParentSize(), alpha = 0.7f)
-                    }
-                    Box(Modifier.matchParentSize().background(c.bg.copy(alpha = 0.35f)))
-                    Txt(
-                        liveLyric() ?: song.title, size = 16.sp, weight = FontWeight.Black, color = c.accent, maxLines = 2,
-                        modifier = Modifier.align(Alignment.CenterStart).padding(horizontal = 14.dp),
-                    )
-                }
-            }
+        Spacer(Modifier.width(10.dp))
+        Column(Modifier.weight(1f)) {
+            Txt(song.title, size = 13.sp, weight = FontWeight.ExtraBold)
+            val line = liveLyric()
+            Txt(if (line != null) "\u201C$line\u201D" else song.artist, size = 12.sp, weight = FontWeight.Normal, color = if (line != null) c.accent else c.muted)
         }
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Column(Modifier.weight(1f)) {
-                Txt(song.title, size = 14.sp, weight = FontWeight.ExtraBold)
-                Txt(song.artist, size = 12.sp, weight = FontWeight.SemiBold, color = c.muted)
-            }
-            Box(Modifier.size(44.dp).clip(CircleShape).press(scaleTo = 0.85f) { PlayerConnection.toggle() }, contentAlignment = Alignment.Center) {
-                Icon(if (ui.playing) YkIcons.pause else YkIcons.play, c.accent, size = 26.dp, contentDescription = if (ui.playing) "Pause" else "Play")
-            }
+        Box(Modifier.size(44.dp).clip(CircleShape).press(scaleTo = 0.85f) { PlayerConnection.toggle() }, contentAlignment = Alignment.Center) {
+            Icon(if (ui.playing) YkIcons.pause else YkIcons.play, c.text, size = 22.dp, contentDescription = if (ui.playing) "Pause" else "Play")
+        }
+        Box(Modifier.size(44.dp).clip(CircleShape).press(scaleTo = 0.85f) { PlayerConnection.next() }, contentAlignment = Alignment.Center) {
+            Icon(YkIcons.next, c.text, size = 22.dp, contentDescription = "Next")
         }
     }
 }

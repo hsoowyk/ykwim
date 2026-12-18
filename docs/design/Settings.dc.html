@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Settings</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700;12..96,800&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#0d0b0e}
+a{color:#FF8F8F}a:hover{color:#ffb3b3}
+.h{font-family:'Bricolage Grotesque',sans-serif}
+.r>*{flex-shrink:0}
+.lbl{font-size:11px;font-weight:600;letter-spacing:.08em;color:#ADA4AB;text-transform:uppercase;padding:6px 4px 0}
+.card{border-radius:20px;background:#1C191F;padding:4px 14px;display:flex;flex-direction:column}
+.row{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:46px;font-size:14px;border-top:1px solid #26222A}
+.row:first-child{border-top:0}
+.v{font-size:12px;color:#ADA4AB;text-align:right}
+</style>
+</helmet>
+<div class="r" style="width: 390px; height: 1820px; box-sizing: border-box; background: #121014; color: #F4EEF0; font-family: Inter, sans-serif; display: flex; flex-direction: column; gap: 8px; padding: 20px 16px">
+  <h1 class="h" style="margin: 0 4px 6px; font-size: 28px; font-weight: 700">Settings</h1>
+  <div class="card"><div class="row"><span style="display: flex; align-items: center; gap: 10px"><span style="width: 36px; height: 36px; border-radius: 50%; background: #C9A7FF; color: #1a0f10; font-weight: 700; display: flex; align-items: center; justify-content: center">A</span>Ana</span><span class="v">Profiles · YouTube Music</span></div></div>
+  <div class="card">
+    <div class="row"><span>Plugins</span><span class="v">14 · 3 updates</span></div>
+    <div class="row"><span>Player and playback</span><span class="v">Disc · remember queue</span></div>
+    <div class="row"><span>Audio</span><span class="v">AutoEq · −14 LUFS</span></div>
+    <div class="row"><span>Lyrics</span><span class="v">Sources · translation</span></div>
+    <div class="row"><span>Downloads and backup</span><span class="v">Weekly</span></div>
+    <div class="row"><span>Appearance and layout</span><span class="v">ykwim · red</span></div>
+  </div>
+  <span class="lbl">Private session</span>
+  <div class="card"><div class="row"><span>No history or stats</span><span class="v">Off · auto off after 6 h</span></div></div>
+  <span class="lbl">Music on this phone</span>
+  <div class="card">
+    <div class="row"><span>Folders</span><span class="v">Music, Download · excluding WhatsApp</span></div>
+    <div class="row"><span>Ignore short files</span><span class="v">under 30 s</span></div>
+    <div class="row"><span>Artist separators</span><span class="v">; / feat.</span></div>
+    <div class="row"><span>Auto-tag</span><span class="v">MusicBrainz · Discogs · AcoustID</span></div>
+    <div class="row"><span>One library</span><span class="v">Phone, then server, then streaming</span></div>
+  </div>
+  <span class="lbl">Privacy</span>
+  <div class="card">
+    <div class="row"><span>App lock</span><span class="v">Fingerprint</span></div>
+    <div class="row"><span>Hide song on lock screen</span><span class="v">Off</span></div>
+    <div class="row"><span>Proxy</span><span class="v">SOCKS · 2 plugins</span></div>
+    <div class="row"><span>Secure DNS</span><span class="v">DoH</span></div>
+  </div>
+  <span class="lbl">Accessibility</span>
+  <div class="card">
+    <div class="row"><span>Simple mode</span><span class="v">Big buttons, only the basics</span></div>
+    <div class="row"><span>High contrast · Reduce motion</span><span class="v">Off · On</span></div>
+    <div class="row"><span>Interface size</span><span class="v">110%</span></div>
+  </div>
+  <span class="lbl">Automation</span>
+  <div class="card">
+    <div class="row"><span>Routines</span><span class="v">Car → Drive · 22h → sleep timer</span></div>
+    <div class="row"><span>NFC tags</span><span class="v">2 tags</span></div>
+    <div class="row"><span>Tasker and MacroDroid</span><span class="v">Intents on</span></div>
+  </div>
+  <span class="lbl">Diagnostics</span>
+  <div class="card">
+    <div class="row"><span>Logs · Crash reports</span><span class="v">Share logs</span></div>
+    <div class="row"><span>Local brain</span><span class="v">12,840 songs · 48,211 plays · 64 playlists</span></div>
+    <div class="row"><span>Plugin profiler</span><span class="v">Slowest: Deezer 1.9 s</span></div>
+    <div class="row"><span>Network</span><span class="v">What left the phone today</span></div>
+    <div class="row"><span>Database</span><span class="v">Compact · rebuild · find missing</span></div>
+    <div class="row"><span>Diagnostic bundle · Debug overlay</span><span class="v">No passwords inside</span></div>
+  </div>
+  <span style="font-size: 12px; color: #ADA4AB; padding: 8px 4px 0">ykwim · APK with patch · Plugin API 2</span>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":1820}}'>
+class Component extends DCLogic {
+  renderVals() {
+    return {};
+  }
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Queues and radio</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700;12..96,800&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#0d0b0e}
+a{color:#FF8F8F}a:hover{color:#ffb3b3}
+.h{font-family:'Bricolage Grotesque',sans-serif}
+.r>*{flex-shrink:0}
+.lbl{font-size:11px;font-weight:600;letter-spacing:.08em;color:#ADA4AB;text-transform:uppercase}
+.sub{font-size:12px;color:#ADA4AB}
+.chip{display:inline-flex;align-items:center;gap:6px;height:32px;padding:0 12px;border-radius:999px;background:#26222A;color:#F4EEF0;font-size:12px;font-weight:500;white-space:nowrap;border:0;font-family:Inter,sans-serif;flex:none}
+.ic{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+</style>
+</helmet>
+<div class="r" style="width: 390px; height: 1000px; box-sizing: border-box; background: #121014; color: #F4EEF0; font-family: Inter, sans-serif; display: flex; flex-direction: column; gap: 14px; padding: 20px 0">
+  <div style="display: flex; justify-content: space-between; align-items: baseline; padding: 0 20px">
+    <h1 class="h" style="margin: 0; font-size: 28px; font-weight: 700">Queues</h1><span class="sub">1 h 12 min left</span>
+  </div>
+  <div style="display: flex; gap: 8px; padding: 0 20px; overflow: hidden">
+    <span class="chip" style="background: {{accent}}; color: #1a0f10">Right now · playing</span><span class="chip">Rio de Vidro · 4/11</span><span class="chip">Workout · 0:42</span><span class="chip">+ New</span>
+  </div>
+  <div style="display: flex; gap: 8px; padding: 0 20px; overflow: hidden">
+    <button class="chip">Save as playlist</button><button class="chip">Shuffle: fewer repeats</button><button class="chip">Remove played</button><button class="chip">Undo</button>
+  </div>
+  <div style="margin: 0 20px; border-radius: 16px; background: #1C191F; padding: 10px 12px; display: flex; align-items: center; gap: 12px">
+    <span style="width: 48px; height: 48px; border-radius: 10px; flex: none; background: radial-gradient(circle at 30% 30%, #ffd6a8 0 20%, transparent 21%), #e5484d"></span>
+    <div style="flex: 1; display: flex; flex-direction: column; gap: 2px"><span style="font-size: 14px; font-weight: 600; color: {{accent}}">Carimbó do Futuro</span><span class="sub">Os Pássaros Elétricos · now</span></div>
+  </div>
+  <span class="lbl" style="padding: 0 20px">Up next</span>
+  <div style="display: flex; flex-direction: column; padding: 0 20px">
+    <sc-for list="{{next}}" as="s" hint-placeholder-count="5">
+      <div style="display: flex; align-items: center; gap: 12px; min-height: 64px">
+        <svg class="ic" viewBox="0 0 24 24" aria-hidden="true" style="color: #6f6670"><path d="M5 9h14M5 15h14"/></svg>
+        <span style="width: 44px; height: 44px; border-radius: 8px; background: {{s.bg}}; flex: none"></span>
+        <div style="flex: 1; display: flex; flex-direction: column; gap: 3px; min-width: 0">
+          <span style="font-size: 14px; font-weight: 500">{{s.t}}</span>
+          <span class="sub">{{s.a}}</span>
+          <sc-if value="{{s.hasWhy}}" hint-placeholder-val="{{ true }}"><span style="font-size: 11px; color: #C9A7FF">✦ {{s.why}}</span></sc-if>
+        </div>
+      </div>
+    </sc-for>
+  </div>
+  <div style="margin: 0 20px; border-radius: 18px; background: #1C191F; padding: 14px; display: flex; flex-direction: column; gap: 10px">
+    <div style="display: flex; justify-content: space-between"><span style="font-size: 14px; font-weight: 600">Autoplay radio</span><span class="sub">Skip-aware · Smart shuffle</span></div>
+    <span class="lbl">Content filters</span>
+    <div style="display: flex; gap: 6px; flex-wrap: wrap"><span class="chip" style="border: 1px solid {{accent}}">No AI-made music</span><span class="chip">Clean only</span><span class="chip" style="border: 1px solid {{accent}}">No covers</span><span class="chip">No live</span><span class="chip">PT, ES, JA</span></div>
+  </div>
+  <div style="margin: 0 20px; border-radius: 18px; background: #1C191F; padding: 14px; display: flex; flex-direction: column; gap: 10px">
+    <span style="font-size: 14px; font-weight: 600">From A to B</span>
+    <div style="display: flex; align-items: center; gap: 10px">
+      <span style="flex: 1; font-size: 13px; padding: 8px 10px; border-radius: 10px; background: #26222A">Vento Norte</span>
+      <span style="color: {{accent}}; font-weight: 700">→</span>
+      <span style="flex: 1; font-size: 13px; padding: 8px 10px; border-radius: 10px; background: #26222A">Ilha</span>
+    </div>
+    <span class="sub">12 songs that slowly turn one into the other</span>
+  </div>
+  <div style="display: flex; gap: 8px; padding: 0 20px; overflow: hidden"><span class="chip">Library radio</span><span class="chip">Deep cuts radio</span><span class="chip">Decade: 90s</span><span class="chip">Queue history</span></div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"accent":{"editor":"color","default":"#FF8F8F","options":["#FF8F8F","#C9A7FF","#8EC9FF","#8FE3C0"]},"$preview":{"width":390,"height":1000}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const c = (a, b) => 'radial-gradient(circle at 30% 30%, ' + a + ' 0 20%, transparent 21%), ' + b;
+    const next = [
+      { t: 'Ponte Velha', a: 'Os Pássaros Elétricos', why: '', bg: c('#8fe3c0', '#174a3c') },
+      { t: 'Neon na Chuva', a: 'Lua de Neon', why: 'You played it 40× in March', bg: c('#ff8fab', '#3d1f4f') },
+      { t: 'Sereia de Asfalto', a: 'Banda Igapó', why: 'New to you · fans of Duda Vento like it', bg: c('#ffe08a', '#5a4513') },
+      { t: 'Vento Norte', a: 'Duda Vento', why: 'Co-DJ: one extra', bg: c('#ffd6a8', '#b4472d') },
+      { t: 'Remanso', a: 'Maré Alta', why: 'Same mood, 92 BPM', bg: c('#a8f0ff', '#0d4d5c') }
+    ].map((s) => ({ ...s, hasWhy: !!s.why }));
+    return { accent: this.props.accent ?? '#FF8F8F', next };
+  }
+}
+</script>
+</body>
+</html>

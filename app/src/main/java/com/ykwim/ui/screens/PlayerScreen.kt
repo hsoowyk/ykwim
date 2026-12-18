@@ -73,9 +73,17 @@ import com.ykwim.ui.theme.Condensed
 import com.ykwim.ui.theme.Shapes
 import com.ykwim.ui.theme.Yk
 import kotlin.math.roundToInt
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.lerp
 
 @Composable
-fun PlayerScreen(ui: PlayerUi, motion: Motion, onClose: () -> Unit, onOpenMore: () -> Unit, onOpenLyrics: () -> Unit) {
+fun PlayerScreen(ui: PlayerUi, motion: Motion, onClose: () -> Unit, onOpenMore: () -> Unit, onOpenLyrics: () -> Unit, onOpenQueue: () -> Unit = onOpenMore) {
+    // Player style: 0 = classic (the original), 1 = disc (the new design). Classic stays the default.
+    if (PlayerStyle.pref.state.collectAsState().value == 1) return DiscPlayerScreen(ui, motion, onClose, onOpenMore, onOpenLyrics, onOpenQueue)
     val c = Yk.colors
     val song = ui.current ?: return
     val tint by rememberCoverTint(song.thumb)
@@ -290,6 +298,223 @@ private fun ControlsPanel(ui: PlayerUi, motion: Motion, glow: Color, onOpenMore:
                     .offset { IntOffset((16.dp.toPx() + scrubFrac * widthPx - 26.dp.toPx()).roundToInt(), (-40).dp.roundToPx()) }
                     .clip(RoundedCornerShape(10.dp)).background(c.text).padding(horizontal = 10.dp, vertical = 3.dp)
             ) { Txt((scrubFrac * durMs / 1000).toLong().formatTime(), size = 20.sp, weight = FontWeight.SemiBold, color = c.bg, family = Condensed) }
+        }
+    }
+}
+
+object PlayerStyle { val pref = com.ykwim.data.Prefs.pref("playerStyle", 0) }
+
+@Composable
+fun DiscPlayerScreen(ui: PlayerUi, motion: Motion, onClose: () -> Unit, onOpenMore: () -> Unit, onOpenLyrics: () -> Unit, onOpenQueue: () -> Unit = onOpenMore) {
+    val c = Yk.colors
+    val song = ui.current ?: return
+    val tint by rememberCoverTint(song.thumb)
+    val density = LocalDensity.current
+    val context = LocalContext.current
+    val view = LocalView.current
+    var dragY by remember { mutableFloatStateOf(0f) }
+    val settle by animateFloatAsState(dragY, spring(dampingRatio = 0.8f), label = "drag")
+    val favorites by LocalStore.favorites.collectAsState()
+    val liked = favorites.any { it.id == song.id }
+    val brain by com.ykwim.data.Brain.data.collectAsState()
+    val reactive by com.ykwim.data.Prefs.reactiveBg.state.collectAsState()
+
+    Box(
+        Modifier
+            .fillMaxSize()
+            .graphicsLayer { translationY = settle.coerceAtLeast(0f) }
+            .background(lerp(c.bg, tint.primary, 0.12f))
+            .pointerInput(Unit) {
+                detectVerticalDragGestures(
+                    onDragEnd = { if (dragY > 180 * density.density) onClose(); dragY = 0f },
+                    onDragCancel = { dragY = 0f },
+                ) { _, d -> dragY = (dragY + d).coerceAtLeast(0f) }
+            }
+    ) {
+        // The design's glow: three soft lights taken from the cover.
+        Canvas(Modifier.fillMaxSize()) {
+            val glows = listOf(Triple(tint.primary, Offset(0.2f, 0.15f), 0.55f), Triple(tint.secondary, Offset(0.85f, 0.4f), 0.4f), Triple(tint.tertiary, Offset(0.4f, 0.9f), 0.45f))
+            glows.forEach { (col, at, r) ->
+                val center = Offset(size.width * at.x, size.height * at.y)
+                val rad = size.maxDimension * r
+                drawCircle(Brush.radialGradient(listOf(col.copy(alpha = 0.5f), col.copy(alpha = 0f)), center, rad), rad, center)
+            }
+        }
+        if (reactive) ReactiveBackground(tint, motion, Modifier.fillMaxSize().graphicsLayer { alpha = 0.35f })
+        BoxWithConstraints(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing)) {
+            val disc = minOf(maxWidth - 90.dp, maxHeight * 0.36f)
+            Column(Modifier.fillMaxSize().padding(horizontal = 16.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                // Header
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    RoundButton(YkIcons.down, c.text, 48.dp, "Minimize", onClose)
+                    Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
+                        Txt("PLAYING FROM", size = 11.sp, weight = FontWeight.Normal, color = c.textSoft, letterSpacing = 1.sp)
+                        Txt(playingFrom(song), size = 13.sp, weight = FontWeight.ExtraBold)
+                    }
+                    RoundButton(YkIcons.more, c.text, 48.dp, "More", onOpenMore)
+                }
+                // Disc: grooves, the cover as the label, a spindle hole.
+                Box(Modifier.fillMaxWidth().padding(vertical = 4.dp), contentAlignment = Alignment.Center) {
+                    Box(
+                        Modifier.size(disc).graphicsLayer { rotationZ = motion.rotation; shadowElevation = 40f; shape = CircleShape; clip = true }
+                            .background(Color(0xFF141014)),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Canvas(Modifier.fillMaxSize()) {
+                            val step = 2.dp.toPx()
+                            var r = size.minDimension / 2
+                            var i = 0
+                            while (r > size.minDimension * 0.2f) { if (i % 2 == 0) drawCircle(Color(0xFF1D181C), r); else drawCircle(Color(0xFF141014), r); r -= step; i++ }
+                        }
+                        Cover(song.thumb, CircleShape, disc * 0.4f)
+                        Box(Modifier.size(disc * 0.03f).clip(CircleShape).background(Color(0xFF160F12)))
+                    }
+                }
+                // Title + like
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Txt(song.title, size = 24.sp, weight = FontWeight.Bold, maxLines = 2)
+                        Txt(song.artist, size = 15.sp, weight = FontWeight.Normal, color = c.textSoft)
+                    }
+                    RoundButton(if (liked) YkIcons.heartFilled else YkIcons.heart, if (liked) c.accent else c.text, 48.dp, if (liked) "Liked" else "Like") {
+                        LocalStore.toggleFavorite(song)
+                        if (com.ykwim.data.Account.signedIn) com.ykwim.data.Repo.like(song, LocalStore.isFavorite(song.id))
+                        view.performHapticFeedback(HapticFeedbackConstants.CONFIRM)
+                        if (LocalStore.isFavorite(song.id)) com.ykwim.ui.components.Sounds.chime()
+                    }
+                }
+                // Facts
+                val fmt by com.ykwim.playback.NowFormat.info.collectAsState()
+                val plays = brain.stats[song.id]?.plays ?: 0
+                val speed by com.ykwim.data.Prefs.speed.state.collectAsState()
+                val tags = listOfNotNull(
+                    song.album.takeIf { it.isNotBlank() },
+                    fmt?.let { "${it.codec}" + if (it.kbps > 0) " ${it.kbps}k" else "" },
+                    if (speed != 1f) "%.2gx".format(speed) else null,
+                    if (plays > 0) "played $plays×" else "first listen",
+                    brain.ratings[song.id]?.let { "★".repeat(it) },
+                )
+                Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    tags.forEach { t ->
+                        Txt(t, size = 12.sp, weight = FontWeight.Medium, modifier = Modifier.clip(CircleShape).background(Color.White.copy(alpha = 0.1f)).padding(horizontal = 10.dp, vertical = 5.dp))
+                    }
+                }
+                Seek(ui, tint.primary)
+                // Transport
+                Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                    RoundButton(YkIcons.shuffle, if (ui.shuffle) c.accent else c.text, 48.dp, "Shuffle") { PlayerConnection.setShuffle(!ui.shuffle) }
+                    RoundButton(YkIcons.prev, c.text, 48.dp, "Previous") { PlayerConnection.previous() }
+                    Box(
+                        Modifier.size(76.dp).clip(CircleShape).background(c.text).press(scaleTo = 0.88f) { com.ykwim.ui.components.Sounds.pop(); PlayerConnection.toggle() },
+                        contentAlignment = Alignment.Center,
+                    ) { Icon(if (ui.playing) YkIcons.pause else YkIcons.play, lerp(c.bg, tint.primary, 0.1f), size = 30.dp, contentDescription = if (ui.playing) "Pause" else "Play") }
+                    RoundButton(YkIcons.next, c.text, 48.dp, "Next") { PlayerConnection.next() }
+                    val left by com.ykwim.playback.RepeatN.left.collectAsState()
+                    Box(contentAlignment = Alignment.TopEnd) {
+                        RoundButton(YkIcons.repeat, if (ui.repeat != androidx.media3.common.Player.REPEAT_MODE_OFF) c.accent else c.text, 48.dp, "Repeat") { PlayerConnection.cycleRepeat() }
+                        val badge = if (left > 0) "×$left" else if (ui.repeat == androidx.media3.common.Player.REPEAT_MODE_ONE) "1" else null
+                        if (badge != null) Txt(badge, size = 10.sp, weight = FontWeight.Black, color = c.accent, modifier = Modifier.padding(top = 6.dp, end = 4.dp))
+                    }
+                }
+                Spacer(Modifier.weight(1f))
+                // Shortcuts
+                val sleeping by com.ykwim.playback.SleepTimer.endsAt.collectAsState()
+                Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp), horizontalArrangement = Arrangement.SpaceBetween) {
+                    RoundButton(YkIcons.lyrics, c.text, 48.dp, "Lyrics", onOpenLyrics)
+                    RoundButton(YkIcons.sparkle, c.text, 48.dp, "Mood and modes", onOpenMore)
+                    RoundButton(YkIcons.moon, if (sleeping > 0 || com.ykwim.playback.SleepTimer.active) c.accent else c.text, 48.dp, "Sleep timer", onOpenMore)
+                    RoundButton(YkIcons.cast, c.text, 48.dp, "Output") { openOutputSwitcher(context) }
+                    RoundButton(YkIcons.queue, c.text, 48.dp, "Queue", onOpenQueue)
+                }
+                // Lyric line
+                val line = liveLyric()
+                if (line != null) Column(
+                    Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(Color.Black.copy(alpha = 0.28f)).press(scaleTo = 0.98f, onClick = onOpenLyrics).padding(horizontal = 16.dp, vertical = 12.dp),
+                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                ) {
+                    Txt("LYRICS", size = 11.sp, weight = FontWeight.ExtraBold, color = c.textSoft, letterSpacing = 1.sp)
+                    Txt(line, size = 18.sp, weight = FontWeight.Bold, family = com.ykwim.ui.theme.Display, maxLines = 2)
+                }
+            }
+        }
+    }
+}
+
+/** Where the queue came from, for the header. */
+private fun playingFrom(song: com.ykwim.data.Song): String {
+    com.ykwim.playback.SongRules.albumOf(song.id)?.title?.let { return it }
+    com.ykwim.data.Brain.why[song.id]?.let { return it }
+    val src = com.ykwim.plugins.Tracks.parse(song.id)?.first?.let { com.ykwim.plugins.Plugins.find0(it)?.name }
+    return src ?: "Your queue"
+}
+
+/** Android's own "play on" picker (14+), else the Bluetooth settings. */
+private fun openOutputSwitcher(context: android.content.Context) {
+    val ok = if (android.os.Build.VERSION.SDK_INT >= 34) runCatching { android.media.MediaRouter2.getInstance(context).showSystemOutputSwitcher() }.getOrDefault(false) else false
+    if (!ok) runCatching {
+        context.startActivity(android.content.Intent("com.android.systemui.action.LAUNCH_MEDIA_OUTPUT_DIALOG").setPackage("com.android.systemui")
+            .putExtra("package_name", context.packageName).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK))
+    }.onFailure { runCatching { context.startActivity(android.content.Intent(android.provider.Settings.ACTION_BLUETOOTH_SETTINGS).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)) } }
+}
+
+/** Waveform-style seek bar (bars shaped from the song id), times and the quality badge under it. */
+@Composable
+private fun Seek(ui: PlayerUi, glow: Color) {
+    val c = Yk.colors
+    val song = ui.current ?: return
+    val durMs = ui.durationMs.coerceAtLeast(1)
+    val clock = com.ykwim.ui.components.rememberClock(periodMs = 250)
+    var scrubbing by remember { mutableStateOf(false) }
+    var scrubFrac by remember { mutableFloatStateOf(0f) }
+    var widthPx by remember { mutableFloatStateOf(1f) }
+    val bars = remember(song.id) {
+        val r = kotlin.random.Random(song.id.hashCode())
+        List(48) { i -> (0.25f + 0.75f * (0.55f * r.nextFloat() + 0.45f * kotlin.math.abs(kotlin.math.sin(i * 0.37f + r.nextFloat())))) }
+    }
+    fun frac(): Float { clock.ms; return if (scrubbing) scrubFrac else (PlayerConnection.positionMs.toFloat() / durMs).coerceIn(0f, 1f) }
+    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Canvas(
+            Modifier.fillMaxWidth().height(44.dp)
+                .onSizeChanged { widthPx = it.width.toFloat().coerceAtLeast(1f) }
+                .pointerInput(Unit) { detectTapGestures { o -> PlayerConnection.seekTo((o.x / widthPx * durMs).toLong()) } }
+                .pointerInput(Unit) {
+                    detectHorizontalDragGestures(
+                        onDragStart = { o -> scrubbing = true; scrubFrac = (o.x / widthPx).coerceIn(0f, 1f) },
+                        onDragEnd = { PlayerConnection.seekTo((scrubFrac * durMs).toLong()); scrubbing = false },
+                        onDragCancel = { scrubbing = false },
+                    ) { ch, _ -> scrubFrac = (ch.position.x / widthPx).coerceIn(0f, 1f) }
+                }
+        ) {
+            val gap = 3.dp.toPx()
+            val w = (size.width - gap * (bars.size - 1)) / bars.size
+            val f = frac()
+            bars.forEachIndexed { i, h ->
+                val x = i * (w + gap)
+                val bh = size.height * h
+                val played = (x + w / 2) / size.width <= f
+                drawRoundRect(if (played) c.accent else c.text.copy(alpha = 0.25f), Offset(x, (size.height - bh) / 2), Size(w, bh), CornerRadius(2.dp.toPx()))
+            }
+            if (scrubbing) drawLine(glow, Offset(f * size.width, 0f), Offset(f * size.width, size.height), strokeWidth = 2.dp.toPx())
+        }
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            val sec by remember { androidx.compose.runtime.derivedStateOf { (if (scrubbing) (scrubFrac * durMs).toLong() else clock.ms) / 1000 } }
+            Txt(sec.formatTime(), size = 12.sp, weight = FontWeight.Normal, color = c.textSoft)
+            Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
+                val fmt by com.ykwim.playback.NowFormat.info.collectAsState()
+                fmt?.let { f ->
+                    val lossless = f.badge == "Lossless" || f.badge == "Hi-Res"
+                    val col = if (lossless) Color(0xFFB794FF) else c.accent
+                    Row(
+                        Modifier.clip(CircleShape).background(col.copy(alpha = 0.22f)).press(scaleTo = 0.95f) { com.ykwim.ui.Nav.open("sound-path") }.padding(horizontal = 10.dp, vertical = 5.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Box(Modifier.size(8.dp).clip(CircleShape).background(col))
+                        Spacer(Modifier.width(6.dp))
+                        Txt(listOfNotNull(f.badge, f.detail.ifBlank { null }).joinToString(" · ").uppercase(), size = 11.sp, weight = FontWeight.ExtraBold, color = lerp(col, Color.White, 0.6f))
+                    }
+                }
+            }
+            Txt("-" + ((durMs / 1000) - sec).coerceAtLeast(0).formatTime(), size = 12.sp, weight = FontWeight.Normal, color = c.textSoft)
         }
     }
 }

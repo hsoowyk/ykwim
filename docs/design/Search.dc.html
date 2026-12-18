@@ -1,0 +1,99 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Search</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700;12..96,800&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#0d0b0e}
+a{color:#FF8F8F}a:hover{color:#ffb3b3}
+.h{font-family:'Bricolage Grotesque',sans-serif}
+.r>*{flex-shrink:0}
+.sub{font-size:12px;color:#ADA4AB}
+.lbl{font-size:11px;font-weight:600;letter-spacing:.08em;color:#ADA4AB;text-transform:uppercase}
+.chip{display:inline-flex;align-items:center;height:32px;padding:0 12px;border-radius:999px;background:#26222A;color:#F4EEF0;font-size:13px;font-weight:500;white-space:nowrap;flex:none}
+.ic{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.ib{width:44px;height:44px;border:0;border-radius:22px;background:transparent;color:#F4EEF0;display:flex;align-items:center;justify-content:center;padding:0;flex:none}
+.src{font-size:10px;font-weight:600;padding:2px 6px;border-radius:6px;background:#26222A;color:#ADA4AB}
+</style>
+</helmet>
+<div class="r" style="width: 390px; height: 1000px; box-sizing: border-box; background: #121014; color: #F4EEF0; font-family: Inter, sans-serif; display: flex; flex-direction: column; gap: 16px; padding: 20px 0">
+  <div style="margin: 0 20px; height: 52px; border-radius: 26px; background: #1C191F; border: 1px solid {{accent}}; display: flex; align-items: center; gap: 10px; padding: 0 4px 0 16px">
+    <svg class="ic" viewBox="0 0 24 24" aria-hidden="true" style="color: #ADA4AB"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg>
+    <span style="flex: 1; font-size: 15px">maré</span>
+    <button class="ib" aria-label="Search by voice"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></button>
+    <button class="ib" aria-label="Hum to search" style="background: #26222A"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12h2M7 8v8M11 5v14M15 9v6M19 11v2M21 12h0"/></svg></button>
+  </div>
+  <div style="display: flex; gap: 8px; padding: 0 20px; overflow: hidden">
+    <span class="chip" style="background: {{accent}}; color: #1a0f10">All</span><span class="chip">Songs</span><span class="chip">Videos</span><span class="chip">Albums</span><span class="chip">Artists</span><span class="chip">Lyrics</span><span class="chip">Podcasts</span>
+  </div>
+  <div style="display: flex; gap: 18px; padding: 0 20px; border-bottom: 1px solid #26222A; font-size: 13px">
+    <span style="padding: 10px 0; border-bottom: 2px solid {{accent}}; font-weight: 600">Everywhere</span>
+    <span style="padding: 10px 0; color: #ADA4AB">YouTube 24</span>
+    <span style="padding: 10px 0; color: #ADA4AB">SoundCloud 8</span>
+    <span style="padding: 10px 0; color: #ADA4AB">On phone 3</span>
+    <span style="padding: 10px 0; color: #ADA4AB">Jellyfin 2</span>
+  </div>
+  <div style="margin: 0 20px; border-radius: 14px; background: #1C191F; padding: 10px 14px; display: flex; flex-direction: column; gap: 4px">
+    <span class="sub">Try</span>
+    <code style="font-size: 12px; color: #F4EEF0; font-family: ui-monospace, monospace; line-height: 1.5">artist:"Maré Alta" year:2020..2024 bpm:90..110 -ao vivo</code>
+  </div>
+  <div style="margin: 0 20px; border-radius: 20px; background: #1C191F; padding: 16px; display: flex; align-items: center; gap: 14px">
+    <span style="width: 72px; height: 72px; border-radius: 50%; flex: none; background: radial-gradient(circle at 30% 30%, #a8f0ff 0 20%, transparent 21%), #0d4d5c"></span>
+    <div style="flex: 1; display: flex; flex-direction: column; gap: 4px"><span class="lbl">Top result · Artist</span><span class="h" style="font-size: 22px; font-weight: 700">Maré Alta</span><span class="sub">1.2M monthly listeners</span></div>
+    <button aria-label="Shuffle Maré Alta" style="width: 48px; height: 48px; border-radius: 24px; border: 0; background: {{accent}}; display: flex; align-items: center; justify-content: center; flex: none"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" style="fill: #1a0f10"><path d="M8 5v14l11-7z"/></svg></button>
+  </div>
+  <div style="display: flex; flex-direction: column; padding: 0 20px">
+    <span class="lbl" style="padding-bottom: 6px">Songs</span>
+    <sc-for list="{{songs}}" as="s" hint-placeholder-count="4">
+      <div style="display: flex; align-items: center; gap: 12px; min-height: 60px">
+        <span style="width: 48px; height: 48px; border-radius: 10px; background: {{s.bg}}; flex: none"></span>
+        <div style="flex: 1; display: flex; flex-direction: column; gap: 3px; min-width: 0">
+          <span style="font-size: 14px; font-weight: 500">{{s.t}}</span>
+          <span style="display: flex; gap: 6px; align-items: center"><span class="sub">{{s.a}}</span><span class="src">{{s.src}}</span></span>
+        </div>
+        <svg class="ic" viewBox="0 0 24 24" aria-hidden="true" style="color: #ADA4AB"><circle cx="12" cy="5" r="1.2"/><circle cx="12" cy="12" r="1.2"/><circle cx="12" cy="19" r="1.2"/></svg>
+      </div>
+    </sc-for>
+  </div>
+  <div style="display: flex; flex-direction: column; gap: 8px; padding: 0 20px">
+    <span class="lbl">By a lyric line</span>
+    <div style="border-radius: 16px; background: #1C191F; padding: 14px; display: flex; flex-direction: column; gap: 6px">
+      <span style="font-size: 14px; line-height: 1.5; color: #ADA4AB">"quando a <mark style="background: {{accent}}; color: #1a0f10; border-radius: 4px; padding: 0 3px">maré</mark> subiu, levou o teu nome"</span>
+      <span class="sub">Remanso · Maré Alta · from LRCLIB</span>
+    </div>
+  </div>
+  <div style="margin: 0 20px; border-radius: 16px; border: 1px dashed #35303A; padding: 14px; display: flex; gap: 12px; align-items: center">
+    <svg class="ic" viewBox="0 0 24 24" aria-hidden="true" style="color: {{accent}}"><path d="M10 14a4 4 0 0 1 0-6l3-3a4 4 0 0 1 6 6l-1 1M14 10a4 4 0 0 1 0 6l-3 3a4 4 0 0 1-6-6l1-1"/></svg>
+    <div style="flex: 1; display: flex; flex-direction: column; gap: 2px"><span style="font-size: 13px; font-weight: 600">Spotify link pasted</span><span class="sub">Found the same song on YouTube Music (Odesli)</span></div>
+    <span style="font-size: 13px; font-weight: 600; color: {{accent}}">Play</span>
+  </div>
+  <div style="margin: 0 20px; border-radius: 16px; background: #1C191F; padding: 14px; display: flex; gap: 12px; align-items: center">
+    <svg class="ic" viewBox="0 0 24 24" aria-hidden="true" style="color: {{accent}}"><path d="M12 3l2 6 6 2-6 2-2 6-2-6-6-2 6-2z"/></svg>
+    <span style="flex: 1; font-size: 13px; line-height: 1.4">Ask: <span style="color: #ADA4AB">"músicas tristes dos anos 2000 em português"</span></span>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"accent":{"editor":"color","default":"#FF8F8F","options":["#FF8F8F","#C9A7FF","#8EC9FF","#8FE3C0"]},"$preview":{"width":390,"height":1000}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const c = (a, b) => 'radial-gradient(circle at 30% 30%, ' + a + ' 0 20%, transparent 21%), ' + b;
+    return {
+      accent: this.props.accent ?? '#FF8F8F',
+      songs: [
+        { t: 'Remanso', a: 'Maré Alta', src: '2 sources · FLAC', bg: c('#a8f0ff', '#0d4d5c') },
+        { t: 'Maré Cheia (ao vivo)', a: 'Maré Alta', src: 'Internet Archive', bg: c('#b7e4a1', '#26401c') },
+        { t: 'Mareado', a: 'Kaori Sun', src: 'SoundCloud', bg: c('#ffb38a', '#6b2f12') },
+        { t: 'Maré de Março', a: 'Duda Vento', src: 'On phone', bg: c('#ffd6a8', '#b4472d') }
+      ]
+    };
+  }
+}
+</script>
+</body>
+</html>

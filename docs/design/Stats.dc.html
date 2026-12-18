@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Stats and receipts</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700;12..96,800&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#0d0b0e}
+a{color:#FF8F8F}a:hover{color:#ffb3b3}
+.h{font-family:'Bricolage Grotesque',sans-serif}
+.r>*{flex-shrink:0}
+.lbl{font-size:11px;font-weight:600;letter-spacing:.08em;color:#ADA4AB;text-transform:uppercase}
+.sub{font-size:12px;color:#ADA4AB}
+.chip{display:inline-flex;align-items:center;height:32px;padding:0 12px;border-radius:999px;background:#26222A;color:#F4EEF0;font-size:13px;font-weight:500;white-space:nowrap;flex:none}
+.card{border-radius:20px;background:#1C191F;padding:16px;display:flex;flex-direction:column;gap:12px;margin:0 16px}
+.gb{display:flex;align-items:center;gap:10px;font-size:13px}
+.gb .t{flex:1;height:8px;border-radius:4px;background:#2c2830}
+.mono{font-family:ui-monospace,Menlo,monospace}
+</style>
+</helmet>
+<div class="r" style="width: 390px; height: 1200px; box-sizing: border-box; background: #121014; color: #F4EEF0; font-family: Inter, sans-serif; display: flex; flex-direction: column; gap: 14px; padding: 20px 0">
+  <h1 class="h" style="margin: 0; padding: 0 20px; font-size: 28px; font-weight: 700">Stats and receipts</h1>
+  <div style="display: flex; gap: 8px; padding: 0 20px; overflow: hidden"><span class="chip">Today</span><span class="chip">Week</span><span class="chip" style="background: {{accent}}; color: #1a0f10">Month</span><span class="chip">Year</span><span class="chip">All time</span></div>
+  <div class="card" style="flex-direction: row; gap: 10px; padding: 0; background: transparent">
+    <div style="flex: 1.4; border-radius: 20px; background: #1C191F; padding: 16px; display: flex; flex-direction: column; gap: 4px"><span class="lbl">Minutes</span><span class="h" style="font-size: 34px; font-weight: 800">8,412</span><span class="sub">+18% vs November</span></div>
+    <div style="flex: 1; border-radius: 20px; background: #1C191F; padding: 16px; display: flex; flex-direction: column; gap: 4px"><span class="lbl">Streak</span><span class="h" style="font-size: 34px; font-weight: 800">12</span><span class="sub">days in a row</span></div>
+  </div>
+  <div class="card">
+    <div style="display: flex; justify-content: space-between"><span style="font-size: 14px; font-weight: 600">Listening clock</span><span class="sub">Peak at 22h</span></div>
+    <div style="display: flex; align-items: flex-end; gap: 3px; height: 90px; border-bottom: 1px solid #35303A" role="img" aria-label="Minutes by hour of day, highest at 22h">
+      <sc-for list="{{clock}}" as="c" hint-placeholder-count="24"><span style="flex: 1; height: {{c.h}}; border-radius: 4px 4px 0 0; background: {{c.col}}"></span></sc-for>
+    </div>
+    <div style="display: flex; justify-content: space-between" class="sub"><span>0h</span><span>6h</span><span>12h</span><span>18h</span><span>23h</span></div>
+  </div>
+  <div class="card">
+    <span style="font-size: 14px; font-weight: 600">Top songs</span>
+    <div style="display: flex; flex-direction: column; gap: 10px">
+      <div style="display: flex; gap: 12px; align-items: center"><span class="h" style="width: 16px; font-weight: 700">1</span><span style="width: 40px; height: 40px; border-radius: 8px; background: radial-gradient(circle at 30% 30%, #ff8fab 0 20%, transparent 21%), #3d1f4f"></span><span style="flex: 1; font-size: 14px">Neon na Chuva</span><span class="sub">94 plays</span></div>
+      <div style="display: flex; gap: 12px; align-items: center"><span class="h" style="width: 16px; font-weight: 700">2</span><span style="width: 40px; height: 40px; border-radius: 8px; background: radial-gradient(circle at 30% 30%, #a8f0ff 0 20%, transparent 21%), #0d4d5c"></span><span style="flex: 1; font-size: 14px">Remanso</span><span class="sub">63 plays</span></div>
+      <div style="display: flex; gap: 12px; align-items: center"><span class="h" style="width: 16px; font-weight: 700">3</span><span style="width: 40px; height: 40px; border-radius: 8px; background: radial-gradient(circle at 30% 30%, #ffd6a8 0 20%, transparent 21%), #b4472d"></span><span style="flex: 1; font-size: 14px">Vento Norte</span><span class="sub">51 plays</span></div>
+    </div>
+  </div>
+  <div class="card">
+    <div style="display: flex; justify-content: space-between"><span style="font-size: 14px; font-weight: 600">Genres</span><span class="sub">57 new artists found</span></div>
+    <div class="gb"><span style="width: 84px">Brega</span><span class="t"><span style="display: block; width: 32%; height: 100%; border-radius: 4px; background: {{accent}}"></span></span><span class="sub" style="width: 32px; text-align: right">32%</span></div>
+    <div class="gb"><span style="width: 84px">Indie</span><span class="t"><span style="display: block; width: 21%; height: 100%; border-radius: 4px; background: {{accent}}"></span></span><span class="sub" style="width: 32px; text-align: right">21%</span></div>
+    <div class="gb"><span style="width: 84px">J-pop</span><span class="t"><span style="display: block; width: 17%; height: 100%; border-radius: 4px; background: {{accent}}"></span></span><span class="sub" style="width: 32px; text-align: right">17%</span></div>
+    <div class="gb"><span style="width: 84px">MPB</span><span class="t"><span style="display: block; width: 12%; height: 100%; border-radius: 4px; background: {{accent}}"></span></span><span class="sub" style="width: 32px; text-align: right">12%</span></div>
+  </div>
+  <div style="display: flex; gap: 10px; padding: 0 16px">
+    <div style="flex: 1; height: 250px; border-radius: 20px; background: linear-gradient(170deg, #4b3a8c, #a3361f); padding: 12px; box-sizing: border-box; display: flex; flex-direction: column; gap: 10px">
+      <div style="display: flex; gap: 3px"><span style="flex: 1; height: 3px; border-radius: 2px; background: #ffffff"></span><span style="flex: 1; height: 3px; border-radius: 2px; background: rgba(255,255,255,.4)"></span><span style="flex: 1; height: 3px; border-radius: 2px; background: rgba(255,255,255,.4)"></span><span style="flex: 1; height: 3px; border-radius: 2px; background: rgba(255,255,255,.4)"></span></div>
+      <span style="font-size: 11px; font-weight: 600; letter-spacing: .08em">YOUR YEAR 2026</span>
+      <span class="h" style="font-size: 24px; font-weight: 800; line-height: 1.05; margin-top: auto">You listened to 61,230 minutes</span>
+      <span style="font-size: 12px; color: #f0e6ff">Tap to keep going</span>
+    </div>
+    <div class="mono" style="flex: 1; height: 250px; border-radius: 4px; background: #f6f1e7; color: #2a2320; padding: 14px 12px; box-sizing: border-box; display: flex; flex-direction: column; gap: 6px; font-size: 11px">
+      <span style="text-align: center; font-weight: 700; font-size: 13px">YKWIM RECEIPT</span>
+      <span style="text-align: center">DEC 2026 · ANA</span>
+      <span>----------------------</span>
+      <span>Neon na Chuva ..... 94</span>
+      <span>Remanso ........... 63</span>
+      <span>Vento Norte ....... 51</span>
+      <span>----------------------</span>
+      <span style="font-weight: 700">TOTAL ...... 8,412 min</span>
+      <span style="margin-top: auto; text-align: center">thanks for listening</span>
+    </div>
+  </div>
+  <div style="display: flex; gap: 8px; padding: 0 16px"><span class="chip" style="background: {{accent}}; color: #1a0f10">Share receipt</span><span class="chip">Compare periods</span><span class="chip">Export CSV / JSON</span></div>
+  <span class="sub" style="padding: 0 20px">Everything stays on this phone.</span>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"accent":{"editor":"color","default":"#FF8F8F","options":["#FF8F8F","#C9A7FF","#8EC9FF","#8FE3C0"]},"$preview":{"width":390,"height":1200}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const accent = this.props.accent ?? '#FF8F8F';
+    const v = [8,4,2,1,1,2,6,14,22,18,15,20,26,18,16,20,24,30,38,46,58,70,92,40];
+    const clock = v.map((x, i) => ({ h: Math.max(x, 3) + '%', col: i === 22 ? accent : '#5a4f5c' }));
+    return { accent, clock };
+  }
+}
+</script>
+</body>
+</html>

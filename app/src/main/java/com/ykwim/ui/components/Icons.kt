@@ -15,7 +15,7 @@ import androidx.compose.ui.graphics.vector.rememberVectorPainter
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 
-private fun icon(vararg paths: String, fill: Boolean = false, width: Float = 2.2f): ImageVector =
+private fun icon(vararg paths: String, fill: Boolean = false, width: Float = 1.8f): ImageVector =
     ImageVector.Builder(defaultWidth = 24.dp, defaultHeight = 24.dp, viewportWidth = 24f, viewportHeight = 24f).apply {
         paths.forEach {
             addPath(
@@ -33,9 +33,12 @@ private fun dot(cx: Float, cy: Float, r: Float) = "M${cx - r} ${cy}a$r $r 0 1 0 
 
 object YkIcons {
     val translate = icon("M4 5h9M8.5 3v2M11 5c-.6 3.4-3 6.4-6.5 8.2M6.5 8.5c1.2 2.2 3.2 3.8 5.5 4.8", "M13 21l4-9 4 9M14.4 18h5.2")
-    val home = icon("M4 11l8-6.5 8 6.5v8.5a1.5 1.5 0 0 1-1.5 1.5h-3.5v-6h-6v6H5.5A1.5 1.5 0 0 1 4 19.5z")
-    val library = icon("M3.5 7.5A1.5 1.5 0 0 1 5 6h4.5l2 2.5H19a1.5 1.5 0 0 1 1.5 1.5v8.5A1.5 1.5 0 0 1 19 20H5a1.5 1.5 0 0 1-1.5-1.5z")
-    val search = icon("M11 4.5a6.5 6.5 0 1 0 0 13a6.5 6.5 0 1 0 0-13z", "M16 16l4.5 4.5", width = 2.4f)
+    val home = icon("M4 11l8-7 8 7v9H4z")
+    val library = icon("M5 4v16M10 4v16M15 5l4 15")
+    val search = icon("M11 4a7 7 0 1 0 0 14a7 7 0 1 0 0-14z", "M20 20l-4-4")
+    val explore = icon("M12 3a9 9 0 1 0 0 18a9 9 0 1 0 0-18z", "M15 9l-2 5-4 1 2-5z")
+    val cast = icon("M3 18a3 3 0 0 1 3 3M3 14a7 7 0 0 1 7 7M3 10a11 11 0 0 1 11 11M3 6V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-3")
+    val mic = icon("M12 3a3 3 0 0 1 3 3v5a3 3 0 0 1-6 0V6a3 3 0 0 1 3-3z", "M5 11a7 7 0 0 0 14 0M12 18v3")
     val play = icon("M8 5v14l11-7z", fill = true)
     val pause = icon("M7 5h3.6v14H7zM13.4 5H17v14h-3.6z", fill = true)
     val prev = icon("M18 6v12l-9-6zM5 6h2.6v12H5z", fill = true)

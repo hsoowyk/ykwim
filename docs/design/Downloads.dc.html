@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Downloads, backup and profiles</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700;12..96,800&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#0d0b0e}
+a{color:#FF8F8F}a:hover{color:#ffb3b3}
+.h{font-family:'Bricolage Grotesque',sans-serif}
+.r>*{flex-shrink:0}
+.lbl{font-size:11px;font-weight:600;letter-spacing:.08em;color:#ADA4AB;text-transform:uppercase}
+.sub{font-size:12px;color:#ADA4AB}
+.card{border-radius:20px;background:#1C191F;padding:14px;display:flex;flex-direction:column;gap:8px;margin:0 16px}
+.row{display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:38px;font-size:14px}
+.chip{display:inline-flex;align-items:center;height:30px;padding:0 11px;border-radius:999px;background:#26222A;color:#F4EEF0;font-size:12px;font-weight:500;white-space:nowrap}
+.av{width:40px;height:40px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-weight:700;color:#1a0f10;font-size:15px}
+</style>
+</helmet>
+<div class="r" style="width: 390px; height: 1460px; box-sizing: border-box; background: #121014; color: #F4EEF0; font-family: Inter, sans-serif; display: flex; flex-direction: column; gap: 12px; padding: 20px 0">
+  <h1 class="h" style="margin: 0; padding: 0 20px; font-size: 28px; font-weight: 700">Downloads and backup</h1>
+  <div class="card">
+    <div style="display: flex; height: 10px; border-radius: 5px; overflow: hidden; gap: 2px"><span style="width: 52%; background: {{accent}}"></span><span style="width: 15%; background: #C9A7FF"></span><span style="flex: 1; background: #35303A"></span></div>
+    <div style="display: flex; gap: 14px" class="sub"><span>Downloads 4.1 GB</span><span>Cache 1.2 of 2 GB</span><span>Free 2.6 GB</span></div>
+  </div>
+  <div class="card">
+    <span class="lbl">Downloading · 2</span>
+    <div style="display: flex; flex-direction: column; gap: 4px"><div class="row"><span>Remanso (album)</span><span class="sub">7 of 11 · Pause</span></div><div style="height: 4px; border-radius: 2px; background: linear-gradient(90deg, {{accent}} 64%, #35303A 64%)"></div></div>
+    <div class="row"><span>Ilha</span><span class="sub" style="color: #FFE08A">Failed · Retry</span></div>
+  </div>
+  <div class="card">
+    <span class="lbl">Downloads</span>
+    <div class="row"><span>Quality</span><span class="sub">FLAC when available</span></div>
+    <div class="row"><span>Only on Wi-Fi</span><span class="sub">On</span></div>
+    <div class="row"><span>Folder</span><span class="sub">SD card / Music / ykwim</span></div>
+    <div class="row"><span>File name</span><span class="sub" style="font-family: ui-monospace, monospace">{artist} - {title}</span></div>
+    <div class="row"><span>Cover, tags and lyrics inside</span><span class="sub">On</span></div>
+    <div class="row"><span>Auto-download liked</span><span class="sub">On</span></div>
+    <div class="row"><span>Keep in sync</span><span class="sub">3 playlists</span></div>
+    <div class="row"><span>Smart downloads</span><span class="sub">Up to 8 GB</span></div>
+    <div class="row"><span>Cut SponsorBlock · split chapters</span><span class="sub">On</span></div>
+    <div class="row"><span>Upgrade quality · Pre-cache next 5</span><span class="sub">On</span></div>
+  </div>
+  <div class="card">
+    <span class="lbl">Backup</span>
+    <div class="row"><span>Auto backup</span><span class="sub">Weekly · Nextcloud · with password</span></div>
+    <div style="display: flex; gap: 8px"><span class="chip" style="background: {{accent}}; color: #1a0f10">Back up now</span><span class="chip">Restore</span><span class="chip">Export everything</span></div>
+  </div>
+  <div class="card">
+    <span class="lbl">Import from</span>
+    <div style="display: flex; gap: 6px; flex-wrap: wrap"><span class="chip">Metrolist</span><span class="chip">InnerTune</span><span class="chip">OuterTune</span><span class="chip">SimpMusic</span><span class="chip">Kreate / RiMusic</span><span class="chip">Namida</span><span class="chip">Musicolet</span><span class="chip">Poweramp</span><span class="chip">Spotify data</span><span class="chip">Last.fm</span><span class="chip">YouTube Takeout</span><span class="chip">stats.fm</span><span class="chip">CSV</span></div>
+  </div>
+  <div class="card">
+    <span class="lbl">Profiles and accounts</span>
+    <div style="display: flex; gap: 14px; align-items: flex-start">
+      <div style="display: flex; flex-direction: column; align-items: center; gap: 4px"><span class="av" style="background: #C9A7FF; outline: 2px solid {{accent}}; outline-offset: 2px">A</span><span class="sub">Ana</span></div>
+      <div style="display: flex; flex-direction: column; align-items: center; gap: 4px"><span class="av" style="background: #8EC9FF">L</span><span class="sub">Léo</span></div>
+      <div style="display: flex; flex-direction: column; align-items: center; gap: 4px"><span class="av" style="background: #FFE08A">K</span><span class="sub">Kids</span></div>
+      <div style="display: flex; flex-direction: column; align-items: center; gap: 4px"><span class="av" style="background: #26222A; color: #F4EEF0">+</span><span class="sub">Add</span></div>
+    </div>
+    <div class="row"><span>YouTube Music accounts</span><span class="sub">2 · switch</span></div>
+    <div class="row"><span>Sync devices on Wi-Fi</span><span class="sub">PC-sala</span></div>
+    <div class="row"><span>Send login to another device</span><span class="sub">QR code</span></div>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"accent":{"editor":"color","default":"#FF8F8F","options":["#FF8F8F","#C9A7FF","#8EC9FF","#8FE3C0"]},"$preview":{"width":390,"height":1460}}'>
+class Component extends DCLogic {
+  renderVals() {
+    return { accent: this.props.accent ?? '#FF8F8F' };
+  }
+}
+</script>
+</body>
+</html>

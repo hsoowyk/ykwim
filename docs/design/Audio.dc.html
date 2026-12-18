@@ -1,0 +1,104 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Audio settings</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700;12..96,800&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#0d0b0e}
+a{color:#FF8F8F}a:hover{color:#ffb3b3}
+.h{font-family:'Bricolage Grotesque',sans-serif}
+.r>*{flex-shrink:0}
+.lbl{font-size:11px;font-weight:600;letter-spacing:.08em;color:#ADA4AB;text-transform:uppercase}
+.sub{font-size:12px;color:#ADA4AB}
+.card{border-radius:20px;background:#1C191F;padding:14px;display:flex;flex-direction:column;gap:10px;margin:0 16px}
+.chip{display:inline-flex;align-items:center;height:30px;padding:0 11px;border-radius:999px;background:#26222A;color:#F4EEF0;font-size:12px;font-weight:500;white-space:nowrap}
+.row{display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:36px;font-size:14px}
+.band{display:flex;flex-direction:column;align-items:center;gap:6px;flex:1}
+.trk{width:4px;height:110px;border-radius:2px;background:#35303A;position:relative}
+.knob{position:absolute;left:-7px;width:18px;height:18px;border-radius:50%;background:#F4EEF0}
+.fq{font-size:10px;color:#ADA4AB}
+.st{display:flex;align-items:center;gap:10px;font-size:13px}
+.st .tr{flex:1;height:6px;border-radius:3px;background:#35303A;overflow:hidden}
+</style>
+</helmet>
+<div class="r" style="width: 390px; height: 1960px; box-sizing: border-box; background: #121014; color: #F4EEF0; font-family: Inter, sans-serif; display: flex; flex-direction: column; gap: 12px; padding: 20px 0">
+  <h1 class="h" style="margin: 0; padding: 0 20px; font-size: 28px; font-weight: 700">Audio</h1>
+  <div class="card" style="flex-direction: row; align-items: center; background: #23202a">
+    <span style="width: 10px; height: 10px; border-radius: 50%; background: #8FE3C0; flex: none"></span>
+    <span style="flex: 1; font-size: 13px; line-height: 1.4">"Fone sem fio X" connected · AutoEq preset applied</span>
+  </div>
+  <div class="card">
+    <div style="display: flex; justify-content: space-between; align-items: center"><span style="font-size: 15px; font-weight: 600">Equalizer</span><span class="sub">Graphic · 10 bands · Parametric</span></div>
+    <div style="display: flex; gap: 2px; padding: 8px 0 0">
+      <sc-for list="{{bands}}" as="b" hint-placeholder-count="10">
+        <div class="band"><div class="trk"><span class="knob" style="top: {{b.y}}; background: {{b.k}}"></span></div><span class="fq">{{b.f}}</span></div>
+      </sc-for>
+    </div>
+    <div style="display: flex; gap: 6px; flex-wrap: wrap"><span class="chip">Flat</span><span class="chip" style="background: {{accent}}; color: #1a0f10">AutoEq: Fone X</span><span class="chip">Bass boost</span><span class="chip">Car</span><span class="chip">Import</span></div>
+    <div class="row"><span>Bass +2 · Treble +1 · Preamp −3 dB</span></div>
+  </div>
+  <div class="card">
+    <span class="lbl">Preset per output</span>
+    <div class="row"><span>Headphones</span><span class="sub">AutoEq: Fone X</span></div>
+    <div class="row"><span>Car (Bluetooth)</span><span class="sub">Car</span></div>
+    <div class="row"><span>Phone speaker</span><span class="sub">Flat</span></div>
+  </div>
+  <div class="card">
+    <span class="lbl">Volume and loudness</span>
+    <div class="row"><span>Normalize volume</span><span class="sub">−14 LUFS</span></div>
+    <div class="row"><span>ReplayGain</span><span class="sub">Album</span></div>
+    <div class="row"><span>Limiter · Compressor</span><span class="sub">On · Off</span></div>
+    <div class="row"><span>Protect my ears</span><span class="sub">On</span></div>
+    <div class="row"><span>Skip silence · Fade on play and pause</span><span class="sub">On</span></div>
+  </div>
+  <div class="card">
+    <span class="lbl">Transitions</span>
+    <div style="display: flex; gap: 6px; flex-wrap: wrap"><span class="chip">Gapless</span><span class="chip" style="border: 1px solid {{accent}}">Album-aware</span><span class="chip">Crossfade 6 s</span><span class="chip" style="border: 1px solid {{accent}}">Smart fade</span><span class="chip" style="background: {{accent}}; color: #1a0f10">DJ transitions</span></div>
+    <span class="sub">In a playlist, tap between two songs for a custom transition</span>
+  </div>
+  <div class="card">
+    <span class="lbl">Sound mode and effects</span>
+    <div style="display: flex; gap: 6px; flex-wrap: wrap"><span class="chip">Normal</span><span class="chip">Nightcore</span><span class="chip" style="background: {{accent}}; color: #1a0f10">Slowed + reverb</span><span class="chip">8D</span><span class="chip">Karaoke</span></div>
+    <div style="display: flex; gap: 6px; flex-wrap: wrap"><span class="chip">Reverb</span><span class="chip">Delay</span><span class="chip">Stereo widen</span><span class="chip">Virtualizer</span><span class="chip">Crossfeed</span><span class="chip">Mono</span><span class="chip">Loudness</span><span class="chip">Balance L·R</span></div>
+    <div class="row"><span>Speed 1.00× · Pitch 0 semitones</span><span class="sub">Reset</span></div>
+  </div>
+  <div class="card">
+    <div style="display: flex; justify-content: space-between"><span class="lbl">Stems</span><span class="sub">Experimental · on this phone</span></div>
+    <div class="st"><span style="width: 52px">Voice</span><span class="tr"><span style="display: block; width: 20%; height: 100%; background: {{accent}}"></span></span></div>
+    <div class="st"><span style="width: 52px">Drums</span><span class="tr"><span style="display: block; width: 90%; height: 100%; background: {{accent}}"></span></span></div>
+    <div class="st"><span style="width: 52px">Bass</span><span class="tr"><span style="display: block; width: 100%; height: 100%; background: {{accent}}"></span></span></div>
+    <div class="st"><span style="width: 52px">Other</span><span class="tr"><span style="display: block; width: 75%; height: 100%; background: {{accent}}"></span></span></div>
+  </div>
+  <div class="card">
+    <span class="lbl">Ambience on top</span>
+    <div style="display: flex; gap: 6px; flex-wrap: wrap"><span class="chip" style="background: {{accent}}; color: #1a0f10">Rain 20%</span><span class="chip">Wind</span><span class="chip">Waves</span><span class="chip">White noise</span><span class="chip">Brown noise</span></div>
+  </div>
+  <div class="card">
+    <span class="lbl">Quality</span>
+    <div class="row"><span>Wi-Fi</span><span class="sub">Lossless when available</span></div>
+    <div class="row"><span>Mobile data</span><span class="sub">Opus 128 · Data saver off</span></div>
+    <div class="row"><span>USB DAC</span><span class="sub">Bit-perfect · dither on</span></div>
+    <div class="row"><span>Dolby Atmos</span><span class="sub">Binaural on headphones</span></div>
+    <div class="row"><span>SponsorBlock</span><span class="sub">Skip sponsor · ask on intro</span></div>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"accent":{"editor":"color","default":"#FF8F8F","options":["#FF8F8F","#C9A7FF","#8EC9FF","#8FE3C0"]},"$preview":{"width":390,"height":1960}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const accent = this.props.accent ?? '#FF8F8F';
+    const f = ['31','62','125','250','500','1k','2k','4k','8k','16k'];
+    const y = [30, 22, 38, 50, 55, 48, 40, 34, 44, 52];
+    const bands = f.map((x, i) => ({ f: x, y: y[i] + 'px', k: i < 3 ? accent : '#F4EEF0' }));
+    return { accent, bands };
+  }
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Onboarding — pick plugins</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700;12..96,800&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#0d0b0e}
+a{color:#FF8F8F}a:hover{color:#ffb3b3}
+.h{font-family:'Bricolage Grotesque',sans-serif}
+.lbl{font-size:11px;font-weight:600;letter-spacing:.08em;color:#ADA4AB;text-transform:uppercase}
+.pl{display:flex;align-items:center;gap:12px;min-height:52px;font-size:14px}
+.pl input{width:20px;height:20px;margin:0}
+.ico{width:36px;height:36px;border-radius:10px;flex:none}
+.sub{font-size:12px;color:#ADA4AB}
+.chip{display:inline-flex;align-items:center;gap:6px;height:32px;padding:0 12px;border-radius:999px;background:#26222A;color:#F4EEF0;font-size:12px;font-weight:500}
+</style>
+</helmet>
+<div style="width: 390px; height: 940px; box-sizing: border-box; background: #121014; color: #F4EEF0; font-family: Inter, sans-serif; display: flex; flex-direction: column; accent-color: {{accent}}">
+  <div style="padding: 24px 20px 12px; display: flex; flex-direction: column; gap: 12px">
+    <div style="display: flex; gap: 6px">
+      <span style="flex: 1; height: 4px; border-radius: 2px; background: {{accent}}"></span>
+      <span style="flex: 1; height: 4px; border-radius: 2px; background: {{accent}}"></span>
+      <span style="flex: 1; height: 4px; border-radius: 2px; background: #35303A"></span>
+      <span style="flex: 1; height: 4px; border-radius: 2px; background: #35303A"></span>
+    </div>
+    <h1 class="h" style="margin: 6px 0 0; font-size: 28px; font-weight: 700; line-height: 1.1">Pick your plugins</h1>
+    <p style="margin: 0; font-size: 14px; color: #ADA4AB; line-height: 1.4">From "ykwim default". The app has no music inside: plugins bring it.</p>
+    <div style="display: flex; gap: 6px; flex-wrap: wrap">
+      <span class="chip" style="background: {{accent}}; color: #1a0f10">All</span>
+      <span class="chip">Search</span><span class="chip">Stream</span><span class="chip">Lyrics</span><span class="chip">Cast</span><span class="chip">AI</span>
+    </div>
+  </div>
+  <div style="flex: 1; overflow: hidden; padding: 0 20px; display: flex; flex-direction: column; gap: 4px">
+    <span class="lbl" style="margin-top: 8px">Recommended</span>
+    <label class="pl"><span class="ico" style="background: #e5484d"></span><span style="flex: 1">YouTube Music<br><span class="sub">search · home · radio · stream · login</span></span><input type="checkbox" checked></label>
+    <label class="pl"><span class="ico" style="background: #8FE3C0"></span><span style="flex: 1">Lyrics<br><span class="sub">Better Lyrics · Kugou · NetEase · LRCLIB</span></span><input type="checkbox" checked></label>
+    <span class="lbl" style="margin-top: 10px">More sources</span>
+    <label class="pl"><span class="ico" style="background: #ff7a2f"></span><span style="flex: 1">SoundCloud</span><input type="checkbox"></label>
+    <label class="pl"><span class="ico" style="background: #4aa3c7"></span><span style="flex: 1">Bandcamp</span><input type="checkbox"></label>
+    <label class="pl"><span class="ico" style="background: #9b6cf0"></span><span style="flex: 1">Audius · Jamendo · Internet Archive<br><span class="sub">free and live recordings</span></span><input type="checkbox"></label>
+    <span class="lbl" style="margin-top: 10px">With your subscription</span>
+    <label class="pl"><span class="ico" style="background: #fa5876"></span><span style="flex: 1">Apple Music · Tidal · Qobuz · Spotify</span><input type="checkbox"></label>
+    <span class="lbl" style="margin-top: 10px">Your server or cloud</span>
+    <label class="pl"><span class="ico" style="background: #7c5cff"></span><span style="flex: 1">Jellyfin · Plex · Navidrome · SMB<br><span class="sub">plus Drive, Dropbox, WebDAV, Nextcloud</span></span><input type="checkbox"></label>
+    <span class="lbl" style="margin-top: 10px">Extras</span>
+    <div style="display: flex; flex-wrap: wrap; gap: 6px; padding-top: 4px">
+      <span class="chip">Podcasts</span><span class="chip">Radio Browser</span><span class="chip">Shazam</span><span class="chip">Cast</span><span class="chip">SponsorBlock</span><span class="chip">Last.fm</span><span class="chip">Your AI key</span><span class="chip">Odesli links</span>
+    </div>
+  </div>
+  <div style="padding: 16px 20px 24px; display: flex; flex-direction: column; gap: 12px; border-top: 1px solid #26222A">
+    <a href="#" style="font-size: 14px; font-weight: 500; text-align: center">Coming from another app? Import first</a>
+    <button style="height: 52px; border: 0; border-radius: 26px; background: {{accent}}; color: #1a0f10; font: 600 16px Inter, sans-serif">Install 2 plugins</button>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"accent":{"editor":"color","default":"#FF8F8F","options":["#FF8F8F","#C9A7FF","#8EC9FF","#8FE3C0"]},"$preview":{"width":390,"height":940}}'>
+class Component extends DCLogic {
+  renderVals() {
+    return { accent: this.props.accent ?? '#FF8F8F' };
+  }
+}
+</script>
+</body>
+</html>

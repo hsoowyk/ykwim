@@ -15,6 +15,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.font.FontVariation
 import androidx.compose.ui.unit.dp
 import com.ykwim.R
 
@@ -33,9 +34,9 @@ data class YkColors(
 )
 
 val DarkColors = YkColors(
-    bg = Color(0xFF141113), surface = Color(0xFF231E20), surfaceHigh = Color(0xFF342D30),
-    text = Color(0xFFF8F2F3), textSoft = Color(0xFFD9CED1), muted = Color(0xFFB9AEB1),
-    accent = Color(0xFFFF9AA2), accent2 = Color(0xFFFFC2B4), onAccent = Color(0xFF141113), dark = true,
+    bg = Color(0xFF121014), surface = Color(0xFF1C191F), surfaceHigh = Color(0xFF26222A),
+    text = Color(0xFFF4EEF0), textSoft = Color(0xFFD8CFD5), muted = Color(0xFFADA4AB),
+    accent = Color(0xFFFF8F8F), accent2 = Color(0xFFFFB38A), onAccent = Color(0xFF1A0F10), dark = true,
 )
 
 val LightColors = YkColors(
@@ -50,12 +51,26 @@ object Yk {
     val colors: YkColors @Composable get() = LocalColors.current
 }
 
-val Nunito = FontFamily(
-    Font(R.font.nunito_semibold, FontWeight.SemiBold),
-    Font(R.font.nunito_bold, FontWeight.Bold),
-    Font(R.font.nunito_extrabold, FontWeight.ExtraBold),
-    Font(R.font.nunito_black, FontWeight.Black),
+@OptIn(androidx.compose.ui.text.ExperimentalTextApi::class)
+private fun inter(w: FontWeight, real: Int) = Font(R.font.inter, w, variationSettings = FontVariation.Settings(FontVariation.weight(real)))
+@OptIn(androidx.compose.ui.text.ExperimentalTextApi::class)
+private fun brico(w: FontWeight, real: Int) = Font(R.font.bricolage, w, variationSettings = FontVariation.Settings(FontVariation.weight(real)))
+
+/**
+ * Body text: Inter. The app's code asks for heavy weights (it was drawn with Nunito); the design
+ * wants Inter at 400–600, so each requested weight maps to a lighter real one here.
+ */
+val Body = FontFamily(
+    inter(FontWeight.Normal, 400), inter(FontWeight.Medium, 500), inter(FontWeight.SemiBold, 500),
+    inter(FontWeight.Bold, 540), inter(FontWeight.ExtraBold, 600), inter(FontWeight.Black, 640),
 )
+/** Headings: Bricolage Grotesque. */
+val Display = FontFamily(
+    brico(FontWeight.Normal, 500), brico(FontWeight.Medium, 560), brico(FontWeight.SemiBold, 620),
+    brico(FontWeight.Bold, 700), brico(FontWeight.ExtraBold, 760), brico(FontWeight.Black, 800),
+)
+/** Old name, kept so every screen picks up the new body face. */
+val Nunito = Body
 val Condensed = FontFamily(Font(R.font.barlow_condensed_semibold, FontWeight.SemiBold))
 
 /** The shape language: every kind of thing has its own silhouette. */
@@ -70,11 +85,11 @@ object Shapes {
 
 /** Accent swatches: (dark-theme tone, light-theme tone, secondary). */
 val Accents = listOf(
-    Triple(Color(0xFFFF9AA2), Color(0xFFD9566A), Color(0xFFFFC2B4)), // pastel red
+    Triple(Color(0xFFFF8F8F), Color(0xFFD9566A), Color(0xFFFFB38A)), // pastel red
     Triple(Color(0xFFFFB38A), Color(0xFFD06A2E), Color(0xFFFFD6A5)), // peach
-    Triple(Color(0xFFC8A2FF), Color(0xFF7D4FD0), Color(0xFFFFB3E6)), // lilac
-    Triple(Color(0xFF8FD3FF), Color(0xFF2F7FB8), Color(0xFFB8F2E6)), // sky
-    Triple(Color(0xFF9BE7A8), Color(0xFF2F9A4A), Color(0xFFE8F5A5)), // mint
+    Triple(Color(0xFFC9A7FF), Color(0xFF7D4FD0), Color(0xFFFFB3E6)), // lilac
+    Triple(Color(0xFF8EC9FF), Color(0xFF2F7FB8), Color(0xFFB8F2E6)), // sky
+    Triple(Color(0xFF8FE3C0), Color(0xFF2F9A4A), Color(0xFFE8F5A5)), // mint
     Triple(Color(0xFFFFE08A), Color(0xFFB08800), Color(0xFFFFB38A)), // butter
 )
 

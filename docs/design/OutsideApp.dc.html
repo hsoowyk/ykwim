@@ -1,0 +1,127 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Outside the app</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700;12..96,800&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#0d0b0e}
+a{color:#FF8F8F}a:hover{color:#ffb3b3}
+.h{font-family:'Bricolage Grotesque',sans-serif}
+.cap{font-size:13px;font-weight:600;color:#ADA4AB}
+.grp{display:flex;flex-direction:column;gap:10px}
+.sub{font-size:12px;color:#ADA4AB}
+.ic{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.cv{border-radius:10px;flex:none;background:radial-gradient(circle at 30% 30%, #ffd6a8 0 20%, transparent 21%), #e5484d}
+.qs{display:flex;align-items:center;gap:10px;height:56px;padding:0 14px;border-radius:28px;font-size:13px;font-weight:600;box-sizing:border-box}
+</style>
+</helmet>
+<div style="width: 1400px; height: 940px; box-sizing: border-box; background: #121014; color: #F4EEF0; font-family: Inter, sans-serif; padding: 32px; display: flex; flex-direction: column; gap: 28px">
+  <div style="display: flex; align-items: baseline; gap: 16px"><h1 class="h" style="margin: 0; font-size: 30px; font-weight: 700">Outside the app</h1><span style="font-size: 14px; color: #ADA4AB">Notification, widgets, lock screen, Quick settings, Android Auto, watch, PC and TV</span></div>
+  <div style="display: flex; gap: 32px; align-items: flex-start">
+    <div class="grp" style="width: 360px">
+      <span class="cap">Notification</span>
+      <div style="border-radius: 24px; background: #2a1d22; padding: 14px; display: flex; flex-direction: column; gap: 10px">
+        <div style="display: flex; gap: 12px; align-items: center"><span class="cv" style="width: 52px; height: 52px"></span><div style="flex: 1; display: flex; flex-direction: column; gap: 2px"><span style="font-size: 14px; font-weight: 600">Carimbó do Futuro</span><span class="sub">Os Pássaros Elétricos</span></div></div>
+        <span style="font-size: 13px; color: {{accent}}">"vem dançar na beira do rio"</span>
+        <div style="height: 3px; border-radius: 2px; background: linear-gradient(90deg, #F4EEF0 42%, rgba(255,255,255,.25) 42%)"></div>
+        <div style="display: flex; justify-content: space-between; padding: 0 6px; color: #F4EEF0">
+          <svg class="ic" viewBox="0 0 24 24" aria-hidden="true" style="color: {{accent}}; fill: currentColor"><path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z"/></svg>
+          <svg class="ic" viewBox="0 0 24 24" aria-hidden="true" style="fill: currentColor"><path d="M18 5L8 12l10 7zM6 5v14"/></svg>
+          <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14M16 5v14"/></svg>
+          <svg class="ic" viewBox="0 0 24 24" aria-hidden="true" style="fill: currentColor"><path d="M6 5l10 7-10 7zM18 5v14"/></svg>
+          <span style="font-size: 12px; font-weight: 700">+10s</span>
+        </div>
+      </div>
+      <span class="cap" style="padding-top: 8px">Quick settings and shortcuts</span>
+      <div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px">
+        <div class="qs" style="background: {{accent}}; color: #1a0f10">ykwim · Pause</div>
+        <div class="qs" style="background: #26222A">Sleep timer · 30 min</div>
+        <div class="qs" style="background: #26222A">What's playing?</div>
+        <div class="qs" style="background: #26222A">Surprise me</div>
+      </div>
+      <div style="display: flex; align-items: center; gap: 8px; height: 32px; padding: 0 14px; border-radius: 16px; background: #26222A; align-self: flex-start; font-size: 12px"><span style="width: 8px; height: 8px; border-radius: 50%; background: {{accent}}"></span>Live update · Carimbó do Futuro 1:48</div>
+    </div>
+    <div class="grp">
+      <span class="cap">Widgets</span>
+      <div style="display: grid; grid-template-columns: 170px 170px; gap: 12px">
+        <div style="grid-column: span 2; height: 110px; border-radius: 26px; background: #1C191F; padding: 14px; box-sizing: border-box; display: flex; gap: 14px; align-items: center">
+          <span class="cv" style="width: 82px; height: 82px; border-radius: 16px"></span>
+          <div style="flex: 1; display: flex; flex-direction: column; gap: 10px"><div style="display: flex; flex-direction: column; gap: 2px"><span style="font-size: 14px; font-weight: 600">Carimbó do Futuro</span><span class="sub">Os Pássaros Elétricos</span></div>
+            <div style="display: flex; gap: 22px; align-items: center"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true" style="fill: currentColor"><path d="M18 5L8 12l10 7zM6 5v14"/></svg><span style="width: 36px; height: 36px; border-radius: 18px; background: {{accent}}; display: flex; align-items: center; justify-content: center"><svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" style="fill: none; stroke: #1a0f10; stroke-width: 3; stroke-linecap: round"><path d="M8 5v14M16 5v14"/></svg></span><svg class="ic" viewBox="0 0 24 24" aria-hidden="true" style="fill: currentColor"><path d="M6 5l10 7-10 7zM18 5v14"/></svg></div>
+          </div>
+        </div>
+        <div style="height: 170px; border-radius: 26px; background: #1C191F; display: flex; align-items: center; justify-content: center"><span style="width: 128px; height: 128px; border-radius: 50%; background: radial-gradient(circle, #1C191F 0 6%, transparent 7%), radial-gradient(circle, #e5484d 0 30%, transparent 31%), repeating-radial-gradient(circle, #141014 0 2px, #241e22 2px 4px)"></span></div>
+        <div style="height: 170px; border-radius: 26px; background: #1C191F; padding: 16px; box-sizing: border-box; display: flex; flex-direction: column; justify-content: space-between"><span class="sub">Today</span><span class="h" style="font-size: 36px; font-weight: 800">142<span style="font-size: 14px; font-weight: 500; color: #ADA4AB"> min</span></span><span class="sub">Top: Neon na Chuva</span></div>
+        <div style="grid-column: span 2; height: 64px; border-radius: 22px; background: #1C191F; display: flex; align-items: center; padding: 0 18px; box-sizing: border-box"><span class="h" style="font-size: 17px; font-weight: 700">vem dançar na beira do rio</span></div>
+      </div>
+    </div>
+    <div class="grp">
+      <span class="cap">Lock screen</span>
+      <div style="width: 230px; height: 460px; border-radius: 30px; border: 1px solid #35303A; background: radial-gradient(circle at 30% 20%, rgba(229,72,77,.55), transparent 50%), #160f12; padding: 22px 18px; box-sizing: border-box; display: flex; flex-direction: column; gap: 12px; align-items: center">
+        <span class="h" style="font-size: 52px; font-weight: 700; line-height: 1">05:16</span>
+        <span class="cv" style="width: 160px; height: 160px; border-radius: 22px; margin-top: 18px"></span>
+        <span style="font-size: 14px; font-weight: 600">Carimbó do Futuro</span>
+        <div style="display: flex; gap: 22px; align-items: center"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true" style="fill: currentColor"><path d="M18 5L8 12l10 7zM6 5v14"/></svg><svg viewBox="0 0 24 24" width="28" height="28" aria-hidden="true" style="fill: none; stroke: #F4EEF0; stroke-width: 2.6; stroke-linecap: round"><path d="M8 5v14M16 5v14"/></svg><svg class="ic" viewBox="0 0 24 24" aria-hidden="true" style="fill: currentColor"><path d="M6 5l10 7-10 7zM18 5v14"/></svg></div>
+      </div>
+    </div>
+    <div class="grp" style="flex: 1">
+      <span class="cap">Watch (Wear OS)</span>
+      <div style="width: 200px; height: 200px; border-radius: 50%; background: #0b0809; border: 6px solid #2a2528; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px">
+        <span style="font-size: 12px; color: #ADA4AB">05:16</span>
+        <span style="font-size: 13px; font-weight: 600">Carimbó do…</span>
+        <span style="width: 52px; height: 52px; border-radius: 50%; background: {{accent}}; display: flex; align-items: center; justify-content: center"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" style="fill: none; stroke: #1a0f10; stroke-width: 3; stroke-linecap: round"><path d="M8 5v14M16 5v14"/></svg></span>
+        <span style="font-size: 11px; color: #ADA4AB">12 songs on watch</span>
+      </div>
+      <span class="cap" style="padding-top: 12px">NFC tag</span>
+      <div style="border-radius: 18px; background: #1C191F; padding: 12px 14px; display: flex; gap: 12px; align-items: center"><span style="width: 44px; height: 44px; border-radius: 50%; background: #f6f1e7; display: flex; align-items: center; justify-content: center; color: #2a2320; font-size: 11px; font-weight: 700">NFC</span><span style="font-size: 13px; line-height: 1.4">Tap the phone on the vinyl: plays "Rio de Vidro"</span></div>
+    </div>
+  </div>
+  <div style="display: flex; gap: 32px; align-items: flex-start">
+    <div class="grp">
+      <span class="cap">Android Auto</span>
+      <div style="width: 560px; height: 250px; border-radius: 20px; background: #0b0809; border: 1px solid #35303A; display: flex; overflow: hidden">
+        <div style="width: 150px; background: #161214; padding: 16px 12px; display: flex; flex-direction: column; gap: 6px; font-size: 14px">
+          <span style="padding: 8px 10px; border-radius: 10px; background: #2a2528; font-weight: 600">Liked</span><span style="padding: 8px 10px">Recent</span><span style="padding: 8px 10px">On repeat</span><span style="padding: 8px 10px">Picks</span><span style="padding: 8px 10px">Playlists</span>
+        </div>
+        <div style="flex: 1; padding: 20px; display: flex; flex-direction: column; gap: 14px">
+          <div style="display: flex; gap: 16px; align-items: center"><span class="cv" style="width: 96px; height: 96px; border-radius: 14px"></span><div style="display: flex; flex-direction: column; gap: 4px"><span class="h" style="font-size: 22px; font-weight: 700">Carimbó do Futuro</span><span class="sub" style="font-size: 14px">Os Pássaros Elétricos</span></div></div>
+          <div style="display: flex; gap: 10px; margin-top: auto"><span style="height: 44px; padding: 0 18px; border-radius: 22px; background: #2a2528; display: flex; align-items: center; font-size: 14px; white-space: nowrap">Mood: Adventure</span><span style="height: 44px; padding: 0 18px; border-radius: 22px; background: #2a2528; display: flex; align-items: center; font-size: 14px; white-space: nowrap">Start radio</span><span style="height: 44px; padding: 0 16px; border-radius: 22px; background: #2a2528; display: flex; align-items: center; font-size: 14px; white-space: nowrap">Voice</span></div>
+        </div>
+      </div>
+    </div>
+    <div class="grp">
+      <span class="cap">PC mini player (plan)</span>
+      <div style="width: 340px; height: 84px; border-radius: 18px; background: #1C191F; border: 1px solid #35303A; box-shadow: 0 12px 30px rgba(0,0,0,.5); display: flex; align-items: center; gap: 12px; padding: 0 14px; box-sizing: border-box">
+        <span class="cv" style="width: 56px; height: 56px"></span>
+        <div style="flex: 1; display: flex; flex-direction: column; gap: 2px"><span style="font-size: 13px; font-weight: 600">Carimbó do Futuro</span><span class="sub">Always on top · media keys</span></div>
+        <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14M16 5v14"/></svg>
+      </div>
+      <span class="cap" style="padding-top: 12px">iPhone (plan)</span>
+      <div style="width: 340px; height: 64px; border-radius: 32px; background: #000000; display: flex; align-items: center; gap: 12px; padding: 0 12px; box-sizing: border-box"><span class="cv" style="width: 40px; height: 40px; border-radius: 50%"></span><span style="flex: 1; font-size: 13px">Dynamic Island · Live Activity</span><span style="display: flex; gap: 2px; align-items: flex-end; height: 18px"><span style="width: 3px; height: 8px; background: {{accent}}"></span><span style="width: 3px; height: 16px; background: {{accent}}"></span><span style="width: 3px; height: 11px; background: {{accent}}"></span></span></div>
+    </div>
+    <div class="grp" style="flex: 1">
+      <span class="cap">TV (plan)</span>
+      <div style="height: 200px; border-radius: 16px; background: linear-gradient(160deg, #2a1830, #120c14); border: 1px solid #35303A; padding: 22px; box-sizing: border-box; display: flex; flex-direction: column; justify-content: center; gap: 8px">
+        <span class="sub">Sing mode · your phone is the mic</span>
+        <span class="h" style="font-size: 28px; font-weight: 700; line-height: 1.15"><span style="color: {{accent}}">vem dançar</span> na beira do rio</span>
+        <span class="h" style="font-size: 18px; font-weight: 700; color: #6f6670">a lua acendeu o barco</span>
+      </div>
+    </div>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"accent":{"editor":"color","default":"#FF8F8F","options":["#FF8F8F","#C9A7FF","#8EC9FF","#8FE3C0"]},"$preview":{"width":1400,"height":940}}'>
+class Component extends DCLogic {
+  renderVals() {
+    return { accent: this.props.accent ?? '#FF8F8F' };
+  }
+}
+</script>
+</body>
+</html>

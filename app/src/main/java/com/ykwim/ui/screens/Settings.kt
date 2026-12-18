@@ -179,7 +179,7 @@ private fun LookSettings() {
     }
     SettingCard("Layout") {
         Txt("Start on", size = 13.sp, weight = FontWeight.Bold, color = c.muted)
-        Segmented(listOf("Home", "Library", "Search"), Prefs.startTab.v()) { Prefs.startTab.set(it) }
+        Segmented(listOf("Home", "Library", "Search", "Explore"), Prefs.startTab.v()) { Prefs.startTab.set(it) }
         SwitchRow("Square covers", "Song covers as rounded squares instead of discs", Prefs.squareCovers.v()) { Prefs.squareCovers.set(it) }
         Txt("Home shelves", size = 13.sp, weight = FontWeight.Bold, color = c.muted, modifier = Modifier.padding(top = 8.dp))
         val hidden = Prefs.homeHidden.v().split(',').filter { it.isNotBlank() }.toSet()
@@ -206,6 +206,10 @@ private fun LookSettings() {
     SettingCard("Disc") {
         SwitchRow("Spin the cover", "The round cover turns like a record while playing", Prefs.spin.v()) { Prefs.spin.set(it) }
         SliderRow("One turn every", Prefs.spinSeconds.v(), 4f..30f, 1f, { "${it.toInt()} s" }) { Prefs.spinSeconds.set(it) }
+    }
+    SettingCard("Player style") {
+        Segmented(listOf("Classic", "Disc"), PlayerStyle.pref.v()) { PlayerStyle.pref.set(it) }
+        Txt("Classic is the original player. Disc is the new design.", size = 12.sp, weight = FontWeight.SemiBold, color = Yk.colors.muted, modifier = Modifier.padding(top = 6.dp))
     }
     SettingCard("Player background") {
         SwitchRow("Reactive gradient", "Colors pulse with bass and treble", Prefs.reactiveBg.v()) { Prefs.reactiveBg.set(it) }

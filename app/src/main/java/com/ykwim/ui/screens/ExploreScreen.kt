@@ -50,7 +50,7 @@ import com.ykwim.ui.theme.Yk
 
 /** Explore: moods & genres, charts by country, new releases. [ctx]'s arg is an explore id ("" = top). */
 @Composable
-fun ExploreScreen(id: String, ctx: RouteCtx) {
+fun ExploreScreen(id: String, ctx: RouteCtx, root: Boolean = false) {
     val c = Yk.colors
     var country by rememberSaveable(id) { mutableStateOf("") }
     var page by remember(id) { mutableStateOf<ExplorePage?>(null) }
@@ -66,7 +66,10 @@ fun ExploreScreen(id: String, ctx: RouteCtx) {
         contentPadding = PaddingValues(bottom = ctx.bottomPad),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        item { Box(Modifier.padding(horizontal = 16.dp)) { Header(p?.title ?: if (id.isEmpty()) "Explore" else "…", ctx.back) } }
+        item {
+            if (root) Txt("Explore", size = 26.sp, weight = FontWeight.Bold, modifier = Modifier.padding(start = 20.dp, top = 20.dp, bottom = 8.dp))
+            else Box(Modifier.padding(horizontal = 16.dp)) { Header(p?.title ?: if (id.isEmpty()) "Explore" else "…", ctx.back) }
+        }
         if (p == null) {
             item {
                 if (failed) EmptyNote("Nothing to explore", if (!Discover.available()) "No plugin with Explore is turned on. YouTube Music 1.1+ has it." else "The plugin didn't answer. Try again in a bit.")

@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Song menu</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700;12..96,800&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#0d0b0e}
+a{color:#FF8F8F}a:hover{color:#ffb3b3}
+.h{font-family:'Bricolage Grotesque',sans-serif}
+.r>*{flex-shrink:0}
+.lbl{font-size:11px;font-weight:600;letter-spacing:.08em;color:#ADA4AB;text-transform:uppercase;padding-top:6px}
+.sub{font-size:12px;color:#ADA4AB}
+.it{display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:44px;font-size:14px;border:0;background:transparent;color:#F4EEF0;font-family:Inter,sans-serif;padding:0;text-align:left;width:100%}
+.chip{display:inline-flex;align-items:center;height:30px;padding:0 11px;border-radius:999px;background:#26222A;color:#F4EEF0;font-size:12px;font-weight:500;white-space:nowrap}
+.q{display:flex;flex-direction:column;align-items:center;gap:6px;flex:1;padding:12px 2px;border-radius:16px;background:#26222A;border:0;color:#F4EEF0;font:500 11px Inter,sans-serif;text-align:center}
+.ic{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+</style>
+</helmet>
+<div class="r" style="width: 390px; height: 1180px; box-sizing: border-box; background: #1C191F; color: #F4EEF0; font-family: Inter, sans-serif; display: flex; flex-direction: column; gap: 10px; padding: 12px 20px 24px; border-radius: 28px 28px 0 0">
+  <span style="align-self: center; width: 40px; height: 4px; border-radius: 2px; background: #4a4450"></span>
+  <div style="display: flex; align-items: center; gap: 12px; padding-bottom: 6px">
+    <span style="width: 56px; height: 56px; border-radius: 12px; flex: none; background: radial-gradient(circle at 30% 30%, #ffd6a8 0 20%, transparent 21%), #b4472d"></span>
+    <div style="flex: 1; display: flex; flex-direction: column; gap: 4px"><span style="font-size: 16px; font-weight: 600">Vento Norte</span><span class="sub">Duda Vento · Rio de Vidro</span>
+      <span style="display: flex; gap: 2px; color: {{accent}}" role="img" aria-label="Rated 4 of 5">
+        <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" style="fill: currentColor"><path d="M12 3l2.7 5.6 6.3.9-4.5 4.4 1 6.1L12 17l-5.5 3 1-6.1L3 9.5l6.3-.9z"/></svg><svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" style="fill: currentColor"><path d="M12 3l2.7 5.6 6.3.9-4.5 4.4 1 6.1L12 17l-5.5 3 1-6.1L3 9.5l6.3-.9z"/></svg><svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" style="fill: currentColor"><path d="M12 3l2.7 5.6 6.3.9-4.5 4.4 1 6.1L12 17l-5.5 3 1-6.1L3 9.5l6.3-.9z"/></svg><svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" style="fill: currentColor"><path d="M12 3l2.7 5.6 6.3.9-4.5 4.4 1 6.1L12 17l-5.5 3 1-6.1L3 9.5l6.3-.9z"/></svg><svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" style="fill: none; stroke: currentColor; stroke-width: 1.6"><path d="M12 3l2.7 5.6 6.3.9-4.5 4.4 1 6.1L12 17l-5.5 3 1-6.1L3 9.5l6.3-.9z"/></svg>
+      </span>
+    </div>
+    <svg class="ic" viewBox="0 0 24 24" aria-hidden="true" style="color: {{accent}}; fill: currentColor"><path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z"/></svg>
+  </div>
+  <div style="display: flex; gap: 8px">
+    <button class="q"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h12M4 12h12M4 18h8M18 14v6l4-3z"/></svg>Play next</button>
+    <button class="q"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h9M17 18h4M19 16v4"/></svg>Add to queue…</button>
+    <button class="q"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h10M4 12h10M4 18h10M19 5v14M16 16l3 3 3-3"/></svg>Insert in order</button>
+    <button class="q"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l2 6 6 2-6 2-2 6-2-6-6-2 6-2z"/></svg>Song radio</button>
+  </div>
+  <div style="display: flex; flex-direction: column">
+    <button class="it">Play after this album</button>
+    <button class="it">Artist radio · Similar songs</button>
+    <button class="it">Add to playlist<span class="sub">or create one</span></button>
+    <button class="it">Watch video<span class="sub">same spot</span></button>
+    <button class="it">Download in…<span class="sub">FLAC · Opus 160 · AAC 256</span></button>
+  </div>
+  <span class="lbl">Swap version</span>
+  <div style="display: flex; gap: 6px; flex-wrap: wrap"><span class="chip" style="background: {{accent}}; color: #1a0f10">Studio</span><span class="chip">Live 2016</span><span class="chip">Remaster</span><span class="chip">Acoustic</span><span class="chip">Clean</span><span class="chip">Sped up</span></div>
+  <button class="it">Wrong song?<span class="sub">pick the right video</span></button>
+  <span class="lbl">Go to</span>
+  <div style="display: flex; gap: 6px; flex-wrap: wrap"><span class="chip">Artist</span><span class="chip">Album</span><span class="chip">Credits</span><span class="chip">About this song</span><span class="chip">Samples and covers</span></div>
+  <span class="lbl">Share</span>
+  <div style="display: flex; gap: 6px; flex-wrap: wrap"><span class="chip">Share as story</span><span class="chip">QR code</span><span class="chip">Copy link</span><span class="chip">Open in…</span><span class="chip">Suggest to room</span></div>
+  <span class="lbl">Just for this song</span>
+  <div style="display: flex; flex-direction: column">
+    <button class="it">Always start from here<span class="sub">0:12</span></button>
+    <button class="it">Always end here<span class="sub">3:40</span></button>
+    <button class="it">Remember speed and pitch · Skip intro<span class="sub">on</span></button>
+  </div>
+  <span class="lbl">Less of this</span>
+  <div style="display: flex; gap: 6px; flex-wrap: wrap"><span class="chip">Hide this song</span><span class="chip">Snooze for 30 days</span><span class="chip">Block Duda Vento</span><span class="chip">Don't count for my taste</span></div>
+  <span class="lbl">File on phone</span>
+  <div style="display: flex; gap: 6px; flex-wrap: wrap"><span class="chip">Edit tags</span><span class="chip">Edit lyrics</span><span class="chip">Sync lyrics yourself</span><span class="chip">Show in folder</span></div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"accent":{"editor":"color","default":"#FF8F8F","options":["#FF8F8F","#C9A7FF","#8EC9FF","#8FE3C0"]},"$preview":{"width":390,"height":1180}}'>
+class Component extends DCLogic {
+  renderVals() {
+    return { accent: this.props.accent ?? '#FF8F8F' };
+  }
+}
+</script>
+</body>
+</html>

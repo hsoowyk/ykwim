@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Sound path sheet</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700;12..96,800&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#0d0b0e}
+a{color:#FF8F8F}a:hover{color:#ffb3b3}
+.h{font-family:'Bricolage Grotesque',sans-serif}
+.st{display:flex;gap:14px}
+.rail{display:flex;flex-direction:column;align-items:center;width:16px}
+.pt{width:14px;height:14px;border-radius:50%;flex:none}
+.bar{flex:1;width:2px;background:#35303A;min-height:18px}
+.tx{display:flex;flex-direction:column;gap:2px;padding-bottom:14px;flex:1}
+.t1{font-size:14px;font-weight:600}
+.t2{font-size:12px;color:#ADA4AB;line-height:1.35}
+.lg{display:flex;align-items:center;gap:6px;font-size:11px;color:#ADA4AB}
+</style>
+</helmet>
+<div style="width: 390px; height: 844px; box-sizing: border-box; font-family: Inter, sans-serif; color: #F4EEF0; position: relative; overflow: hidden; background: radial-gradient(circle at 20% 15%, rgba(229,72,77,.45), transparent 45%), #160f12">
+  <div style="position: absolute; left: 45px; top: 40px; width: 300px; height: 300px; border-radius: 50%; background: repeating-radial-gradient(circle, #141014 0 2px, #1d181c 2px 4px); opacity: .5"></div>
+  <div style="position: absolute; inset: 0; background: rgba(8,6,8,.55)"></div>
+  <div style="position: absolute; left: 0; right: 0; bottom: 0; height: 680px; border-radius: 28px 28px 0 0; background: #1C191F; padding: 12px 22px 22px; box-sizing: border-box; display: flex; flex-direction: column; gap: 16px">
+    <span style="align-self: center; width: 40px; height: 4px; border-radius: 2px; background: #4a4450"></span>
+    <div style="display: flex; align-items: center; justify-content: space-between">
+      <h1 class="h" style="margin: 0; font-size: 24px; font-weight: 700">Sound path</h1>
+      <span style="display: inline-flex; align-items: center; gap: 6px; height: 28px; padding: 0 12px; border-radius: 14px; background: rgba(142,201,255,.18); color: #BFE0FF; font-size: 12px; font-weight: 600"><span style="width: 8px; height: 8px; border-radius: 50%; background: #8EC9FF"></span>Enhanced</span>
+    </div>
+    <div style="display: flex; flex-direction: column">
+      <div class="st"><div class="rail"><span class="pt" style="background: #B794FF"></span><span class="bar"></span></div><div class="tx"><span class="t1">Source · Jellyfin (home server)</span><span class="t2">Remanso.flac · FLAC 24-bit / 96 kHz · 2.9 Mbps</span></div></div>
+      <div class="st"><div class="rail"><span class="pt" style="background: #B794FF"></span><span class="bar"></span></div><div class="tx"><span class="t1">Decoder</span><span class="t2">64-bit float, bit-perfect so far</span></div></div>
+      <div class="st"><div class="rail"><span class="pt" style="background: #8EC9FF"></span><span class="bar"></span></div><div class="tx"><span class="t1">Effects</span><span class="t2">AutoEq "Fone sem fio X" · Normalize −14 LUFS · Limiter</span></div></div>
+      <div class="st"><div class="rail"><span class="pt" style="background: #8FE3C0"></span><span class="bar"></span></div><div class="tx"><span class="t1">Resampler</span><span class="t2">96 → 48 kHz (what the headphones accept)</span></div></div>
+      <div class="st"><div class="rail"><span class="pt" style="background: #8FE3C0"></span></div><div class="tx"><span class="t1">Output · Bluetooth</span><span class="t2">LDAC 990 kbps · 24-bit / 48 kHz</span></div></div>
+    </div>
+    <div style="display: flex; gap: 14px; flex-wrap: wrap">
+      <span class="lg"><span class="pt" style="background: #B794FF; width: 10px; height: 10px"></span>Lossless</span>
+      <span class="lg"><span class="pt" style="background: #8FE3C0; width: 10px; height: 10px"></span>High</span>
+      <span class="lg"><span class="pt" style="background: #8EC9FF; width: 10px; height: 10px"></span>Changed by effect</span>
+      <span class="lg"><span class="pt" style="background: #FFE08A; width: 10px; height: 10px"></span>Low</span>
+    </div>
+    <div style="height: 1px; background: #35303A"></div>
+    <div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px">
+      <div style="border-radius: 14px; background: #26222A; padding: 10px 12px; display: flex; flex-direction: column; gap: 2px"><span class="t2">BPM</span><span class="h" style="font-size: 20px; font-weight: 700">92</span></div>
+      <div style="border-radius: 14px; background: #26222A; padding: 10px 12px; display: flex; flex-direction: column; gap: 2px"><span class="t2">Key</span><span class="h" style="font-size: 20px; font-weight: 700">D major</span></div>
+      <div style="border-radius: 14px; background: #26222A; padding: 10px 12px; display: flex; flex-direction: column; gap: 2px"><span class="t2">Year</span><span class="h" style="font-size: 20px; font-weight: 700">2026</span></div>
+    </div>
+    <div style="display: flex; flex-direction: column; gap: 6px">
+      <span class="t1">Credits</span>
+      <span class="t2">Written by Ana Siqueira, Rui Bentes · Produced by Tainá Lobo · Label: Selo Igarapé · from MusicBrainz and Discogs</span>
+    </div>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  renderVals() {
+    return {};
+  }
+}
+</script>
+</body>
+</html>

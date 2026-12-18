@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Library</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700;12..96,800&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#0d0b0e}
+a{color:#FF8F8F}a:hover{color:#ffb3b3}
+.h{font-family:'Bricolage Grotesque',sans-serif}
+.r>*{flex-shrink:0}
+.lbl{font-size:11px;font-weight:600;letter-spacing:.08em;color:#ADA4AB;text-transform:uppercase}
+.sub{font-size:12px;color:#ADA4AB}
+.chip{display:inline-flex;align-items:center;height:32px;padding:0 12px;border-radius:999px;background:#26222A;color:#F4EEF0;font-size:13px;font-weight:500;white-space:nowrap;flex:none}
+.tile{border-radius:16px;padding:12px;height:76px;box-sizing:border-box;display:flex;flex-direction:column;justify-content:space-between}
+.tt{font-size:14px;font-weight:600}
+.pl{display:flex;align-items:center;gap:12px;min-height:60px}
+</style>
+</helmet>
+<div class="r" style="width: 390px; height: 1100px; box-sizing: border-box; background: #121014; color: #F4EEF0; font-family: Inter, sans-serif; display: flex; flex-direction: column; gap: 14px; padding: 20px 0">
+  <div style="display: flex; justify-content: space-between; align-items: center; padding: 0 20px">
+    <h1 class="h" style="margin: 0; font-size: 28px; font-weight: 700">Library</h1>
+    <span style="width: 32px; height: 32px; border-radius: 50%; background: #C9A7FF; color: #1a0f10; font-weight: 700; font-size: 14px; display: flex; align-items: center; justify-content: center">A</span>
+  </div>
+  <div style="display: flex; gap: 8px; padding: 0 20px; overflow: hidden">
+    <span class="chip" style="background: {{accent}}; color: #1a0f10">Playlists</span><span class="chip">Songs</span><span class="chip">Albums</span><span class="chip">Artists</span><span class="chip">Genres</span><span class="chip">Folders</span><span class="chip">Moods</span>
+  </div>
+  <div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; padding: 0 20px">
+    <div class="tile" style="background: linear-gradient(135deg, #ff8f8f, #c9a7ff); color: #1a0f10"><span class="tt">Liked songs</span><span style="font-size: 12px">1,284 · YouTube Music</span></div>
+    <div class="tile" style="background: #1C191F"><span class="tt">Downloads</span><span class="sub">312 · 4.1 GB</span></div>
+    <div class="tile" style="background: #1C191F"><span class="tt">Following</span><span class="sub">48 artists · 3 new</span></div>
+    <div class="tile" style="background: #1C191F"><span class="tt">Bookmarks</span><span class="sub">9 moments</span></div>
+  </div>
+  <div style="display: flex; flex-direction: column; gap: 8px; padding: 0 20px">
+    <span class="lbl">Smart filters on Liked</span>
+    <div style="display: flex; gap: 6px; overflow: hidden"><span class="chip">Chill</span><span class="chip">Forró</span><span class="chip">Workout</span><span class="chip">Sad</span><span class="chip">Japanese</span></div>
+  </div>
+  <div style="display: flex; flex-direction: column; gap: 8px">
+    <div style="display: flex; justify-content: space-between; padding: 0 20px"><span class="lbl">Smart lists</span><span style="font-size: 13px; font-weight: 600; color: {{accent}}">+ New smart list</span></div>
+    <div style="display: flex; gap: 10px; padding: 0 20px; overflow: hidden">
+      <sc-for list="{{smart}}" as="s" hint-placeholder-count="5">
+        <div style="width: 110px; flex: none; display: flex; flex-direction: column; gap: 6px">
+          <span style="display: flex; width: 110px; height: 110px; border-radius: 16px; background: {{s.bg}}; align-items: flex-end; padding: 10px; box-sizing: border-box"><span class="h" style="font-size: 15px; font-weight: 700; color: #ffffff; line-height: 1.1">{{s.t}}</span></span>
+          <span class="sub">{{s.n}}</span>
+        </div>
+      </sc-for>
+    </div>
+  </div>
+  <div style="display: flex; justify-content: space-between; padding: 0 20px"><span class="lbl">Playlists</span><span class="sub">Recent · List</span></div>
+  <div style="display: flex; flex-direction: column; padding: 0 20px">
+    <div class="pl"><span style="width: 52px; height: 52px; border-radius: 12px; background: #26222A; display: flex; align-items: center; justify-content: center; flex: none"><svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true" style="fill: none; stroke: #F4EEF0; stroke-width: 1.8"><path d="M3 7h7l2 2h9v10H3z"/></svg></span><div style="flex: 1; display: flex; flex-direction: column; gap: 2px"><span style="font-size: 14px; font-weight: 500">Viagens</span><span class="sub">Folder · 4 playlists</span></div></div>
+    <sc-for list="{{pls}}" as="p" hint-placeholder-count="4">
+      <div class="pl"><span style="width: 52px; height: 52px; border-radius: 12px; background: {{p.bg}}; flex: none"></span><div style="flex: 1; display: flex; flex-direction: column; gap: 2px"><span style="font-size: 14px; font-weight: 500">{{p.t}}</span><span class="sub">{{p.n}}</span></div></div>
+    </sc-for>
+  </div>
+  <div style="margin: 0 20px; border-radius: 20px; background: #1C191F; padding: 14px 16px; display: flex; align-items: center; gap: 12px">
+    <div style="flex: 1; display: flex; flex-direction: column; gap: 4px"><span style="font-size: 14px; font-weight: 600">Stats and receipts</span><span class="sub">142 min today · 12-day streak</span></div>
+    <span style="font-size: 13px; font-weight: 600; color: {{accent}}">Open</span>
+  </div>
+  <span class="sub" style="padding: 0 20px">Recently deleted · Find duplicates · Import playlist · Export all</span>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"accent":{"editor":"color","default":"#FF8F8F","options":["#FF8F8F","#C9A7FF","#8EC9FF","#8FE3C0"]},"$preview":{"width":390,"height":1100}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const c = (a, b) => 'radial-gradient(circle at 30% 30%, ' + a + ' 0 20%, transparent 21%), ' + b;
+    return {
+      accent: this.props.accent ?? '#FF8F8F',
+      smart: [
+        { t: 'Most played', n: 'Real listens only', bg: '#a3361f' },
+        { t: 'Best rated', n: '4 and 5 stars', bg: '#8a5a12' },
+        { t: 'Forgotten favorites', n: '30+ days', bg: '#2f6f8f' },
+        { t: 'Often skipped', n: '38 songs', bg: '#4b3a8c' }
+      ],
+      pls: [
+        { t: 'Drive', n: 'Synced with YouTube Music · 86', bg: c('#ffe08a', '#3a5a40') },
+        { t: 'Forró de quinta', n: 'Collaborative · 3 people', bg: c('#ffe08a', '#5a4513') },
+        { t: 'Lo-fi pra estudar', n: 'Keep in sync · downloaded', bg: c('#c9a7ff', '#2f1f5b') },
+        { t: 'Mix our tastes: Ana + Léo', n: 'Updates daily', bg: 'linear-gradient(135deg, #8ec9ff, #ff8f8f)' }
+      ]
+    };
+  }
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Appearance</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700;12..96,800&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#0d0b0e}
+a{color:#FF8F8F}a:hover{color:#ffb3b3}
+.h{font-family:'Bricolage Grotesque',sans-serif}
+.r>*{flex-shrink:0}
+.lbl{font-size:11px;font-weight:600;letter-spacing:.08em;color:#ADA4AB;text-transform:uppercase}
+.sub{font-size:12px;color:#ADA4AB}
+.card{border-radius:20px;background:#1C191F;padding:14px;display:flex;flex-direction:column;gap:10px}
+.row{display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:40px;font-size:14px}
+.sw{width:40px;height:24px;border-radius:12px;padding:3px;box-sizing:border-box;display:flex;flex:none}
+.sw span{width:18px;height:18px;border-radius:50%;background:#F4EEF0}
+.pal{border-radius:14px;padding:8px;height:64px;box-sizing:border-box;display:flex;flex-direction:column;justify-content:space-between;font-size:11px;font-weight:600}
+.fn{display:inline-flex;align-items:center;height:34px;padding:0 12px;border-radius:10px;background:#26222A;font-size:14px;white-space:nowrap}
+.ai{width:56px;height:56px;border-radius:16px;display:flex;align-items:center;justify-content:center}
+.tab{display:inline-flex;align-items:center;gap:6px;height:34px;padding:0 10px;border-radius:10px;background:#26222A;font-size:12px}
+</style>
+</helmet>
+<div class="r" style="width: 390px; height: 1320px; box-sizing: border-box; background: #121014; color: #F4EEF0; font-family: Inter, sans-serif; display: flex; flex-direction: column; gap: 12px; padding: 20px 16px">
+  <h1 class="h" style="margin: 0 4px; font-size: 28px; font-weight: 700">Appearance</h1>
+  <div style="display: flex; padding: 4px; border-radius: 14px; background: #1C191F">
+    <button style="flex: 1; height: 36px; border: 0; border-radius: 10px; background: transparent; color: #ADA4AB; font: 600 13px Inter, sans-serif">System</button>
+    <button style="flex: 1; height: 36px; border: 0; border-radius: 10px; background: #35303A; color: #F4EEF0; font: 600 13px Inter, sans-serif">Dark</button>
+    <button style="flex: 1; height: 36px; border: 0; border-radius: 10px; background: transparent; color: #ADA4AB; font: 600 13px Inter, sans-serif">Light</button>
+    <button style="flex: 1.3; height: 36px; border: 0; border-radius: 10px; background: transparent; color: #ADA4AB; font: 600 13px Inter, sans-serif">By the hour</button>
+  </div>
+  <div class="card">
+    <div class="row"><span>Material You</span><span class="sw" style="background: #35303A"><span></span></span></div>
+    <div class="row"><span>AMOLED black</span><span class="sw" style="background: #35303A"><span></span></span></div>
+    <div class="row"><span>Cover colors</span><span class="sw" style="background: {{accent}}; justify-content: flex-end"><span></span></span></div>
+    <div class="row"><span>Frosted glass</span><span class="sw" style="background: {{accent}}; justify-content: flex-end"><span></span></span></div>
+  </div>
+  <span class="lbl">Palette</span>
+  <div style="display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px">
+    <div class="pal" style="background: #121014; outline: 2px solid {{accent}}; outline-offset: 2px"><span style="width: 14px; height: 14px; border-radius: 50%; background: #FF8F8F"></span>ykwim</div>
+    <div class="pal" style="background: #0f1a1f"><span style="width: 14px; height: 14px; border-radius: 50%; background: #8EC9FF"></span>Fishalike</div>
+    <div class="pal" style="background: #070b18"><span style="width: 14px; height: 14px; border-radius: 50%; background: #C9A7FF"></span>Abyss</div>
+    <div class="pal" style="background: #f7ece9; color: #3b2a2a"><span style="width: 14px; height: 14px; border-radius: 50%; background: #e0727f"></span>Sakura</div>
+    <div class="pal" style="background: #000000; border: 1px solid #333333"><span style="width: 14px; height: 14px; border-radius: 50%; background: #F4EEF0"></span>Ink</div>
+    <div class="pal" style="background: #18201a"><span style="width: 14px; height: 14px; border-radius: 50%; background: #8FE3C0"></span>Moss</div>
+    <div class="pal" style="background: #fafaf7; color: #222222"><span style="width: 14px; height: 14px; border-radius: 50%; background: #FFB38A"></span>Daylight</div>
+    <div class="pal" style="background: #26222A; align-items: center; justify-content: center; font-size: 12px">Theme editor</div>
+  </div>
+  <span class="lbl">Accent</span>
+  <div style="display: flex; gap: 12px">
+    <span style="width: 36px; height: 36px; border-radius: 50%; background: #FF8F8F; outline: 2px solid #F4EEF0; outline-offset: 3px" role="img" aria-label="Pastel red, selected"></span>
+    <span style="width: 36px; height: 36px; border-radius: 50%; background: #FFB38A" role="img" aria-label="Peach"></span>
+    <span style="width: 36px; height: 36px; border-radius: 50%; background: #C9A7FF" role="img" aria-label="Lilac"></span>
+    <span style="width: 36px; height: 36px; border-radius: 50%; background: #8EC9FF" role="img" aria-label="Sky"></span>
+    <span style="width: 36px; height: 36px; border-radius: 50%; background: #8FE3C0" role="img" aria-label="Mint"></span>
+    <span style="width: 36px; height: 36px; border-radius: 50%; background: #FFE08A" role="img" aria-label="Butter"></span>
+  </div>
+  <span class="lbl">Font</span>
+  <div style="display: flex; gap: 8px; flex-wrap: wrap"><span class="fn" style="outline: 2px solid {{accent}}">Inter</span><span class="fn" style="font-family: 'Bricolage Grotesque', sans-serif">Bricolage</span><span class="fn" style="font-family: Georgia, serif">Serif</span><span class="fn" style="font-family: ui-monospace, monospace">Mono</span><span class="fn">+ your .ttf</span></div>
+  <span class="lbl">App icon</span>
+  <div style="display: flex; gap: 10px; flex-wrap: wrap">
+    <span class="ai" style="background: {{accent}}"><svg viewBox="0 0 24 24" width="26" height="26" aria-hidden="true" style="fill: none; stroke: #1a0f10; stroke-width: 2.2"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="2.5"/></svg></span>
+    <span class="ai" style="background: #121014; border: 1px solid #35303A"><svg viewBox="0 0 24 24" width="26" height="26" aria-hidden="true" style="fill: none; stroke: #FF8F8F; stroke-width: 2.2"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="2.5"/></svg></span>
+    <span class="ai" style="background: #8EC9FF"><svg viewBox="0 0 24 24" width="26" height="26" aria-hidden="true" style="fill: none; stroke: #0b2342; stroke-width: 2.2"><path d="M3 12c3-4 6-4 9 0s6 4 9 0"/></svg></span>
+    <span class="ai" style="background: #f6f1e7"><span class="h" style="font-size: 18px; font-weight: 800; color: #2a2320">yk</span></span>
+    <span class="ai" style="background: linear-gradient(135deg, #ff8f8f, #c9a7ff)"></span>
+  </div>
+  <span class="lbl">Layout</span>
+  <div class="card">
+    <div class="row"><span>Start on</span><span class="sub">Home</span></div>
+    <div class="row"><span>Square covers</span><span class="sw" style="background: #35303A"><span></span></span></div>
+    <div class="row"><span>Interface size</span><span class="sub">75% ··· 110% ··· 120%</span></div>
+    <div class="row"><span>Grid columns</span><span class="sub">2 portrait · 4 landscape</span></div>
+    <div style="display: flex; flex-direction: column; gap: 8px"><span style="font-size: 14px">Bottom bar · drag to reorder</span><div style="display: flex; gap: 6px; flex-wrap: wrap"><span class="tab">Home</span><span class="tab">Explore</span><span class="tab">Search</span><span class="tab">Library</span><span class="tab" style="opacity: .5">Podcasts (hidden)</span></div></div>
+  </div>
+  <div class="card">
+    <div class="row"><span>Haptics · UI sounds</span><span class="sub">On · Off</span></div>
+    <div class="row"><span>Reduce motion</span><span class="sub">Off</span></div>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"accent":{"editor":"color","default":"#FF8F8F","options":["#FF8F8F","#C9A7FF","#8EC9FF","#8FE3C0"]},"$preview":{"width":390,"height":1320}}'>
+class Component extends DCLogic {
+  renderVals() {
+    return { accent: this.props.accent ?? '#FF8F8F' };
+  }
+}
+</script>
+</body>
+</html>

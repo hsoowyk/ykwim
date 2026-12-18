@@ -1,0 +1,294 @@
+{
+ "v": 3,
+ "createdOnFiles": {
+  "v": 1,
+  "at": "2026-12-18T05:05:00Z"
+ },
+ "title": "ykwim — todas as telas",
+ "launch": {
+  "view": "canvas"
+ },
+ "pages": [],
+ "boards": {
+  "Main.dc.html": {
+   "x": 0,
+   "y": 260,
+   "w": 880,
+   "h": 1100,
+   "title": "Índice",
+   "is_interactive": true
+  },
+  "Onboarding.dc.html": {
+   "x": 960,
+   "y": 260,
+   "w": 390,
+   "h": 940,
+   "title": "Primeira abertura"
+  },
+  "Home.dc.html": {
+   "x": 1430,
+   "y": 260,
+   "w": 390,
+   "h": 2340,
+   "title": "Home"
+  },
+  "Search.dc.html": {
+   "x": 1900,
+   "y": 260,
+   "w": 390,
+   "h": 1000,
+   "title": "Busca"
+  },
+  "Explore.dc.html": {
+   "x": 2370,
+   "y": 260,
+   "w": 390,
+   "h": 1240,
+   "title": "Explore"
+  },
+  "Artist.dc.html": {
+   "x": 2840,
+   "y": 260,
+   "w": 390,
+   "h": 1520,
+   "title": "Artista"
+  },
+  "Player.dc.html": {
+   "x": 0,
+   "y": 2980,
+   "w": 390,
+   "h": 844,
+   "title": "Player"
+  },
+  "PlayerStyles.dc.html": {
+   "x": 470,
+   "y": 2980,
+   "w": 1340,
+   "h": 690,
+   "title": "Estilos do player"
+  },
+  "SoundPath.dc.html": {
+   "x": 1890,
+   "y": 2980,
+   "w": 390,
+   "h": 844,
+   "title": "Sound path"
+  },
+  "MoreMenu.dc.html": {
+   "x": 2360,
+   "y": 2980,
+   "w": 390,
+   "h": 1100,
+   "title": "Menu mais"
+  },
+  "SongMenu.dc.html": {
+   "x": 2830,
+   "y": 2980,
+   "w": 390,
+   "h": 1180,
+   "title": "Menu da música"
+  },
+  "Lyrics.dc.html": {
+   "x": 3300,
+   "y": 2980,
+   "w": 390,
+   "h": 844,
+   "title": "Letras"
+  },
+  "Queue.dc.html": {
+   "x": 3770,
+   "y": 2980,
+   "w": 390,
+   "h": 1000,
+   "title": "Filas e rádio"
+  },
+  "Audio.dc.html": {
+   "x": 0,
+   "y": 4540,
+   "w": 390,
+   "h": 1960,
+   "title": "Áudio"
+  },
+  "Library.dc.html": {
+   "x": 470,
+   "y": 4540,
+   "w": 390,
+   "h": 1100,
+   "title": "Biblioteca"
+  },
+  "SmartList.dc.html": {
+   "x": 940,
+   "y": 4540,
+   "w": 390,
+   "h": 900,
+   "title": "Smart list"
+  },
+  "Stats.dc.html": {
+   "x": 1410,
+   "y": 4540,
+   "w": 390,
+   "h": 1200,
+   "title": "Stats"
+  },
+  "Downloads.dc.html": {
+   "x": 1880,
+   "y": 4540,
+   "w": 390,
+   "h": 1460,
+   "title": "Downloads e backup"
+  },
+  "ListenTogether.dc.html": {
+   "x": 0,
+   "y": 6880,
+   "w": 390,
+   "h": 900,
+   "title": "Listen Together"
+  },
+  "Video.dc.html": {
+   "x": 470,
+   "y": 6880,
+   "w": 390,
+   "h": 900,
+   "title": "Vídeo"
+  },
+  "Podcasts.dc.html": {
+   "x": 940,
+   "y": 6880,
+   "w": 390,
+   "h": 1000,
+   "title": "Podcasts"
+  },
+  "Output.dc.html": {
+   "x": 1410,
+   "y": 6880,
+   "w": 390,
+   "h": 960,
+   "title": "Output e cast"
+  },
+  "Recognize.dc.html": {
+   "x": 1880,
+   "y": 6880,
+   "w": 390,
+   "h": 844,
+   "title": "Reconhecer"
+  },
+  "AskYkwim.dc.html": {
+   "x": 2350,
+   "y": 6880,
+   "w": 390,
+   "h": 1000,
+   "title": "Ask ykwim"
+  },
+  "Plugins.dc.html": {
+   "x": 0,
+   "y": 8260,
+   "w": 390,
+   "h": 1100,
+   "title": "Plugins"
+  },
+  "PluginDetail.dc.html": {
+   "x": 470,
+   "y": 8260,
+   "w": 390,
+   "h": 1320,
+   "title": "Página do plugin"
+  },
+  "Settings.dc.html": {
+   "x": 940,
+   "y": 8260,
+   "w": 390,
+   "h": 1820,
+   "title": "Settings"
+  },
+  "Appearance.dc.html": {
+   "x": 1410,
+   "y": 8260,
+   "w": 390,
+   "h": 1320,
+   "title": "Aparência"
+  },
+  "OutsideApp.dc.html": {
+   "x": 0,
+   "y": 10460,
+   "w": 1400,
+   "h": 940,
+   "title": "Fora do app"
+  }
+ },
+ "order": [
+  "Main.dc.html",
+  "Onboarding.dc.html",
+  "Home.dc.html",
+  "Search.dc.html",
+  "Explore.dc.html",
+  "Artist.dc.html",
+  "Player.dc.html",
+  "PlayerStyles.dc.html",
+  "SoundPath.dc.html",
+  "MoreMenu.dc.html",
+  "SongMenu.dc.html",
+  "Lyrics.dc.html",
+  "Queue.dc.html",
+  "Audio.dc.html",
+  "Library.dc.html",
+  "SmartList.dc.html",
+  "Stats.dc.html",
+  "Downloads.dc.html",
+  "ListenTogether.dc.html",
+  "Video.dc.html",
+  "Podcasts.dc.html",
+  "Output.dc.html",
+  "Recognize.dc.html",
+  "AskYkwim.dc.html",
+  "Plugins.dc.html",
+  "PluginDetail.dc.html",
+  "Settings.dc.html",
+  "Appearance.dc.html",
+  "OutsideApp.dc.html"
+ ],
+ "notes": {
+  "t1": {
+   "x": 0,
+   "y": 0,
+   "text": "Começo e descoberta",
+   "kind": "title1",
+   "maxW": 3230
+  },
+  "t2": {
+   "x": 0,
+   "y": 2720,
+   "text": "Player",
+   "kind": "title1",
+   "maxW": 4160
+  },
+  "t3": {
+   "x": 0,
+   "y": 4280,
+   "text": "Áudio, biblioteca e números",
+   "kind": "title1",
+   "maxW": 2270
+  },
+  "t4": {
+   "x": 0,
+   "y": 6620,
+   "text": "Juntos, vídeo, podcasts, cast e IA",
+   "kind": "title1",
+   "maxW": 2740
+  },
+  "t5": {
+   "x": 0,
+   "y": 8000,
+   "text": "Plugins e configurações",
+   "kind": "title1",
+   "maxW": 1800
+  },
+  "t6": {
+   "x": 0,
+   "y": 10200,
+   "text": "Fora do app",
+   "kind": "title1",
+   "maxW": 1400
+  }
+ },
+ "designSystems": []
+}

@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>What's playing</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700;12..96,800&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#0d0b0e}
+a{color:#FF8F8F}a:hover{color:#ffb3b3}
+.h{font-family:'Bricolage Grotesque',sans-serif}
+.r>*{flex-shrink:0}
+.lbl{font-size:11px;font-weight:600;letter-spacing:.08em;color:#ADA4AB;text-transform:uppercase}
+.sub{font-size:12px;color:#ADA4AB}
+.chip{display:inline-flex;align-items:center;height:32px;padding:0 12px;border-radius:999px;background:#26222A;color:#F4EEF0;font-size:12px;font-weight:500;white-space:nowrap}
+.hi{display:flex;gap:12px;align-items:center;min-height:52px}
+@keyframes pulse{from{transform:scale(.92);opacity:.9}to{transform:scale(1.08);opacity:.4}}
+@media (prefers-reduced-motion: reduce){.pu{animation:none!important}}
+</style>
+</helmet>
+<div class="r" style="width: 390px; height: 844px; box-sizing: border-box; background: #121014; color: #F4EEF0; font-family: Inter, sans-serif; display: flex; flex-direction: column; gap: 16px; padding: 20px">
+  <div style="display: flex; flex-direction: column; gap: 4px"><h1 class="h" style="margin: 0; font-size: 26px; font-weight: 700">What's playing?</h1><span class="sub">Shazam · AudD · ACRCloud, by plugin</span></div>
+  <div style="display: flex; padding: 4px; border-radius: 14px; background: #1C191F">
+    <button style="flex: 1; height: 38px; border: 0; border-radius: 10px; background: #35303A; color: #F4EEF0; font: 600 13px Inter, sans-serif">Listen</button>
+    <button style="flex: 1; height: 38px; border: 0; border-radius: 10px; background: transparent; color: #ADA4AB; font: 600 13px Inter, sans-serif">Hum or sing</button>
+  </div>
+  <div style="height: 250px; display: flex; align-items: center; justify-content: center; position: relative">
+    <span class="pu" style="position: absolute; width: 240px; height: 240px; border-radius: 50%; border: 2px solid {{accent}}; opacity: .35; animation: pulse 1.6s ease-in-out infinite alternate"></span>
+    <span style="position: absolute; width: 180px; height: 180px; border-radius: 50%; border: 2px solid {{accent}}; opacity: .6"></span>
+    <button aria-label="Stop listening" style="width: 128px; height: 128px; border-radius: 50%; border: 0; background: {{accent}}; display: flex; align-items: center; justify-content: center"><svg viewBox="0 0 24 24" width="48" height="48" aria-hidden="true" style="fill: none; stroke: #1a0f10; stroke-width: 2; stroke-linecap: round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></button>
+  </div>
+  <span style="text-align: center; font-size: 14px; color: #ADA4AB">Listening… hold the phone near the music</span>
+  <div style="border-radius: 22px; background: #1C191F; padding: 14px; display: flex; flex-direction: column; gap: 12px">
+    <div style="display: flex; gap: 12px; align-items: center">
+      <span style="width: 64px; height: 64px; border-radius: 12px; flex: none; background: radial-gradient(circle at 30% 30%, #a8f0ff 0 20%, transparent 21%), #0d4d5c"></span>
+      <div style="flex: 1; display: flex; flex-direction: column; gap: 3px"><span class="lbl" style="color: #8FE3C0">Found it</span><span style="font-size: 16px; font-weight: 600">Remanso</span><span class="sub">Maré Alta · 2026</span></div>
+    </div>
+    <div style="display: flex; gap: 6px; flex-wrap: wrap"><span class="chip" style="background: {{accent}}; color: #1a0f10">Play</span><span class="chip">Add to playlist</span><span class="chip">Lyrics</span><span class="chip">Open in…</span></div>
+  </div>
+  <span class="lbl">Recognized before</span>
+  <div style="display: flex; flex-direction: column">
+    <div class="hi"><span style="width: 40px; height: 40px; border-radius: 8px; background: #5a4513"></span><div style="flex: 1; display: flex; flex-direction: column; gap: 2px"><span style="font-size: 14px">Forró da Lua</span><span class="sub">Yesterday · padaria</span></div></div>
+    <div class="hi"><span style="width: 40px; height: 40px; border-radius: 8px; background: #3d1f4f"></span><div style="flex: 1; display: flex; flex-direction: column; gap: 2px"><span style="font-size: 14px">Calor</span><span class="sub">Dec 12 · by humming</span></div></div>
+  </div>
+  <span class="sub" style="margin-top: auto; text-align: center">The microphone only turns on when you tap. Also in Quick settings and as a widget.</span>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"accent":{"editor":"color","default":"#FF8F8F","options":["#FF8F8F","#C9A7FF","#8EC9FF","#8FE3C0"]},"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  renderVals() {
+    return { accent: this.props.accent ?? '#FF8F8F' };
+  }
+}
+</script>
+</body>
+</html>
