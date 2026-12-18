@@ -19,7 +19,7 @@ NATIVE = [
 OWN = [
     ("spotify_links", "src"), ("lastfm", "evt"),
     # roadmap 1: new plugins, all off by default
-    ("soundcloud", "src"),
+    ("soundcloud", "src"), ("bandcamp", "src"),
 ]
 # meofishes plugins that run on Android as they are (declarative / script).
 MEOFISHES = [("deezer", "src"), ("radio_browser", "src", "radio-browser"), ("listenbrainz", "evt"), ("subsonic", "src")]
