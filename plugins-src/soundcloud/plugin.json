@@ -1,0 +1,20 @@
+{
+  "id": "soundcloud",
+  "name": "SoundCloud",
+  "version": "1.0.0",
+  "author": "ykwim",
+  "description": "Search SoundCloud, open its playlists, albums and artists, paste SoundCloud links, and play what SoundCloud streams for free. Uses the public client id of SoundCloud's own web player (found automatically). Go+ tracks that SoundCloud only previews are hidden by default.",
+  "homepage": "https://soundcloud.com",
+  "types": ["src", "fnt"],
+  "runtime": "script",
+  "entry": "main.js",
+  "modules": ["http", "storage"],
+  "hosts": ["soundcloud.com", "m.soundcloud.com", "on.soundcloud.com", "a-v2.sndcdn.com", "api-v2.soundcloud.com"],
+  "settings": [
+    { "key": "previews", "label": "Show 30-second previews", "type": "bool", "default": "false",
+      "description": "Go+ tracks: SoundCloud only lets non-subscribers hear 30 seconds." },
+    { "key": "clientId", "label": "Client id (optional)", "type": "password", "default": "",
+      "description": "Leave empty: the plugin reads it from soundcloud.com and refreshes it when it stops working." },
+    { "key": "limit", "label": "Results", "type": "number", "default": "30" }
+  ]
+}

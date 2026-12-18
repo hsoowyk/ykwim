@@ -1,0 +1,13 @@
+{
+  "id": "bandcamp",
+  "name": "Bandcamp",
+  "version": "1.0.0",
+  "author": "ykwim",
+  "description": "Search Bandcamp, open albums and artists, paste Bandcamp links, and play the free 128 kbps streams Bandcamp's own player uses. Tracks the artist made purchase-only are skipped. Buy the music you love on bandcamp.com.",
+  "homepage": "https://bandcamp.com",
+  "types": ["src", "fnt"],
+  "runtime": "script",
+  "entry": "main.js",
+  "modules": ["http"],
+  "hosts": ["bandcamp.com", "*.bandcamp.com"]
+}
