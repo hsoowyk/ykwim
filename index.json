@@ -16,21 +16,21 @@
         "evt"
       ],
       "runtime": "dex",
-      "url": "youtube_music.yk.src",
+      "url": "default/youtube_music.yk.src",
       "recommended": true
     },
     {
       "kind": "plugin",
       "id": "ykwim-lyrics",
       "name": "ykwim Lyrics",
-      "version": "1.0.0",
+      "version": "1.1.0",
       "author": "ykwim",
-      "description": "Word-synced lyrics from Better Lyrics (Apple Music TTML), Kugou and NetEase, and line-synced lyrics from LRCLIB.",
+      "description": "Word-synced lyrics from Better Lyrics, Unison, lrc.red, Kugou and NetEase, line-synced from LRCLIB, and plain text from Genius as a last resort. Lyrics by lrc.red are credited in the player.",
       "types": [
         "fnt"
       ],
       "runtime": "dex",
-      "url": "ykwim_lyrics.yk.fnt",
+      "url": "default/ykwim_lyrics.yk.fnt",
       "recommended": true
     },
     {
@@ -44,7 +44,7 @@
         "src"
       ],
       "runtime": "script",
-      "url": "spotify_links.yk.src",
+      "url": "default/spotify_links.yk.src",
       "recommended": false
     },
     {
@@ -58,7 +58,7 @@
         "evt"
       ],
       "runtime": "script",
-      "url": "lastfm.yk.evt",
+      "url": "default/lastfm.yk.evt",
       "recommended": false
     },
     {
@@ -72,7 +72,7 @@
         "src"
       ],
       "runtime": "declarative",
-      "url": "deezer.yk.src",
+      "url": "default/deezer.yk.src",
       "recommended": false
     },
     {
@@ -87,7 +87,7 @@
         "src"
       ],
       "runtime": "declarative",
-      "url": "radio_browser.yk.src",
+      "url": "default/radio_browser.yk.src",
       "recommended": false
     },
     {
@@ -101,7 +101,7 @@
         "evt"
       ],
       "runtime": "script",
-      "url": "listenbrainz.yk.evt",
+      "url": "default/listenbrainz.yk.evt",
       "recommended": false
     },
     {
@@ -117,7 +117,7 @@
         "evt"
       ],
       "runtime": "script",
-      "url": "subsonic.yk.src",
+      "url": "default/subsonic.yk.src",
       "recommended": false
     }
   ]

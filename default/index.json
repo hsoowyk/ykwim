@@ -1,0 +1,124 @@
+{
+  "name": "ykwim plugins",
+  "description": "ykwim's default plugin repository.",
+  "api": 1,
+  "entries": [
+    {
+      "kind": "plugin",
+      "id": "youtube-music",
+      "name": "YouTube Music",
+      "version": "1.0.0",
+      "author": "ykwim",
+      "description": "Songs, albums, artists, home feed and radio from YouTube Music, with NewPipe Extractor. Plays through fast YouTube clients (Android VR, iOS, NewPipe, YT Music, TV) and moves to the next one when a stream breaks. Sign in to sync likes and see your playlists.",
+      "types": [
+        "src",
+        "fnt",
+        "evt"
+      ],
+      "runtime": "dex",
+      "url": "youtube_music.yk.src",
+      "recommended": true
+    },
+    {
+      "kind": "plugin",
+      "id": "ykwim-lyrics",
+      "name": "ykwim Lyrics",
+      "version": "1.1.0",
+      "author": "ykwim",
+      "description": "Word-synced lyrics from Better Lyrics, Unison, lrc.red, Kugou and NetEase, line-synced from LRCLIB, and plain text from Genius as a last resort. Lyrics by lrc.red are credited in the player.",
+      "types": [
+        "fnt"
+      ],
+      "runtime": "dex",
+      "url": "ykwim_lyrics.yk.fnt",
+      "recommended": true
+    },
+    {
+      "kind": "plugin",
+      "id": "spotify-links",
+      "name": "Spotify links",
+      "version": "1.0.0",
+      "author": "ykwim",
+      "description": "Open Spotify playlist, album and track links in ykwim (share them to ykwim or paste them in search). Songs play through your YouTube source plugin.",
+      "types": [
+        "src"
+      ],
+      "runtime": "script",
+      "url": "spotify_links.yk.src",
+      "recommended": false
+    },
+    {
+      "kind": "plugin",
+      "id": "lastfm",
+      "name": "Last.fm",
+      "version": "1.0.0",
+      "author": "ykwim",
+      "description": "Scrobbles what you listen to on Last.fm and shows it as \"now playing\". Needs your own API key and secret (free at last.fm/api/account/create) and your Last.fm login.",
+      "types": [
+        "evt"
+      ],
+      "runtime": "script",
+      "url": "lastfm.yk.evt",
+      "recommended": false
+    },
+    {
+      "kind": "plugin",
+      "id": "deezer",
+      "name": "Deezer (search & charts)",
+      "version": "1.0.0",
+      "author": "meofishes (via meofishes)",
+      "description": "Search, charts and artist radios from the public Deezer API, with real album covers. Metadata only: tracks are played through an fnt plugin with \"match\" (e.g. yt-dlp). 100% declarative.",
+      "types": [
+        "src"
+      ],
+      "runtime": "declarative",
+      "url": "deezer.yk.src",
+      "recommended": false
+    },
+    {
+      "kind": "plugin",
+      "id": "radio-browser",
+      "name": "Radio Browser",
+      "version": "1.1.0",
+      "author": "meofishes (via meofishes)",
+      "description": "Thousands of online radios from radio-browser.info. 100% declarative: only endpoints and field mapping, no code.",
+      "types": [
+        "fnt",
+        "src"
+      ],
+      "runtime": "declarative",
+      "url": "radio_browser.yk.src",
+      "recommended": false
+    },
+    {
+      "kind": "plugin",
+      "id": "listenbrainz",
+      "name": "ListenBrainz",
+      "version": "1.0.0",
+      "author": "meofishes (via meofishes)",
+      "description": "Scrobbles what you listen to on ListenBrainz. Example evt (events) plugin.",
+      "types": [
+        "evt"
+      ],
+      "runtime": "script",
+      "url": "listenbrainz.yk.evt",
+      "recommended": false
+    },
+    {
+      "kind": "plugin",
+      "id": "subsonic",
+      "name": "Subsonic / Navidrome",
+      "version": "1.0.0",
+      "author": "meofishes (via meofishes)",
+      "description": "Your own music server: Navidrome, Airsonic, Gonic, Ampache, LMS, Jellyfin (with its Subsonic plugin) — anything that speaks the Subsonic API. Search, home (recent and random albums), playlists, artist radio, lyrics and covers; plays straight from the server. Scrobbles back so the server's play counts stay right.",
+      "types": [
+        "src",
+        "fnt",
+        "evt"
+      ],
+      "runtime": "script",
+      "url": "subsonic.yk.src",
+      "recommended": false
+    }
+  ]
+}
