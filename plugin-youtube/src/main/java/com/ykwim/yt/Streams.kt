@@ -35,7 +35,13 @@ class Streams(private val host: Host, private val music: Music) {
         return base
     }
 
-    fun resolve(videoId: String, attempt: Int): JSONObject {
+    /** What the app asked for on this call: "high" | "normal" | "low", and "auto" | "opus" | "aac". */
+    @Volatile private var want = "high"
+    @Volatile private var codec = "auto"
+
+    fun resolve(videoId: String, attempt: Int, quality: String = "", codec: String = ""): JSONObject {
+        want = quality.ifEmpty { host.setting("quality").ifEmpty { "high" } }
+        this.codec = codec.ifEmpty { "auto" }
         val keys = order
         val reasons = mutableListOf<String>()
         for (i in keys.indices) {
@@ -50,7 +56,16 @@ class Streams(private val host: Host, private val music: Music) {
         error("No way to play $videoId: " + reasons.joinToString("; "))
     }
 
-    private val dataSaver get() = host.setting("quality") == "low"
+    /** Picks by quality: the best, the smallest, or the one nearest 128 kb/s; the codec asked for wins ties. */
+    private fun <T> pick(list: List<T>, kbps: (T) -> Long, isOpus: (T) -> Boolean): T? {
+        val pref = when (codec) { "opus" -> list.filter(isOpus); "aac" -> list.filterNot(isOpus); else -> list }.ifEmpty { list }
+        val cmp = compareBy<T>({ kbps(it) }, { if (isOpus(it)) 1 else 0 })
+        return when (want) {
+            "low" -> pref.minWithOrNull(cmp)
+            "normal" -> pref.minByOrNull { kotlin.math.abs(kbps(it) - 128) }
+            else -> pref.maxWithOrNull(cmp)
+        }
+    }
 
     private fun innertube(id: String, c: Client): JSONObject? {
         music.boot()
@@ -75,8 +90,7 @@ class Streams(private val host: Host, private val music: Music) {
         val fmts = sd.optJSONArray("adaptiveFormats") ?: return null
         val audio = (0 until fmts.length()).mapNotNull { fmts.optJSONObject(it) }
             .filter { it.str("mimeType").startsWith("audio") && it.has("url") }
-        val cmp = compareBy<JSONObject>({ it.optLong("bitrate") }, { if (it.str("mimeType").contains("opus")) 1 else 0 })
-        val best = (if (dataSaver) audio.minWithOrNull(cmp) else audio.maxWithOrNull(cmp)) ?: return null
+        val best = pick(audio, { it.optLong("bitrate") / 1000 }, { it.str("mimeType").contains("opus") }) ?: return null
         val expires = sd.str("expiresInSeconds").toLongOrNull() ?: 18000
         return obj("url" to best.str("url"), "headers" to obj("User-Agent" to c.ua), "source" to c.key,
             "expiresAt" to System.currentTimeMillis() + (expires - 300) * 1000,
@@ -86,8 +100,7 @@ class Streams(private val host: Host, private val music: Music) {
     private fun newpipe(id: String): JSONObject? {
         val info = StreamInfo.getInfo(ServiceList.YouTube, "https://www.youtube.com/watch?v=$id")
         val list = info.audioStreams.filter { it.deliveryMethod == DeliveryMethod.PROGRESSIVE_HTTP && it.isUrl }
-        val cmp = compareBy<org.schabi.newpipe.extractor.stream.AudioStream>({ it.averageBitrate }, { if (it.format == MediaFormat.WEBMA_OPUS) 1 else 0 })
-        val best = (if (dataSaver) list.minWithOrNull(cmp) else list.maxWithOrNull(cmp)) ?: return null
+        val best = pick(list, { it.averageBitrate.toLong() }, { it.format == MediaFormat.WEBMA_OPUS }) ?: return null
         return obj("url" to best.content, "source" to "newpipe", "expiresAt" to System.currentTimeMillis() + 4 * 3600_000L,
             "format" to (best.format?.mimeType ?: ""), "bitrate" to best.averageBitrate * 1000L)
     }

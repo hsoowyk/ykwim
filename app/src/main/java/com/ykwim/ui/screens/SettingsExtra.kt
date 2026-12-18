@@ -11,10 +11,10 @@ import androidx.compose.runtime.Composable
 fun ExtraSettings(cat: String) {
     when (cat) {
         "look" -> {}
-        "player" -> {}
+        "player" -> { PlaybackSettingsCards() }
         "lyrics" -> {}
         "audio" -> {}
-        "storage" -> {}
+        "storage" -> { DataSettingsCard() }
         "account" -> {}
         "dev" -> {}
     }

@@ -82,19 +82,75 @@ object PlayerConnection {
     val positionMs: Long get() = controller?.currentPosition ?: 0
     val isPlaying: Boolean get() = controller?.isPlaying == true
 
-    fun play(songs: List<Song>, start: Int = 0) {
+    fun play(songs: List<Song>, start: Int = 0, positionMs: Long = 0) {
         val c = controller ?: return
-        c.setMediaItems(songs.map { it.toMediaItem() }, start, 0)
+        if (PlaybackPrefs.multiQueue.value) stashQueue(songs)
+        c.setMediaItems(songs.map { it.toMediaItem() }, start, positionMs)
         c.prepare()
         c.play()
     }
 
     fun playNext(song: Song) = playNext(listOf(song))
 
+    // Where the last "Play next" ended, so several in a row keep their order.
+    private var nextEnd: Int? = null
+    private var nextAnchor: String? = null
+
     fun playNext(songs: List<Song>) {
         val c = controller ?: return
         if (c.mediaItemCount == 0) return play(songs)
-        c.addMediaItems(c.currentMediaItemIndex + 1, songs.map { it.toMediaItem() })
+        val cur = c.currentMediaItemIndex
+        if (nextAnchor != c.currentMediaItem?.mediaId) nextEnd = null
+        val at = if (PlaybackPrefs.insertInOrder.value) QueueBook.nextSlot(cur, nextEnd, c.mediaItemCount) else cur + 1
+        c.addMediaItems(at, songs.map { it.toMediaItem() })
+        nextEnd = at + songs.size; nextAnchor = c.currentMediaItem?.mediaId
+    }
+
+    /** "Play after this album": after the run of songs from the current album. */
+    fun playAfterAlbum(songs: List<Song>) {
+        val c = controller ?: return
+        if (c.mediaItemCount == 0) return play(songs)
+        val keys = (0 until c.mediaItemCount).map { SongRules.albumKey(c.getMediaItemAt(it).toSong()) }
+        c.addMediaItems(QueueBook.afterRun(keys, c.currentMediaItemIndex), songs.map { it.toMediaItem() })
+    }
+
+    // ── Several queues ──
+
+    /** Saves what's playing to the queue book before something new replaces it. */
+    fun stashQueue(incoming: List<Song> = emptyList()) {
+        val c = controller ?: return
+        if (c.mediaItemCount < 2) return
+        val songs = (0 until c.mediaItemCount).map { c.getMediaItemAt(it).toSong() }
+        if (incoming.isNotEmpty() && QueueBook.sameOrder(songs, incoming)) return
+        val d = PlaybackStore.value
+        val id = QueueBook.findSame(d.queues, songs)?.id ?: ("q" + System.currentTimeMillis().toString(36))
+        val snap = QueueSnap(id, QueueBook.name(songs) { SongRules.albumOf(it.id)?.title ?: it.album.ifBlank { null } }, songs.take(500),
+            c.currentMediaItemIndex, c.currentPosition, c.shuffleModeEnabled, c.repeatMode, System.currentTimeMillis())
+        PlaybackStore.edit { it.copy(queues = QueueBook.put(it.queues, snap)) }
+    }
+
+    /** Swaps to a saved queue (the current one is saved first). */
+    fun restoreQueue(id: String) {
+        val c = controller ?: return
+        val q = PlaybackStore.value.queues.firstOrNull { it.id == id } ?: return
+        stashQueue()
+        c.setMediaItems(q.songs.map { it.toMediaItem() }, q.index.coerceIn(0, (q.songs.size - 1).coerceAtLeast(0)), q.positionMs)
+        c.shuffleModeEnabled = q.shuffle
+        c.repeatMode = q.repeat
+        c.prepare(); c.play()
+        PlaybackStore.edit { it.copy(queues = QueueBook.remove(it.queues, id)) }
+    }
+
+    /** "Move to top" for several selected queue rows. */
+    fun moveToTop(selected: Set<Int>) {
+        val c = controller ?: return
+        val target = QueueBook.moveToTop(c.mediaItemCount, c.currentMediaItemIndex, selected)
+        QueueBook.planMoves(target).forEach { (f, t) -> c.moveMediaItem(f, t) }
+    }
+
+    fun removeMany(indexes: Set<Int>) {
+        val c = controller ?: return
+        indexes.sortedDescending().forEach { if (it != c.currentMediaItemIndex) c.removeMediaItem(it) }
     }
 
     fun addToQueue(songs: List<Song>) {

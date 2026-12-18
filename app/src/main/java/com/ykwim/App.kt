@@ -18,6 +18,7 @@ class App : Application(), SingletonImageLoader.Factory {
         com.ykwim.data.Account.init(this)
         LocalStore.init(this)
         com.ykwim.data.Brain.init(this)
+        com.ykwim.playback.PlaybackRules.install(this)
         com.ykwim.lyrics.Lyrics.init(this)
         com.ykwim.playback.Downloads.init(this)
         com.ykwim.playback.Discord.init(this)

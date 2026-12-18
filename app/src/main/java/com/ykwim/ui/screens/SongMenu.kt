@@ -137,6 +137,7 @@ fun SongMenuSheet(onArtist: (Artist) -> Unit) {
                 val w = Modifier.weight(1f)
                 Action(YkIcons.playNext, "Play next", w) { PlayerConnection.playNext(song); done("Plays next") }
                 Action(YkIcons.queue, "Add to queue", w) { PlayerConnection.addToQueue(listOf(song)); done("Added to queue") }
+                if (ui.queue.size > 1 && !isCurrent) Action(YkIcons.playlist, "After album", w) { PlayerConnection.playAfterAlbum(listOf(song)); done("Plays after this album") }
                 Action(YkIcons.radio, "Start radio", w) { PlayerConnection.radio(song); done() }
                 Action(YkIcons.playlistAdd, "Playlist", w) { picking = true }
                 Action(if (fav) YkIcons.heartFilled else YkIcons.heart, if (fav) "Unfavorite" else "Favorite", w) {
@@ -183,6 +184,11 @@ fun SongMenuSheet(onArtist: (Artist) -> Unit) {
                         val base = Brain.memory(song.id) ?: SongMemory()
                         Brain.remember(song.id, base.copy(startMs = if (start > 0) 0 else PlayerConnection.positionMs))
                     }
+                    val end = mem?.endMs ?: 0
+                    Pill(if (end > 0) "Ends at ${(end / 1000).formatTime()} ✓" else "End here", end > 0) {
+                        val base = Brain.memory(song.id) ?: SongMemory()
+                        Brain.remember(song.id, base.copy(endMs = if (end > 0) 0 else PlayerConnection.positionMs))
+                    }
                     if (mem != null) Pill("Forget", false) { Brain.remember(song.id, null); PlayerConnection.sendCommand(com.ykwim.playback.CMD_REAPPLY) }
                 }
             }
@@ -196,6 +202,20 @@ fun SongMenuSheet(onArtist: (Artist) -> Unit) {
                 }
                 Pill(if (blocked) "Unblock artist" else "Block ${song.artist.take(18)}", blocked, Modifier.weight(1f), icon = YkIcons.block) {
                     Brain.block(song.artist, !blocked); done(if (blocked) "Unblocked" else "No more ${song.artist} in radio")
+                }
+            }
+            Spacer(Modifier.height(8.dp))
+            val pb by com.ykwim.playback.PlaybackStore.data.collectAsState()
+            val snoozed = (pb.snoozed[song.id]?.until ?: 0) > System.currentTimeMillis()
+            val notTaste = song.id in pb.notTaste
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Pill(if (snoozed) "Snoozed ${com.ykwim.playback.SongRules.snoozedDays(song.id)}d — wake" else "Snooze 30 days", snoozed, Modifier.weight(1f), icon = YkIcons.moon) {
+                    if (snoozed) com.ykwim.playback.SongRules.unsnooze(song.id) else com.ykwim.playback.SongRules.snooze(song)
+                    done(if (snoozed) "Back in rotation" else "Taking a 30-day break")
+                }
+                Pill(if (notTaste) "Not counted ✓" else "Don't count for my taste", notTaste, Modifier.weight(1f)) {
+                    com.ykwim.playback.SongRules.setCounts(song, notTaste)
+                    done(if (notTaste) "Counts for your taste again" else "Won't shape your mixes")
                 }
             }
             Spacer(Modifier.height(14.dp))

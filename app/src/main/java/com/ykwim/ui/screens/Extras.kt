@@ -65,7 +65,7 @@ import com.ykwim.ui.theme.Yk
 import java.io.File
 
 @Composable
-private fun Header(title: String, onBack: () -> Unit, trailing: @Composable () -> Unit = {}) {
+internal fun Header(title: String, onBack: () -> Unit, trailing: @Composable () -> Unit = {}) {
     val c = Yk.colors
     Row(Modifier.padding(vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
         Box(Modifier.size(44.dp).press(onClick = onBack), contentAlignment = Alignment.Center) { Icon(YkIcons.back, c.text, contentDescription = "Back") }

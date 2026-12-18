@@ -42,6 +42,8 @@ import androidx.media3.common.PlaybackParameters
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.drop
 import com.ykwim.data.Repo
 import com.ykwim.ui.MainActivity
 import kotlinx.coroutines.CoroutineScope
@@ -144,7 +146,7 @@ class PlaybackService : androidx.media3.session.MediaLibraryService() {
                 NowFormat.info.value = AudioInfo(codec, br, f.sampleRate.coerceAtLeast(0), f.channelCount)
             }
             override fun onShuffleModeEnabledChanged(shuffleModeEnabled: Boolean) {
-                if (shuffleModeEnabled && Prefs.smartShuffle.value) smartShuffle(player)
+                if (shuffleModeEnabled) smartShuffle(player)
             }
             override fun onTimelineChanged(timeline: androidx.media3.common.Timeline, reason: Int) {
                 saveQueueSoon()
@@ -219,14 +221,49 @@ class PlaybackService : androidx.media3.session.MediaLibraryService() {
                 com.ykwim.util.Log.i("play", "▶ ${mediaItem.mediaMetadata.title} — ${mediaItem.mediaMetadata.artist} [${mediaItem.mediaId}] (${listOf("repeat", "auto", "seek", "playlist")[reason.coerceIn(0, 3)]})")
                 if (!Prefs.privateSession.value) LocalStore.addToHistory(mediaItem.toSong())
                 if (Prefs.autoRadio.value && player.mediaItemCount - player.currentMediaItemIndex <= 2) extendRadio(player, mediaItem.mediaId)
-                if (reason == Player.MEDIA_ITEM_TRANSITION_REASON_AUTO && SleepTimer.endOfTrack.value) {
-                    player.pause(); SleepTimer.cancel()
+                if (reason == Player.MEDIA_ITEM_TRANSITION_REASON_AUTO) {
+                    val prev = player.getMediaItemAt((player.currentMediaItemIndex - 1).coerceAtLeast(0)).toSong()
+                    val albumEnded = SleepTimer.endOfAlbum.value && SongRules.albumKey(prev).let { it == null || it != SongRules.albumKey(mediaItem.toSong()) }
+                    if (SleepTimer.songsLeft.value > 0) SleepTimer.songsLeft.value -= 1
+                    val stop = SleepTimer.endOfTrack.value || albumEnded || (SleepTimer.songsLeft.value == 0 && sleepBySongs)
+                    sleepBySongs = SleepTimer.songsLeft.value > 0
+                    if (stop) { player.pause(); SleepTimer.cancel(); sleepBySongs = false }
                 }
+                if (PlaybackPrefs.dataSaver.value.not()) prefetchMore(player)
             }
         })
 
         // Settings take effect live.
         scope.launch { Prefs.skipSilence.state.collect { player.skipSilenceEnabled = it } }
+        scope.launch { SleepTimer.songsLeft.collect { if (it > 0) sleepBySongs = true } }
+        scope.launch {
+            PlaybackPrefs.audioFocus.state.collect { focus ->
+                player.setAudioAttributes(AudioAttributes.Builder().setUsage(C.USAGE_MEDIA).setContentType(C.AUDIO_CONTENT_TYPE_MUSIC).build(), focus)
+            }
+        }
+        scope.launch { PlaybackPrefs.pauseOnUnplug.state.collect { player.setHandleAudioBecomingNoisy(it) } }
+        scope.launch { PlaybackPrefs.shuffleMode.state.drop(1).collect { if (player.shuffleModeEnabled) smartShuffle(player) } }
+        scope.launch {
+            combine(PlaybackPrefs.shakeToExtend.state, SleepTimer.endsAt) { a, b -> a && b > 0 }.distinctUntilChanged()
+                .collect { PlaybackRules.watchShake(this@PlaybackService, it) }
+        }
+        // Once a minute: bedtime, and "pause when the volume hits zero".
+        scope.launch {
+            while (true) {
+                if (player.isPlaying && PlaybackRules.checkBedtime()) com.ykwim.util.Log.i("sleep", "Bedtime timer started")
+                delay(60_000)
+            }
+        }
+        scope.launch {
+            val am = getSystemService(android.media.AudioManager::class.java)
+            while (true) {
+                delay(1000)
+                if (PlaybackPrefs.pauseAtZero.value && player.isPlaying && am.getStreamVolume(android.media.AudioManager.STREAM_MUSIC) == 0) {
+                    player.pause(); com.ykwim.util.Log.i("play", "Volume at zero: paused")
+                }
+            }
+        }
+        DeviceWatch.start(this, player)
         scope.launch {
             combine(Prefs.speed.state, Prefs.pitch.state, Prefs.soundMode.state, Prefs.pitchFollows.state) { a, b, c, d -> listOf(a, b, c, d) }
                 .collect { applySongSettings(player, player.currentMediaItem?.mediaId, seek = false) }
@@ -250,7 +287,9 @@ class PlaybackService : androidx.media3.session.MediaLibraryService() {
                 if (player.isPlaying) {
                     listenedMs += 50
                     val pos = player.currentPosition
+                    val endAt = player.currentMediaItem?.mediaId?.let { com.ykwim.data.Brain.memory(it)?.endMs } ?: 0
                     if (AbLoop.on && pos >= AbLoop.b.value) player.seekTo(AbLoop.a.value)
+                    else if (endAt > 0 && pos >= endAt && !AbLoop.on) { if (player.hasNextMediaItem()) player.seekToNextMediaItem() else player.pause() }
                     else segments.firstOrNull { pos >= it.first && pos < it.last - 400 }?.let { seg ->
                         com.ykwim.util.Log.i("sponsor", "Skipping ${(seg.last - seg.first) / 1000}s without music")
                         if (player.duration in 1..seg.last + 1000) { if (player.hasNextMediaItem()) player.seekToNextMediaItem() } else player.seekTo(seg.last)
@@ -417,11 +456,39 @@ class PlaybackService : androidx.media3.session.MediaLibraryService() {
     private fun smartShuffle(player: ExoPlayer) {
         val n = player.mediaItemCount
         if (n < 3) return
-        val cur = player.currentMediaItemIndex
-        val rest = (0 until n).filter { it != cur }
-        val artist = { i: Int -> com.ykwim.data.Smart.artistKey(player.getMediaItemAt(i).toSong()) }
-        val order = intArrayOf(cur) + com.ykwim.data.Smart.shuffle(rest, artist).toIntArray()
+        val songs = (0 until n).map { player.getMediaItemAt(it).toSong() }
+        val brain = com.ykwim.data.Brain.data.value
+        val info = ShuffleModes.Info(
+            artistOf = { com.ykwim.data.Smart.artistKey(songs[it]) },
+            albumOf = { SongRules.albumKey(songs[it]) },
+            lastPlayed = { brain.stats[songs[it].id]?.last ?: 0L },
+            weight = { i ->
+                val id = songs[i].id
+                var w = 1f
+                if (LocalStore.isFavorite(id)) w += 2f
+                w += (brain.ratings[id] ?: 0) * 0.6f
+                w - (brain.stats[id]?.skips ?: 0).coerceAtMost(5) * 0.15f
+            },
+        )
+        val order = ShuffleModes.order(n, player.currentMediaItemIndex, PlaybackPrefs.shuffleMode.value, info, smart = Prefs.smartShuffle.value)
         player.setShuffleOrder(androidx.media3.exoplayer.source.ShuffleOrder.DefaultShuffleOrder(order, System.nanoTime()))
+    }
+
+    private var sleepBySongs = false
+
+    /** "Keep N songs ahead": warms the stream URLs of the next few songs (Wi-Fi only unless allowed). */
+    private fun prefetchMore(player: ExoPlayer) {
+        val ahead = PlaybackPrefs.precacheNext.value
+        if (ahead <= 1) return
+        if (!PlaybackPrefs.precacheOnMobile.value && Conn.metered(this)) return
+        var i = player.currentMediaItemIndex
+        val ids = mutableListOf<String>()
+        repeat(ahead) {
+            i = player.currentTimeline.getNextWindowIndex(i, player.repeatMode.takeIf { it != Player.REPEAT_MODE_ONE } ?: Player.REPEAT_MODE_OFF, player.shuffleModeEnabled)
+            if (i == C.INDEX_UNSET) return@repeat
+            ids += player.getMediaItemAt(i).mediaId
+        }
+        scope.launch(Dispatchers.IO) { delay(3000); ids.drop(1).forEach { runCatching { Repo.resolveStream(it) } } }
     }
 
     // ── Alarm ──

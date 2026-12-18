@@ -198,7 +198,7 @@ object Plugins {
         val t = PTrack(id = id, source = "youtube", videoId = id, streamUrl = "https://www.youtube.com/watch?v=$id")
         val list = youtubeProviders().ifEmpty { active(Cap.STREAM).filter { it.manifest.match } }
         for (p in list) {
-            val r = guarded(p, "resolve") { rt, d -> rt.call("resolve", obj("track" to t.json(), "attempt" to attempt), d)?.let { PStream.from(it) } ?: rt.resolve(t, d) }
+            val r = guarded(p, "resolve") { rt, d -> rt.call("resolve", obj("track" to t.json(), "attempt" to attempt, "quality" to com.ykwim.playback.PlaybackRules.quality(), "codec" to com.ykwim.playback.PlaybackPrefs.codec.value), d)?.let { PStream.from(it) } ?: rt.resolve(t, d) }
             if (r != null && !r.page) return r
         }
         return null

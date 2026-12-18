@@ -64,7 +64,7 @@ class Main(map: Map<String, Any?>) {
             "explore" -> p.str("id").let { id -> if (id.isEmpty()) explore.top(p.str("country")) else explore.page(id) }
             "link" -> pipe.link(p.str("url"))
             "track" -> obj("track" to pipe.track(videoId(p.optJSONObject("track"))))
-            "resolve" -> streams.resolve(videoId(p.optJSONObject("track")), p.optInt("attempt", 0))
+            "resolve" -> streams.resolve(videoId(p.optJSONObject("track")), p.optInt("attempt", 0), p.str("quality"), p.str("codec"))
             "playlists" -> arr(music.playlists())
             "account" -> music.account() ?: JSONObject()
             "event" -> { event(p.str("name"), p.optJSONObject("payload")); null }

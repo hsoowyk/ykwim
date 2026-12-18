@@ -11,9 +11,18 @@ object SleepTimer {
     /** Stop at the end of the current track instead of at a time. */
     private val _endOfTrack = MutableStateFlow(false)
     val endOfTrack: StateFlow<Boolean> = _endOfTrack
+    /** Songs left to play before stopping (0 = off). The current one counts as the first. */
+    val songsLeft = MutableStateFlow(0)
+    /** Stop when the album the current song belongs to ends. */
+    val endOfAlbum = MutableStateFlow(false)
 
-    fun start(minutes: Int) { _endOfTrack.value = false; _endsAt.value = System.currentTimeMillis() + minutes * 60_000L }
-    fun atEndOfTrack() { _endsAt.value = 0; _endOfTrack.value = true }
-    fun cancel() { _endsAt.value = 0; _endOfTrack.value = false }
-    val active get() = _endsAt.value > 0 || _endOfTrack.value
+    fun start(minutes: Int) { clear(); _endsAt.value = System.currentTimeMillis() + minutes * 60_000L }
+    fun atEndOfTrack() { clear(); _endOfTrack.value = true }
+    fun afterSongs(n: Int) { clear(); songsLeft.value = n }
+    fun atEndOfAlbum() { clear(); endOfAlbum.value = true }
+    /** "Shake to add 5 min" / snooze: pushes a running timer back. */
+    fun extend(minutes: Int) { if (_endsAt.value > 0) _endsAt.value += minutes * 60_000L else if (active) start(minutes) }
+    fun cancel() = clear()
+    private fun clear() { _endsAt.value = 0; _endOfTrack.value = false; songsLeft.value = 0; endOfAlbum.value = false }
+    val active get() = _endsAt.value > 0 || _endOfTrack.value || songsLeft.value > 0 || endOfAlbum.value
 }

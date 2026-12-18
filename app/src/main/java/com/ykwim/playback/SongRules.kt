@@ -16,7 +16,6 @@ object SongRules {
     fun install() {
         val now = System.currentTimeMillis()
         PlaybackStore.edit { d -> d.copy(snoozed = d.snoozed.filterValues { it.until > now }) }
-        Brain.extraRule = { s -> !isSnoozed(s.id) }
         Brain.countsForTaste = { id -> id !in PlaybackStore.value.notTaste }
     }
 

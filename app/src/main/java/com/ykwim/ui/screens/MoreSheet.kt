@@ -119,6 +119,17 @@ fun MoreSheet(ui: PlayerUi, onClose: () -> Unit, onQueue: () -> Unit) {
                 }
                 if (amb > 0) com.ykwim.ui.components.SliderRow("Ambient volume", Prefs.ambientVol.state.collectAsState().value, 0.05f..1f, 0.05f, { "${(it * 100).toInt()}%" }) { Prefs.ambientVol.set(it) }
             }
+            Section(YkIcons.pin, "Moments & queues") {
+                val ctx2 = LocalContext.current
+                ChipRow(listOf("Bookmark this moment" to false, "Bookmarks" to false, "Saved queues" to false)) { i ->
+                    when (i) {
+                        0 -> ui.current?.let { com.ykwim.playback.SongRules.bookmark(it, com.ykwim.playback.PlayerConnection.positionMs)
+                            android.widget.Toast.makeText(ctx2, "Saved at ${(com.ykwim.playback.PlayerConnection.positionMs / 1000).formatTime()}", android.widget.Toast.LENGTH_SHORT).show() }
+                        1 -> { onClose(); com.ykwim.ui.Nav.open("bookmarks") }
+                        else -> { onClose(); com.ykwim.ui.Nav.open("queues") }
+                    }
+                }
+            }
             Section(YkIcons.repeat, "Loop a part") { LoopRow() }
             Section(YkIcons.moon, "Sleep timer") { SleepRow() }
             Section(YkIcons.clock, "Alarm") { AlarmRow() }
@@ -148,6 +159,11 @@ private fun PlayModeRow(ui: PlayerUi) {
     }
     ChipRow(listOf("Shuffle" to ui.shuffle, repeatLabel to (ui.repeat != androidx.media3.common.Player.REPEAT_MODE_OFF))) { i ->
         if (i == 0) com.ykwim.playback.PlayerConnection.setShuffle(!ui.shuffle) else com.ykwim.playback.PlayerConnection.cycleRepeat()
+    }
+    if (ui.shuffle) {
+        Spacer(Modifier.height(8.dp))
+        val mode by com.ykwim.playback.PlaybackPrefs.shuffleMode.state.collectAsState()
+        ChipRow(com.ykwim.playback.ShuffleModes.MODES.mapIndexed { i, m -> m to (mode == i) }) { com.ykwim.playback.PlaybackPrefs.shuffleMode.set(it) }
     }
     Spacer(Modifier.height(8.dp))
     val times = listOf(1, 2, 3, 5, 10)
@@ -206,7 +222,7 @@ private fun Section(icon: ImageVector, title: String, content: @Composable () ->
 }
 
 @Composable
-private fun ChipRow(items: List<Pair<String, Boolean>>, onPick: (Int) -> Unit) {
+internal fun ChipRow(items: List<Pair<String, Boolean>>, onPick: (Int) -> Unit) {
     val c = Yk.colors
     Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         items.forEachIndexed { i, (label, on) ->
@@ -264,13 +280,23 @@ private fun SleepRow() {
     var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
     LaunchedEffect(endsAt) { while (endsAt > 0) { now = System.currentTimeMillis(); delay(1000) } }
     val mins = listOf(5, 15, 30, 45, 60, 90)
-    ChipRow(mins.map { "$it min" to false } + listOf("End of song" to eot, "Off" to false)) { i ->
+    val songsLeft by SleepTimer.songsLeft.collectAsState()
+    val eoa by SleepTimer.endOfAlbum.collectAsState()
+    ChipRow(mins.map { "$it min" to false } + listOf("End of song" to eot, "After 3 songs" to (songsLeft > 0), "End of album" to eoa, "Off" to false)) { i ->
         when {
             i < mins.size -> SleepTimer.start(mins[i])
             i == mins.size -> SleepTimer.atEndOfTrack()
+            i == mins.size + 1 -> SleepTimer.afterSongs(3)
+            i == mins.size + 2 -> SleepTimer.atEndOfAlbum()
             else -> SleepTimer.cancel()
         }
     }
+    if (endsAt > 0) {
+        Spacer(Modifier.height(8.dp))
+        ChipRow(listOf("+5 min" to false, "+15 min" to false)) { SleepTimer.extend(if (it == 0) 5 else 15) }
+    }
+    if (songsLeft > 0) Txt("Stopping after $songsLeft more song${if (songsLeft == 1) "" else "s"}", size = 13.sp, weight = FontWeight.Bold, color = c.textSoft, modifier = Modifier.padding(top = 8.dp))
+    if (eoa) Txt("Stopping when this album ends", size = 13.sp, weight = FontWeight.Bold, color = c.textSoft, modifier = Modifier.padding(top = 8.dp))
     if (endsAt > 0) Txt("Stopping in ${((endsAt - now) / 1000).formatTime()} · fades out gently", size = 13.sp, weight = FontWeight.Bold, color = c.textSoft, modifier = Modifier.padding(top = 8.dp))
     else if (eot) Txt("Stopping when this song ends", size = 13.sp, weight = FontWeight.Bold, color = c.textSoft, modifier = Modifier.padding(top = 8.dp))
 }

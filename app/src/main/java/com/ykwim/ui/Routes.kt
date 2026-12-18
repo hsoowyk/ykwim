@@ -29,6 +29,9 @@ class RouteCtx(val bottomPad: Dp, val currentId: String?, val back: () -> Unit, 
 @Composable
 fun RouteScreen(name: String, arg: String, ctx: RouteCtx) {
     when (name) {
+        "queues" -> com.ykwim.ui.screens.QueuesScreen(ctx)
+        "bookmarks" -> com.ykwim.ui.screens.BookmarksScreen(ctx)
+        "snoozed" -> com.ykwim.ui.screens.SnoozedScreen(ctx)
         else -> com.ykwim.ui.components.EmptyNote("Not here yet", "\"$name\" isn't part of this build.")
     }
 }
