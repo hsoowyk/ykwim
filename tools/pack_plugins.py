@@ -16,7 +16,11 @@ NATIVE = [
     ("ykwim_lyrics", "fnt", "plugin-lyrics", {"plugin.apk": "plugin-lyrics/build/outputs/apk/release/plugin-lyrics-release.apk"}, True),
 ]
 # ykwim's own script plugins: plugins-src/<package name>/ (type = first type).
-OWN = [("spotify_links", "src"), ("lastfm", "evt")]
+OWN = [
+    ("spotify_links", "src"), ("lastfm", "evt"),
+    # roadmap 1: new plugins, all off by default
+    ("soundcloud", "src"),
+]
 # meofishes plugins that run on Android as they are (declarative / script).
 MEOFISHES = [("deezer", "src"), ("radio_browser", "src", "radio-browser"), ("listenbrainz", "evt"), ("subsonic", "src")]
 
