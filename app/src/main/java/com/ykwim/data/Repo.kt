@@ -115,7 +115,7 @@ object Repo {
             thumb = upscale(e["cover"].text().ifEmpty { c.cover }),
             description = e["description"].text(),
             songs = r.tracks.map(::song),
-        )
+        ).also { if (page == null) com.ykwim.playback.SongRules.learnAlbum(url, it) }
     }
 
     suspend fun artist(a: Artist): ArtistPage {

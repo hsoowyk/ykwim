@@ -9,6 +9,10 @@ data class Song(
     val artist: String,
     val thumb: String,
     val durationSec: Long = 0,
+    /** Album title when the source says it ("" = unknown). */
+    val album: String = "",
+    /** true/false when the source sends an explicit flag, null when it doesn't. */
+    val explicit: Boolean? = null,
 )
 
 data class Album(val url: String, val title: String, val subtitle: String, val thumb: String, val isAlbum: Boolean)

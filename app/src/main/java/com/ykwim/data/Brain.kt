@@ -20,7 +20,13 @@ import kotlin.random.Random
 
 @Serializable data class Stat(val plays: Int = 0, val skips: Int = 0, val ms: Long = 0, val first: Long = 0, val last: Long = 0)
 @Serializable data class PlayEvent(val id: String, val at: Long, val ms: Long, val skipped: Boolean = false)
-@Serializable data class SongMemory(val speed: Float? = null, val pitch: Float? = null, val startMs: Long = 0)
+@Serializable data class SongMemory(
+    val speed: Float? = null, val pitch: Float? = null, val startMs: Long = 0,
+    /** "Always end here": move on at this point (0 = off). */
+    val endMs: Long = 0,
+    /** "Skip intro": start where the singing starts (synced lyrics or SponsorBlock). */
+    val skipIntro: Boolean = false,
+)
 @Serializable data class LocalPlaylist(val id: String, val name: String, val songs: List<Song> = emptyList(), val created: Long = 0)
 @Serializable data class SavedQueue(val songs: List<Song>, val index: Int, val positionMs: Long)
 
@@ -134,7 +140,13 @@ object Brain {
         return keys
     }
 
+    /** Extra radio/mix rules from playback features (snoozed songs, content filters). */
+    @Volatile var extraRule: (Song) -> Boolean = { true }
+    /** False for songs played for someone else ("Don't count for my taste"). */
+    @Volatile var countsForTaste: (String) -> Boolean = { true }
+
     fun allowed(s: Song): Boolean {
+        if (!extraRule(s)) return false
         val d = _data.value
         if (s.id in d.hidden) return false
         // The same song uploaded elsewhere is hidden too.
@@ -213,20 +225,20 @@ object Brain {
     }
 
     fun mostPlayed(n: Int = 20): List<Song> = _data.value.let { d ->
-        d.stats.entries.filter { it.value.plays > 0 }.sortedByDescending { it.value.plays }.mapNotNull { d.songs[it.key] }.filter(::allowed).take(n)
+        d.stats.entries.filter { it.value.plays > 0 && countsForTaste(it.key) }.sortedByDescending { it.value.plays }.mapNotNull { d.songs[it.key] }.filter(::allowed).take(n)
     }
 
     /** Liked or played a lot before, but not touched in a month. */
     fun forgotten(n: Int = 12): List<Song> {
         val d = _data.value
         val cutoff = System.currentTimeMillis() - 30 * 86_400_000L
-        return d.stats.entries.filter { it.value.plays >= 3 && it.value.last < cutoff }
+        return d.stats.entries.filter { it.value.plays >= 3 && it.value.last < cutoff && countsForTaste(it.key) }
             .sortedByDescending { it.value.plays }.mapNotNull { d.songs[it.key] }.filter(::allowed).take(n)
     }
 
     fun topArtists(n: Int): List<Pair<String, Int>> {
         val d = _data.value
-        return d.stats.entries.mapNotNull { e -> d.songs[e.key]?.let { it.artist to e.value.plays } }
+        return d.stats.entries.filter { countsForTaste(it.key) }.mapNotNull { e -> d.songs[e.key]?.let { it.artist to e.value.plays } }
             .filter { it.first.isNotBlank() }.groupBy({ it.first }, { it.second }).mapValues { it.value.sum() }
             .entries.sortedByDescending { it.value }.take(n).map { it.key to it.value }
     }

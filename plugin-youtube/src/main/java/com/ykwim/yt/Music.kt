@@ -139,31 +139,86 @@ class Music(private val host: Host) {
         )
     }
 
-    /** A YouTube Music artist page: top songs, albums, singles, videos, similar artists. */
+    /**
+     * A YouTube Music artist page: top songs, the discography split by kind (albums, singles & EPs,
+     * appearances, compilations), videos, similar artists, the about text, monthly audience and
+     * subscribers, and the artist's own radio and shuffle mixes. Every shelf also says what it is
+     * (`kind`) and where its full list is (`more`, an `explore` id).
+     */
     fun artist(channelId: String): JSONObject {
         val r = browse(channelId)
         val h = find(r, "musicImmersiveHeaderRenderer").firstOrNull() ?: find(r, "musicVisualHeaderRenderer").firstOrNull()
         val name = text(h?.optJSONObject("title")).orEmpty()
-        val shelves = shelves(r)
-        val top = shelves.firstOrNull { it.str("title").contains("song", true) }?.list("tracks").orEmpty()
+        val shelves = shelves(r).onEach { it.put("kind", artistShelfKind(it.str("title"), it)) }
+        fun of(kind: String) = shelves.filter { it.str("kind") == kind }
+        val songsShelf = of("songs").firstOrNull()
+        val top = songsShelf?.list("tracks").orEmpty()
         val subs = text(find(h, "subscriberCountText").firstOrNull() ?: find(h, "subscriberCountWithSubscribeText").firstOrNull())
         val banner = thumbs(h?.opt("thumbnail"))
+        val radio = find(h?.optJSONObject("startRadioButton"), "watchEndpoint").firstNotNullOfOrNull { it.str("playlistId").ifEmpty { null } }
+        val shuffle = find(h?.optJSONObject("playButton"), "watchPlaylistEndpoint").firstNotNullOfOrNull { it.str("playlistId").ifEmpty { null } }
+        fun mix(id: String?, title: String) = id?.let { obj("id" to "https://www.youtube.com/playlist?list=$it", "kind" to "playlist", "title" to title, "subtitle" to name, "cover" to upscale(banner, 540)) }
+        fun cols(kind: String) = of(kind).flatMap { it.list("collections") }.distinctBy { it.str("id") }
         return obj(
             "name" to name, "cover" to upscale(banner, 540), "banner" to upscale(banner, 1440),
             "description" to (text(h?.optJSONObject("description")) ?: ""),
             "subscribers" to parseCount(subs),
+            "listeners" to parseCount(text(h?.optJSONObject("monthlyListenerCount"))),
             "tracks" to top.onEach { it.put("kind", "song") },
-            "sections" to shelves.filter { it !== shelves.firstOrNull { s -> s.str("title").contains("song", true) } },
+            "songsMore" to songsShelf?.str("more")?.ifEmpty { null },
+            "albums" to cols("albums"), "singles" to cols("singles"),
+            "appearances" to cols("appearances"), "compilations" to cols("compilations"),
+            "playlists" to cols("playlists"),
+            "videos" to of("videos").flatMap { it.list("tracks") }.onEach { it.put("kind", "video") },
+            "similar" to of("similar").flatMap { it.list("artists") },
+            "radio" to mix(radio, "$name radio"), "shuffle" to mix(shuffle, "Shuffle $name"),
+            "more" to obj(*shelves.filter { it.str("more").isNotEmpty() && it.str("kind") != "songs" }.map { it.str("kind") to it.str("more") }.distinctBy { it.first }.toTypedArray()),
+            "sections" to shelves.filter { it !== songsShelf },
         )
     }
 
-    private fun parseCount(s: String?): Long {
+    /** What an artist-page shelf holds, from its title (English UI) and contents. */
+    internal fun artistShelfKind(title: String, shelf: JSONObject): String {
+        val t = title.lowercase()
+        return when {
+            t.contains("fans") || t.contains("similar") || t.contains("also like") || t.contains("related") -> "similar"
+            (shelf.optJSONArray("artists")?.length() ?: 0) > 0 && (shelf.optJSONArray("collections")?.length() ?: 0) == 0 -> "similar"
+            t.contains("single") || Regex("""\beps?\b""").containsMatchIn(t) -> "singles"
+            t.contains("compilation") -> "compilations"
+            t.contains("appears on") || t.contains("featured on") || t.contains("featuring") -> "appearances"
+            t.contains("album") -> "albums"
+            t.contains("live") -> "live"
+            t.contains("playlist") -> "playlists"
+            t.contains("video") -> "videos"
+            t.contains("song") -> "songs"
+            (shelf.optJSONArray("tracks")?.length() ?: 0) > 0 -> "songs"
+            else -> "other"
+        }
+    }
+
+    /** A mix or radio playlist ("RD…") through the watch queue: NewPipe can't open those. */
+    fun mix(playlistId: String, pages: Int = 3): JSONObject {
+        val out = mutableListOf<JSONObject>()
+        var r = call("next", obj("playlistId" to playlistId, "isAudioOnly" to true, "enablePersistentPlaylistPanel" to true))
+        var title = text(find(r, "playlistPanelRenderer").firstOrNull()?.optJSONObject("title")).orEmpty()
+        repeat(pages) {
+            walk(r) { k, v -> if (k == "playlistPanelVideoRenderer") { panel(v)?.let { out += it }; true } else false }
+            val token = find(r, "nextRadioContinuationData").firstOrNull()?.str("continuation")?.ifEmpty { null }
+                ?: find(r, "nextContinuationData").firstOrNull()?.str("continuation")?.ifEmpty { null } ?: return@repeat
+            r = runCatching { call("next", obj("continuation" to token, "playlistId" to playlistId, "isAudioOnly" to true, "enablePersistentPlaylistPanel" to true)) }.getOrNull() ?: return@repeat
+        }
+        val tracks = out.distinctBy { it.str("videoId") }
+        if (title.isEmpty()) title = "Mix"
+        return obj("title" to title, "subtitle" to "${tracks.size} songs", "cover" to (tracks.firstOrNull()?.str("cover") ?: ""), "tracks" to tracks)
+    }
+
+    internal fun parseCount(s: String?): Long {
         val m = Regex("""([\d.,]+)\s*([KMB]?)""").find(s ?: return -1) ?: return -1
         val n = m.groupValues[1].replace(",", "").toDoubleOrNull() ?: return -1
         return (n * when (m.groupValues[2]) { "K" -> 1e3; "M" -> 1e6; "B" -> 1e9; else -> 1.0 }).toLong()
     }
 
-    private fun JSONObject.list(k: String): List<JSONObject> = optJSONArray(k)?.let { a -> (0 until a.length()).mapNotNull { a.optJSONObject(it) } }.orEmpty()
+    internal fun JSONObject.list(k: String): List<JSONObject> = optJSONArray(k)?.let { a -> (0 until a.length()).mapNotNull { a.optJSONObject(it) } }.orEmpty()
 
     // ── parsing ──
 
@@ -173,14 +228,31 @@ class Music(private val host: Host) {
         val found = mutableListOf<JSONObject>()
         walk(root) { k, v -> if (k in shelfKeys) { found += v; true } else false }
         return found.mapNotNull { s ->
-            val title = text(find(s.optJSONObject("header") ?: JSONObject(), "title").firstOrNull()) ?: text(s.optJSONObject("title")) ?: ""
+            val header = s.optJSONObject("header") ?: JSONObject()
+            val title = text(find(header, "title").firstOrNull()) ?: text(s.optJSONObject("title")) ?: ""
             val list = items(s.opt("contents") ?: s.opt("items") ?: return@mapNotNull null)
             if (list.isEmpty()) return@mapNotNull null
             obj("title" to title,
                 "tracks" to list.filter { it.has("videoId") },
                 "collections" to list.filter { it.has("kind") && !it.has("videoId") && it.str("kind") != "artist" },
-                "artists" to list.filter { it.str("kind") == "artist" })
+                "artists" to list.filter { it.str("kind") == "artist" },
+                "more" to moreId(header, s))
         }
+    }
+
+    /** The "More" / "See all" of a shelf as an `explore` id ("b:<browseId>[:<params>]"). */
+    private fun moreId(header: JSONObject, shelf: JSONObject): String? {
+        val be = find(header.optJSONObject("musicCarouselShelfBasicHeaderRenderer")?.optJSONObject("moreContentButton") ?: header, "browseEndpoint").firstOrNull()
+            ?: find(shelf.optJSONObject("bottomEndpoint"), "browseEndpoint").firstOrNull() ?: shelf.optJSONObject("bottomEndpoint")?.optJSONObject("browseEndpoint")
+            ?: return null
+        return browseRef(be)
+    }
+
+    /** "b:<browseId>[:<params>]" for a browse endpoint, so the app can open it with `explore`. */
+    fun browseRef(be: JSONObject): String? {
+        val id = be.str("browseId").ifEmpty { return null }
+        val params = be.str("params")
+        return if (params.isEmpty()) "b:$id" else "b:$id:$params"
     }
 
     /** Tracks (have videoId), collections (kind album/playlist) and artists (kind artist). */
@@ -196,7 +268,7 @@ class Music(private val host: Host) {
         return out
     }
 
-    private fun panel(o: JSONObject): JSONObject? {
+    internal fun panel(o: JSONObject): JSONObject? {
         val id = o.str("videoId").ifEmpty { return null }
         val title = text(o.optJSONObject("title")) ?: return null
         val by = runs(o.optJSONObject("longBylineText") ?: o.optJSONObject("shortBylineText"))
@@ -208,7 +280,19 @@ class Music(private val host: Host) {
 
     private fun isVideo(type: String) = type == "MUSIC_VIDEO_TYPE_UGC" || type == "MUSIC_VIDEO_TYPE_PODCAST_EPISODE"
 
-    private fun responsive(o: JSONObject): JSONObject? {
+    private fun responsive(o: JSONObject): JSONObject? = responsive0(o)?.also { r ->
+        // Chart rows: position and whether it went up or down.
+        val idx = o.optJSONObject("customIndexColumn")?.optJSONObject("musicCustomIndexColumnRenderer") ?: return@also
+        text(idx.optJSONObject("text"))?.trim()?.toIntOrNull()?.let { r.put("rank", it) }
+        when (idx.optJSONObject("icon")?.str("iconType").orEmpty()) {
+            "ARROW_DROP_UP" -> r.put("trend", "up")
+            "ARROW_DROP_DOWN" -> r.put("trend", "down")
+            "ARROW_CHART_NEUTRAL", "" -> r.put("trend", "same")
+            else -> r.put("trend", "new")
+        }
+    }
+
+    private fun responsive0(o: JSONObject): JSONObject? {
         val cols = o.optJSONArray("flexColumns")?.let { a -> (0 until a.length()).map { find(a.opt(it), "text").firstOrNull() } } ?: return null
         val title = text(cols.getOrNull(0)) ?: return null
         val sub = runs(cols.getOrNull(1))
@@ -247,11 +331,15 @@ class Music(private val host: Host) {
         val type = find(be, "browseEndpointContextMusicConfig").firstOrNull()?.str("pageType").orEmpty()
         return when {
             id.startsWith("UC") || type.contains("ARTIST") ->
-                obj("id" to "https://www.youtube.com/channel/$id", "kind" to "artist", "name" to title, "cover" to thumb)
+                obj("id" to "https://www.youtube.com/channel/$id", "kind" to "artist", "name" to title, "cover" to thumb, "subtitle" to subtitle.ifEmpty { null })
             id.startsWith("MPREb") || type.contains("ALBUM") -> {
                 val list = find(o, "watchPlaylistEndpoint").firstNotNullOfOrNull { it.str("playlistId").ifEmpty { null } }
                     ?: find(o, "watchEndpoint").firstNotNullOfOrNull { it.str("playlistId").ifEmpty { null } } ?: return null
-                obj("id" to "https://www.youtube.com/playlist?list=$list", "kind" to "album", "title" to title, "subtitle" to subtitle, "cover" to thumb)
+                val parts = subtitle.split('•').map { it.trim() }.filter { it.isNotEmpty() }
+                obj("id" to "https://www.youtube.com/playlist?list=$list", "kind" to "album", "title" to title, "subtitle" to subtitle, "cover" to thumb,
+                    "browseId" to id,
+                    "type" to parts.firstOrNull { it.equals("Album", true) || it.equals("Single", true) || it.equals("EP", true) }?.lowercase(),
+                    "year" to parts.firstNotNullOfOrNull { p -> p.takeIf { Regex("""^(19|20)\d{2}$""").matches(it) }?.toInt() })
             }
             id.startsWith("VL") -> obj("id" to "https://www.youtube.com/playlist?list=${id.removePrefix("VL")}", "kind" to "playlist", "title" to title, "subtitle" to subtitle, "cover" to thumb)
             else -> null
@@ -260,7 +348,7 @@ class Music(private val host: Host) {
 
     private fun dur(s: String?): Long = s?.split(':')?.fold(0L) { acc, p -> acc * 60 + (p.trim().toLongOrNull() ?: return 0) } ?: 0
 
-    private fun runs(e: Any?): List<Pair<String, String?>> {
+    internal fun runs(e: Any?): List<Pair<String, String?>> {
         val a = (e as? JSONObject)?.optJSONArray("runs") ?: return emptyList()
         return (0 until a.length()).mapNotNull { i ->
             val r = a.optJSONObject(i) ?: return@mapNotNull null

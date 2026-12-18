@@ -58,7 +58,8 @@ data class PTrack(
                 streamUrl = stream,
                 isrc = o["isrc"].text(),
                 videoId = o["videoId"].text(),
-                extra = (o["extra"] as? JsonObject)?.mapValues { it.value.text() }.orEmpty(),
+                extra = (o["extra"] as? JsonObject)?.mapValues { it.value.text() }.orEmpty() +
+                    (o["explicit"]?.text()?.takeIf { it == "true" || it == "false" }?.let { mapOf("explicit" to it) } ?: emptyMap()),
                 kind = o["kind"].text(),
             )
             return if (t.title.isBlank()) null else t
@@ -189,7 +190,8 @@ object Tracks {
         val yt = t.videoId.isNotEmpty() && (t.streamUrl.isEmpty() || Match.youtubeId(t.streamUrl) == t.videoId)
         val id = if (yt) t.videoId else songId(t)
         if (!yt) { synchronized(map) { map[id] = t }; dirty = true }
-        return Song(id = id, title = t.title, artist = t.artist, thumb = t.cover, durationSec = t.durationMs / 1000)
+        return Song(id = id, title = t.title, artist = t.artist, thumb = t.cover, durationSec = t.durationMs / 1000,
+            album = t.album, explicit = t.extra["explicit"]?.toBooleanStrictOrNull())
     }
 
     fun get(songId: String): PTrack? = synchronized(map) { map[songId] }

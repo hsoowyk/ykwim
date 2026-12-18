@@ -12,8 +12,12 @@ fun Song.toMediaItem(): MediaItem = MediaItem.Builder()
         MediaMetadata.Builder()
             .setTitle(title)
             .setArtist(artist)
+            .setAlbumTitle(album.takeIf { it.isNotBlank() })
             .setArtworkUri(thumb.takeIf { it.isNotBlank() }?.let(Uri::parse))
-            .setExtras(Bundle().apply { putLong("dur", durationSec) })
+            .setExtras(Bundle().apply {
+                putLong("dur", durationSec)
+                explicit?.let { putInt("explicit", if (it) 1 else 0) }
+            })
             .build()
     )
     .build()
@@ -24,4 +28,6 @@ fun MediaItem.toSong(): Song = Song(
     artist = mediaMetadata.artist?.toString().orEmpty(),
     thumb = mediaMetadata.artworkUri?.toString().orEmpty(),
     durationSec = mediaMetadata.extras?.getLong("dur") ?: 0,
+    album = mediaMetadata.albumTitle?.toString().orEmpty(),
+    explicit = mediaMetadata.extras?.getInt("explicit", -1)?.takeIf { it >= 0 }?.let { it == 1 },
 )

@@ -34,6 +34,7 @@ class Main(map: Map<String, Any?>) {
     private val music = Music(host)
     private val pipe = Pipe()
     private val streams = Streams(host, music)
+    private val explore = Explore(host, music)
 
     init {
         NewPipe.init(PipeDownloader, Localization("en", host.country), ContentCountry(host.country))
@@ -60,6 +61,7 @@ class Main(map: Map<String, Any?>) {
                 ch?.let { runCatching { music.artist(it) }.onFailure { e -> host.log("W:artist: ${e.message}") }.getOrNull() }
                     ?: pipe.artist(url, a?.str("name").orEmpty())
             }
+            "explore" -> p.str("id").let { id -> if (id.isEmpty()) explore.top(p.str("country")) else explore.page(id) }
             "link" -> pipe.link(p.str("url"))
             "track" -> obj("track" to pipe.track(videoId(p.optJSONObject("track"))))
             "resolve" -> streams.resolve(videoId(p.optJSONObject("track")), p.optInt("attempt", 0))
@@ -94,6 +96,8 @@ class Main(map: Map<String, Any?>) {
     /** Public playlists through NewPipe; Liked songs and private ones through the signed-in web API. */
     private fun open(url: String, page: String): JSONObject {
         val list = Regex("[?&]list=([A-Za-z0-9_-]+)").find(url)?.groupValues?.get(1)
+        // Mixes and radios (an artist's radio, "Shuffle"): the watch queue, not a playlist page.
+        if (list != null && list.startsWith("RD") && page.isEmpty()) runCatching { return music.mix(list) }.onFailure { host.log("W:mix: ${it.message}") }
         val signed = host.cookie.contains("SAPISID")
         if (list != null && signed && (list == "LM" || list.startsWith("PL") && page.isEmpty() && runCatching { return pipe.open(url, page) }.isFailure)) {
             return music.playlist(list)
@@ -110,6 +114,6 @@ class Main(map: Map<String, Any?>) {
     }
 
     companion object {
-        private val CAPS = JSONArray(listOf("search", "suggest", "home", "recommend", "open", "artist", "link", "track", "stream", "playlists", "account", "events"))
+        private val CAPS = JSONArray(listOf("search", "suggest", "home", "recommend", "open", "artist", "link", "track", "stream", "playlists", "account", "events", "explore"))
     }
 }
