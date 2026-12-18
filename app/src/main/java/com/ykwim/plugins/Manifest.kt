@@ -75,7 +75,7 @@ data class Manifest(
         api > API -> "Needs a newer ykwim (plugin API $api)"
         runtime == "process" && !dexEntry -> "Desktop program — Android plugins use the dex runtime (.yk packages)"
         player -> "Player replacement is desktop only (ykwim's player is built in)"
-        isAsset && kinds.none { it == T_ANI || it == T_XTM || it == T_DEP } -> "Nothing to run (no runtime)"
+        isAsset && kinds.none { it == T_ANI || it == T_XTM || it == T_DEP || it == T_THM || it == T_VIS } -> "Nothing to run (no runtime)"
         !isDeclarative && !isScript && !isDex && !isAsset -> "Unknown runtime \"$runtime\""
         else -> null
     }
@@ -91,9 +91,11 @@ data class Manifest(
     companion object {
         const val T_FNT = "fnt"; const val T_SRC = "src"; const val T_EVT = "evt"
         const val T_DEP = "dep"; const val T_ANI = "ani"; const val T_XTM = "xtm"
+        /** ykwim types (plugin API 3): theme, visualizer, audio effect, other devices, AI, podcasts. */
+        const val T_THM = "thm"; const val T_VIS = "vis"; const val T_DSP = "dsp"; const val T_OUT = "out"; const val T_BRN = "brn"; const val T_POD = "pod"
 
         /** The plugin API this ykwim speaks (meofishes' + the ykwim extensions). */
-        const val API = 2
+        const val API = 3
         val json = Json { ignoreUnknownKeys = true; isLenient = true; coerceInputValues = true }
 
         fun parse(text: String): Manifest = json.decodeFromString(serializer(), text)
@@ -230,6 +232,15 @@ enum class Cap(val key: String, val type: String, val label: String) {
     LINK("link", Manifest.T_SRC, "Open links"),
     TRACK("track", Manifest.T_SRC, "Track info"),
     ACCOUNT("account", Manifest.T_SRC, "Account"),
+    // plugin API 3 (docs/PLUGIN_API_V3.md)
+    EXPLORE("explore", Manifest.T_SRC, "Explore"),
+    CONCERTS("concerts", Manifest.T_SRC, "Concerts"),
+    METADATA("metadata", Manifest.T_FNT, "Song & artist info"),
+    RECOGNIZE("recognize", Manifest.T_FNT, "Recognize music"),
+    TRANSLATE("translate", Manifest.T_FNT, "Translation"),
+    CHAT("chat", Manifest.T_BRN, "AI"),
+    PODCASTS("podcasts", Manifest.T_POD, "Podcasts"),
+    DEVICES("devices", Manifest.T_OUT, "Other devices"),
     ;
     companion object {
         /** Names from the process protocol's capability list (resolve = stream, events = onEvent). */

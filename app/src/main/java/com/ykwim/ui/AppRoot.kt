@@ -78,6 +78,8 @@ sealed interface Page {
     data object Blocked : Page
     data class Smart(val kind: com.ykwim.ui.screens.SmartList) : Page
     data object Plugins : Page
+    /** A feature screen from [RouteScreen] (ui/Routes.kt). */
+    data class Route(val name: String, val arg: String = "") : Page
 }
 
 /** Links shared into the app (YouTube / YouTube Music URLs) waiting to be opened. */
@@ -128,6 +130,15 @@ fun AppRoot() {
             }
         }
     }
+    // Navigation requests from outside the composition (song menu, deep links, plugins).
+    LaunchedEffect(Unit) {
+        for (cmd in Nav.cmds) when (cmd) {
+            is Nav.Cmd.Open -> { playerOpen = false; lyricsOpen = false; queueOpen = false; moreOpen = false; com.ykwim.ui.screens.SongMenu.close(); stack.add(cmd.page) }
+            Nav.Cmd.Back -> if (stack.isNotEmpty()) stack.removeAt(stack.lastIndex)
+            Nav.Cmd.Player -> if (ui.current != null) playerOpen = true
+            Nav.Cmd.Lyrics -> if (ui.current != null) { playerOpen = true; lyricsOpen = true }
+        }
+    }
     var crashed by remember { mutableStateOf(com.ykwim.util.Log.crashes().isNotEmpty()) }
     val menuSong = com.ykwim.ui.screens.SongMenu.song
 
@@ -171,6 +182,7 @@ fun AppRoot() {
                 Page.Logs -> com.ykwim.ui.screens.LogsScreen(bottomPad) { stack.removeAt(stack.lastIndex) }
                 Page.Plugins -> com.ykwim.ui.screens.PluginsScreen(bottomPad) { stack.removeAt(stack.lastIndex) }
                 Page.Blocked -> com.ykwim.ui.screens.BlockedScreen(bottomPad) { stack.removeAt(stack.lastIndex) }
+                is Page.Route -> RouteScreen(target.name, target.arg, RouteCtx(bottomPad, currentId, { stack.removeAt(stack.lastIndex) }, { stack.add(it) }))
                 is Page.Smart -> com.ykwim.ui.screens.SmartListScreen(target.kind, bottomPad, currentId, { stack.removeAt(stack.lastIndex) }) { id -> stack.removeAt(stack.lastIndex); stack.add(Page.LocalList(id)) }
             }
         }

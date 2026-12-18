@@ -17,7 +17,16 @@ class Pref<T>(val key: String, val default: T) {
 object Prefs {
     private lateinit var sp: SharedPreferences
     private val all = mutableListOf<Pref<*>>()
-    private fun <T> pref(key: String, default: T) = Pref(key, default).also { all += it }
+
+    /**
+     * Declare a setting. Features keep their own settings next to their code
+     * (`object QueuePrefs { val x = Prefs.pref("queue.x", 3) }`); keys must be unique app-wide.
+     * A setting declared after [init] is loaded on the spot. Every setting goes into backups.
+     */
+    fun <T> pref(key: String, default: T): Pref<T> = Pref(key, default).also { p ->
+        synchronized(all) { require(all.none { it.key == key }) { "duplicate setting key $key" }; all += p }
+        if (::sp.isInitialized) load(p)
+    }
 
     // Look
     val theme = pref("theme", 0)                 // 0 system, 1 dark, 2 light
@@ -84,7 +93,7 @@ object Prefs {
 
     fun init(context: Context) {
         sp = context.getSharedPreferences("ykwim_prefs", Context.MODE_PRIVATE)
-        all.forEach { load(it) }
+        synchronized(all) { all.toList() }.forEach { load(it) }
     }
 
     @Suppress("UNCHECKED_CAST")
@@ -111,10 +120,10 @@ object Prefs {
     }
 
     /** Snapshot for backups. */
-    fun export(): Map<String, Any?> = all.associate { it.key to it.value }
+    fun export(): Map<String, Any?> = synchronized(all) { all.associate { it.key to it.value } }
 
     fun import(map: Map<String, Any?>) {
-        all.forEach { p -> map[p.key]?.let { setAny(p, it) } }
+        synchronized(all) { all.toList() }.forEach { p -> map[p.key]?.let { setAny(p, it) } }
     }
 
     @Suppress("UNCHECKED_CAST")

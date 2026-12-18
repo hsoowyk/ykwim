@@ -83,4 +83,5 @@ dependencies {
     implementation("org.mozilla:rhino:1.8.1") // script plugins
     implementation(libs.profileinstaller)
     coreLibraryDesugaring(libs.desugar)
+    testImplementation("junit:junit:4.13.2")
 }

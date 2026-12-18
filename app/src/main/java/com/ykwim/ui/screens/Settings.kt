@@ -114,13 +114,13 @@ fun SettingsScreen(
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 when (Cat.entries[k]) {
-                    Cat.Look -> LookSettings()
-                    Cat.Player -> PlayerSettings(onBlocked, onStats)
-                    Cat.Lyrics -> LyricsSettings()
-                    Cat.Audio -> AudioSettings()
-                    Cat.Storage -> StorageSettings()
-                    Cat.Account -> AccountSettings(onLogin, onDiscord)
-                    Cat.Dev -> DevSettings(onLogs, onPlugins)
+                    Cat.Look -> { LookSettings(); ExtraSettings("look") }
+                    Cat.Player -> { PlayerSettings(onBlocked, onStats); ExtraSettings("player") }
+                    Cat.Lyrics -> { LyricsSettings(); ExtraSettings("lyrics") }
+                    Cat.Audio -> { AudioSettings(); ExtraSettings("audio") }
+                    Cat.Storage -> { StorageSettings(); ExtraSettings("storage") }
+                    Cat.Account -> { AccountSettings(onLogin, onDiscord); ExtraSettings("account") }
+                    Cat.Dev -> { DevSettings(onLogs, onPlugins); ExtraSettings("dev") }
                 }
             }
         }
