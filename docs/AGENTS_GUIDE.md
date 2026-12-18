@@ -6,10 +6,12 @@ integrator merges the branches. Follow this so the merges stay easy.
 ## Ground rules
 - Work only inside your worktree folder. Commit on your branch. **Never push**, never touch
   other worktrees, never rewrite history (no rebase/amend of commits that are not yours).
-- Before every commit the app must compile:
-  `ANDROID_HOME=/home/user/android-sdk ./gradlew :app:compileReleaseKotlin -q --max-workers=2`
-  (plugin modules: `:plugin-youtube:assembleRelease` etc.). Run JVM tests with
-  `./gradlew :app:testReleaseUnitTest -q --max-workers=2` when you add tests (junit4 is set up).
+- Before every commit the app must compile. Build ONLY through the shared wrapper, from inside
+  your worktree: `/home/user/bin/gw :app:compileReleaseKotlin -q` (plugin modules:
+  `/home/user/bin/gw :plugin-youtube:assembleRelease -q`; JVM tests:
+  `/home/user/bin/gw :app:testReleaseUnitTest -q`, junit4 is set up). It runs one build at a
+  time on the machine and caps memory — parallel builds once ran it out of memory and restarted
+  the container. Never call `./gradlew` directly. Commit after every working feature.
 - Small commits, one feature each, message in English, ending with:
   ```
   Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
