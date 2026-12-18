@@ -424,7 +424,8 @@ private fun DevSettings(onLogs: () -> Unit, onPlugins: () -> Unit) {
     SettingCard("Plugins") {
         val list by com.ykwim.plugins.Plugins.plugins.collectAsState()
         com.ykwim.plugins.Plugins.state.collectAsState().value
-        SettingRow("Plugins", "${list.size} installed · ${list.count { com.ykwim.plugins.Plugins.isEnabled(it.id) }} on · meofishes-compatible sources, lyrics, covers and scrobblers", onClick = onPlugins)
+        val updates by com.ykwim.plugins.Updates.available.collectAsState()
+        SettingRow("Plugins", "${list.size} installed · ${list.count { com.ykwim.plugins.Plugins.isEnabled(it.id) }} on" + (if (updates.isNotEmpty()) " · ${updates.size} updates" else "") + " · meofishes-compatible sources, lyrics, covers and scrobblers", onClick = onPlugins)
     }
     SettingCard("Diagnostics") {
         val v by com.ykwim.util.Log.version.collectAsState()

@@ -22,6 +22,7 @@ class App : Application(), SingletonImageLoader.Factory {
         com.ykwim.playback.Downloads.init(this)
         com.ykwim.playback.Discord.init(this)
         com.ykwim.plugins.Plugins.init(this)
+        com.ykwim.plugins.Updates.startup(this)
     }
 
     override fun newImageLoader(context: PlatformContext): ImageLoader =

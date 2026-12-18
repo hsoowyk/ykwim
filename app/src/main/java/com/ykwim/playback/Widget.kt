@@ -41,7 +41,9 @@ class NowWidget : AppWidgetProvider() {
         @Volatile var player: Player? = null
         @Volatile private var title = "ykwim"
         @Volatile private var artist = "Tap to open"
-        @Volatile private var playing = false
+        /** Last known play state, readable from any thread. */
+        @Volatile var playing = false
+            private set
         @Volatile private var cover: Bitmap? = null
 
         fun update(context: Context, title: String?, artist: String?, playing: Boolean, cover: Bitmap? = this.cover) {

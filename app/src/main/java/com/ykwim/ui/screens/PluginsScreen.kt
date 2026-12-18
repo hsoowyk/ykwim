@@ -146,6 +146,7 @@ private fun ListPage(plugins: List<Plugin>, bottomPad: Dp, onOpen: (String) -> U
         contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = bottomPad + 16.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
+        item(key = "updates") { UpdatesCard() }
         item(key = "hint") {
             Txt("Higher in the list wins when several plugins can do the same thing.", size = 12.sp, weight = FontWeight.SemiBold, color = c.muted, maxLines = 2, modifier = Modifier.padding(horizontal = 4.dp))
         }
@@ -155,6 +156,48 @@ private fun ListPage(plugins: List<Plugin>, bottomPad: Dp, onOpen: (String) -> U
             PluginCard(p, on, first = idx == 0, last = idx == plugins.lastIndex, onOpen = { onOpen(p.id) })
         }
         item(key = "priority") { PriorityCard(plugins, state) }
+    }
+}
+
+/** New versions in the user's repositories: check, update all, auto-update switch. */
+@Composable
+private fun UpdatesCard() {
+    val c = Yk.colors
+    val ctx = androidx.compose.ui.platform.LocalContext.current
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
+    val list by com.ykwim.plugins.Updates.available.collectAsState()
+    val busy by com.ykwim.plugins.Updates.busy.collectAsState()
+    var checking by remember { mutableStateOf(false) }
+    var checked by rememberSaveable { mutableStateOf(false) }
+    val auto by com.ykwim.data.Prefs.autoUpdatePlugins.state.collectAsState()
+    SettingCard(if (list.isEmpty()) "Updates" else "Updates · ${list.size}") {
+        list.forEach { u ->
+            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(vertical = 3.dp)) {
+                Txt(u.entry.name, size = 14.sp, weight = FontWeight.Bold, maxLines = 1, modifier = Modifier.weight(1f))
+                Txt("${u.installed} → ${u.entry.version}", size = 12.sp, weight = FontWeight.Bold, color = c.accent)
+            }
+        }
+        if (list.isEmpty()) Txt(
+            when { checking -> "Looking for new versions…"; checked -> "Everything is up to date."; else -> "ykwim looks for new plugin versions twice a day." },
+            size = 12.sp, weight = FontWeight.SemiBold, color = c.muted, maxLines = 2, modifier = Modifier.padding(bottom = 6.dp),
+        )
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 6.dp)) {
+            Button(if (checking) "Checking…" else "Check now", YkIcons.store, modifier = Modifier.weight(1f), enabled = !checking && !busy) {
+                checking = true
+                scope.launch {
+                    val r = runCatching { com.ykwim.plugins.Updates.check() }
+                    checking = false; checked = true
+                    r.onFailure { android.widget.Toast.makeText(ctx, "Couldn't reach a repository: ${it.message}", android.widget.Toast.LENGTH_SHORT).show() }
+                }
+            }
+            if (list.isNotEmpty()) Button(if (busy) "Updating…" else "Update all", YkIcons.check, primary = true, modifier = Modifier.weight(1f), enabled = !busy) {
+                scope.launch {
+                    val failed = com.ykwim.plugins.Updates.install()
+                    android.widget.Toast.makeText(ctx, if (failed.isEmpty()) "Plugins updated" else failed.joinToString("\n"), android.widget.Toast.LENGTH_LONG).show()
+                }
+            }
+        }
+        com.ykwim.ui.components.SwitchRow("Update by themselves", "New versions install while nothing is playing", auto) { com.ykwim.data.Prefs.autoUpdatePlugins.set(it) }
     }
 }
 

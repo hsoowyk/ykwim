@@ -34,6 +34,7 @@ object Prefs {
     val palette = pref("palette", 0)              // Palettes (0 = ykwim)
     val name = pref("name", "")                   // for the greeting
     val setupDone = pref("setupDone", false)      // first-run plugin setup answered
+    val autoUpdatePlugins = pref("autoUpdatePlugins", true) // install plugin updates by themselves
     // Player
     val haptics = pref("haptics", true)
     val autoRadio = pref("autoRadio", true)
