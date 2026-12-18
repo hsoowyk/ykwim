@@ -66,6 +66,8 @@ import com.ykwim.plugins.Manifest
 import com.ykwim.plugins.Plugin
 import com.ykwim.plugins.Plugins
 import com.ykwim.plugins.SettingDef
+import com.ykwim.plugins.get
+import com.ykwim.plugins.text
 import com.ykwim.ui.components.Icon
 import com.ykwim.ui.components.SettingCard
 import com.ykwim.ui.components.SettingRow
@@ -379,6 +381,27 @@ private fun DetailPage(p: Plugin, bottomPad: Dp, onLog: () -> Unit, onGone: () -
             SettingCard("Settings") {
                 m.settings.forEach { s -> SettingField(p.id, s, values[s.key] ?: s.defaultText) }
             }
+        }
+
+        val login = m.login
+        if (login != null && login.isScript && m.unsupported == null) {
+            var open by remember { mutableStateOf(false) }
+            // The plugin may say how its sign-in stands: export loginStatus() → { message }.
+            var status by remember { mutableStateOf("") }
+            LaunchedEffect(p.id, open, on) {
+                if (!open && on) status = runCatching { Plugins.call(p.id, "loginStatus", kotlinx.serialization.json.JsonObject(emptyMap())) }
+                    .getOrNull()?.let { (it["message"] ?: it).text() }.orEmpty()
+            }
+            SettingCard(login.label.takeIf { it != "Sign in" } ?: "Sign in") {
+                if (login.hint.isNotBlank()) Txt(login.hint, size = 12.sp, weight = FontWeight.SemiBold, color = c.muted, maxLines = 4, modifier = Modifier.padding(vertical = 4.dp))
+                if (status.isNotBlank()) Txt(status, size = 13.sp, weight = FontWeight.Bold, color = c.textSoft, maxLines = 3, modifier = Modifier.padding(vertical = 4.dp))
+                Button(login.label, YkIcons.plugin, primary = true, enabled = on, modifier = Modifier.fillMaxWidth().padding(vertical = 6.dp)) { open = true }
+                if (!on) Txt("Turn the plugin on first.", size = 12.sp, weight = FontWeight.SemiBold, color = c.muted, modifier = Modifier.padding(bottom = 4.dp))
+            }
+            if (open) androidx.compose.ui.window.Dialog(
+                onDismissRequest = { open = false },
+                properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false),
+            ) { LoginScreen(p.id) { open = false } }
         }
 
         val err = p.lastError

@@ -39,9 +39,9 @@ object Account {
         if (n != null) _me.value = Me(n, sp.getString("photo", "") ?: "")
     }
 
-    /** The first enabled plugin that can sign in. */
+    /** The first enabled plugin that signs in to an account (cookie logins; script logins are per plugin). */
     fun loginPlugin(): com.ykwim.plugins.Plugin? =
-        com.ykwim.plugins.Plugins.plugins.value.firstOrNull { it.manifest.login != null && com.ykwim.plugins.Plugins.isEnabled(it.id) }
+        com.ykwim.plugins.Plugins.plugins.value.firstOrNull { it.manifest.login?.isScript == false && com.ykwim.plugins.Plugins.isEnabled(it.id) }
 
     /** Re-read the cookie from the plugin's settings (after the plugin host starts or settings change). */
     fun sync() {

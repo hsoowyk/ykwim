@@ -302,6 +302,11 @@ internal class ScriptRuntime(p: Plugin) : Runtime(p) {
         return call(method, args, deadline)
     }
 
+    /** Settings are frozen into the scope when it boots: boot again on the next call. */
+    override fun settingsChanged() {
+        runCatching { exec.execute { scope = null; bootError = null } }
+    }
+
     override fun close() { exec.shutdownNow() }
 }
 

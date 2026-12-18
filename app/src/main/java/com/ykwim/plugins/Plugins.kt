@@ -386,7 +386,7 @@ object Plugins {
 
     fun setSetting(id: String, key: String, value0: String) = scope.launch {
         // Password settings (cookies, tokens) are encrypted at rest with a Keystore key.
-        val secret = byId[id]?.manifest?.settings?.firstOrNull { it.key == key }?.kind == "password" || byId[id]?.manifest?.login?.setting == key
+        val secret = byId[id]?.manifest?.settings?.firstOrNull { it.key == key }?.kind == "password" || byId[id]?.manifest?.login?.let { it.setting.isNotEmpty() && it.setting == key } == true
         val value = if (secret && value0.isNotEmpty()) "enc:" + com.ykwim.data.Account.encrypt(value0) else value0
         stateFile.update { s -> s.copy(settings = s.settings + (id to (s.settings[id].orEmpty() + (key to value)))) }
         byId[id]?.runtime?.settingsChanged()

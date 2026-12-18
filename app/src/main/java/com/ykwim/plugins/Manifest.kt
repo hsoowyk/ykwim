@@ -93,7 +93,7 @@ data class Manifest(
         const val T_DEP = "dep"; const val T_ANI = "ani"; const val T_XTM = "xtm"
 
         /** The plugin API this ykwim speaks (meofishes' + the ykwim extensions). */
-        const val API = 1
+        const val API = 2
         val json = Json { ignoreUnknownKeys = true; isLenient = true; coerceInputValues = true }
 
         fun parse(text: String): Manifest = json.decodeFromString(serializer(), text)
@@ -113,7 +113,18 @@ data class LoginDef(
     val setting: String = "cookie",
     val label: String = "Sign in",
     val userAgent: String = "",
-)
+    /**
+     * API 2: JavaScript (a file in the plugin folder, or inline code) run in the sign-in page. It
+     * hands a value back with `ykwim.done(value)` (a token, a key…) instead of the app keeping
+     * cookies. The value goes to [setting] (when set) and to the plugin's `login({value})` export.
+     * Script logins are per plugin (a button on the plugin's page), not the app's account.
+     */
+    val script: String = "",
+    /** A line shown under the sign-in button on the plugin's page. */
+    val hint: String = "",
+) {
+    val isScript get() = script.isNotBlank()
+}
 
 @Serializable
 data class SettingDef(
