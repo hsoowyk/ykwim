@@ -28,17 +28,93 @@ object AbLoop {
     val on get() = a.value >= 0 && b.value > a.value
 }
 
-/** What the decoder is getting: codec, bitrate, sample rate (the quality badge). */
-data class AudioInfo(val codec: String, val kbps: Int, val sampleRate: Int, val channels: Int) {
+/** What the decoder is getting: codec, bitrate, sample rate, bit depth (the quality badge). */
+data class AudioInfo(val codec: String, val kbps: Int, val sampleRate: Int, val channels: Int, val bits: Int = 0) {
+    val lossless get() = codec in LOSSLESS
     val badge get() = when {
-        codec == "FLAC" || codec == "ALAC" -> if (sampleRate > 48000) "Hi-Res" else "Lossless"
+        lossless -> if (sampleRate > 48000 || bits > 16) "Hi-Res" else "Lossless"
         kbps >= 160 || (codec == "Opus" && kbps >= 128) -> "HQ"
         else -> null
     }
-    val detail get() = listOfNotNull(codec, kbps.takeIf { it > 0 }?.let { "$it kbps" }, sampleRate.takeIf { it > 0 }?.let { "%.1f kHz".format(it / 1000f).replace(".0 ", " ") }, if (channels == 1) "mono" else null).joinToString(" · ")
+    val detail get() = listOfNotNull(
+        codec,
+        bits.takeIf { it > 0 && lossless }?.let { "$it-bit" },
+        kbps.takeIf { it > 0 && !lossless }?.let { "$it kbps" },
+        sampleRate.takeIf { it > 0 }?.let { "%.1f kHz".format(java.util.Locale.US, it / 1000f).replace(".0 ", " ") },
+        when { channels == 1 -> "mono"; channels > 2 -> "$channels ch"; else -> null },
+    ).joinToString(" · ")
+
+    companion object {
+        private val LOSSLESS = setOf("FLAC", "ALAC", "PCM", "WavPack", "APE")
+
+        /** Names the codec from the format's MIME type and codecs string (never from settings). */
+        fun codecName(f: androidx.media3.common.Format): String {
+            val m = f.sampleMimeType.orEmpty().lowercase()
+            val c = f.codecs.orEmpty().lowercase()
+            val cm = f.containerMimeType.orEmpty().lowercase()
+            return when {
+                "flac" in m || c.startsWith("flac") -> "FLAC"
+                "alac" in m || c.startsWith("alac") -> "ALAC"
+                "opus" in m || c.startsWith("opus") -> "Opus"
+                "vorbis" in m || c.startsWith("vorbis") -> "Vorbis"
+                "eac3" in m || c.startsWith("ec-3") -> "E-AC-3"
+                "ac3" in m || c.startsWith("ac-3") -> "AC-3"
+                "ac4" in m -> "AC-4"
+                c.startsWith("mp4a.40.5") || c.startsWith("mp4a.40.29") -> "HE-AAC"
+                "mp4a" in m || "aac" in m || c.startsWith("mp4a") -> "AAC"
+                m == "audio/mpeg" || c == "mp4a.40.34" || c == "mp3" -> "MP3"
+                "mpeg-l2" in m -> "MP2"
+                m == "audio/raw" || "wav" in cm -> "PCM"
+                "wavpack" in m -> "WavPack"
+                "ape" in m -> "APE"
+                m.isNotEmpty() -> m.substringAfter('/').uppercase()
+                else -> "?"
+            }
+        }
+
+        private fun bitsOf(enc: Int): Int = when (enc) {
+            androidx.media3.common.C.ENCODING_PCM_8BIT -> 8
+            androidx.media3.common.C.ENCODING_PCM_16BIT, androidx.media3.common.C.ENCODING_PCM_16BIT_BIG_ENDIAN -> 16
+            androidx.media3.common.C.ENCODING_PCM_24BIT, androidx.media3.common.C.ENCODING_PCM_24BIT_BIG_ENDIAN -> 24
+            androidx.media3.common.C.ENCODING_PCM_32BIT, androidx.media3.common.C.ENCODING_PCM_32BIT_BIG_ENDIAN,
+            androidx.media3.common.C.ENCODING_PCM_FLOAT -> 32
+            else -> 0
+        }
+
+        fun of(f: androidx.media3.common.Format): AudioInfo {
+            val br = listOf(f.averageBitrate, f.bitrate, f.peakBitrate).firstOrNull { it > 0 }?.div(1000) ?: 0
+            return AudioInfo(codecName(f), br, f.sampleRate.coerceAtLeast(0), f.channelCount.coerceAtLeast(0), bitsOf(f.pcmEncoding))
+        }
+    }
 }
 
-object NowFormat { val info = MutableStateFlow<AudioInfo?>(null) }
+object NowFormat {
+    val info = MutableStateFlow<AudioInfo?>(null)
+
+    /** The format of the audio track selected in [tracks], or null when there is none yet. */
+    fun selected(tracks: androidx.media3.common.Tracks): AudioInfo? {
+        for (g in tracks.groups) {
+            if (g.type != androidx.media3.common.C.TRACK_TYPE_AUDIO || !g.isSelected) continue
+            for (i in 0 until g.length) if (g.isTrackSelected(i)) return AudioInfo.of(g.getTrackFormat(i))
+        }
+        return null
+    }
+
+    /**
+     * The decoder's format wins on what it knows; fields it leaves unset (a progressive file often
+     * has no bitrate) keep the track's value, but only while both agree on the codec.
+     */
+    fun merge(track: AudioInfo?, decoder: AudioInfo): AudioInfo {
+        if (track == null || track.codec != decoder.codec) return decoder
+        return AudioInfo(
+            decoder.codec,
+            decoder.kbps.takeIf { it > 0 } ?: track.kbps,
+            decoder.sampleRate.takeIf { it > 0 } ?: track.sampleRate,
+            decoder.channels.takeIf { it > 0 } ?: track.channels,
+            decoder.bits.takeIf { it > 0 } ?: track.bits,
+        )
+    }
+}
 
 /**
  * SponsorBlock: parts of YouTube videos without music (talking, intros, sponsors, "subscribe"

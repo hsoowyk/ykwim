@@ -26,8 +26,16 @@ data class CatalogEntry(
  * where TYPE is one of the plugin's types.
  */
 object Installer {
-    /** ykwim's default plugin repository on GitHub (only its address is in the app). */
-    const val DEFAULT_REPO = "https://raw.githubusercontent.com/hsoowyk/ykwim/plugins/index.json"
+    /**
+     * ykwim's default plugin repository: the `default/` folder of the `plugins` branch. Only this
+     * address is in the app; publishing a plugin there is how its update reaches every phone.
+     */
+    const val DEFAULT_REPO = "https://raw.githubusercontent.com/hsoowyk/ykwim/plugins/default/index.json"
+    /** Older addresses of the default repository, moved to [DEFAULT_REPO] when the state loads. */
+    val OLD_DEFAULT_REPOS = setOf(
+        "https://raw.githubusercontent.com/hsoowyk/ykwim/plugins/index.json",
+        "https://raw.githubusercontent.com/hsoowyk/ykwim/HEAD/index.json",
+    )
     private const val MAX_BYTES = 40L shl 20
     private val ykName = Regex("""^([A-Za-z0-9]+(?:_[A-Za-z0-9]+)*)\.yk\.(fnt|src|ani|dep|xtm|evt)$""")
 

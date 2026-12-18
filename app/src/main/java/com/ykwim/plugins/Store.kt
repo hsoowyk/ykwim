@@ -24,6 +24,12 @@ internal class StateFile(dir: File) {
     @Volatile var value: HostState = runCatching { Manifest.json.decodeFromString(HostState.serializer(), file.readText()) }.getOrDefault(HostState())
         private set
 
+    init {
+        // The default repository moved to its own folder: follow it.
+        if (value.catalogs.any { it in Installer.OLD_DEFAULT_REPOS })
+            update { s -> s.copy(catalogs = s.catalogs.map { if (it in Installer.OLD_DEFAULT_REPOS) Installer.DEFAULT_REPO else it }.distinct()) }
+    }
+
     @Synchronized fun update(f: (HostState) -> HostState) {
         value = f(value)
         runCatching {

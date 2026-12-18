@@ -502,7 +502,7 @@ private fun Seek(ui: PlayerUi, glow: Color) {
             Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
                 val fmt by com.ykwim.playback.NowFormat.info.collectAsState()
                 fmt?.let { f ->
-                    val lossless = f.badge == "Lossless" || f.badge == "Hi-Res"
+                    val lossless = f.lossless
                     val col = if (lossless) Color(0xFFB794FF) else c.accent
                     Row(
                         Modifier.clip(CircleShape).background(col.copy(alpha = 0.22f)).press(scaleTo = 0.95f) { com.ykwim.ui.Nav.open("sound-path") }.padding(horizontal = 10.dp, vertical = 5.dp),

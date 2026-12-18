@@ -129,21 +129,27 @@ class PlaybackService : androidx.media3.session.MediaLibraryService() {
             .setWakeMode(C.WAKE_MODE_NETWORK)
             .build()
 
+        // What the decoder really receives, once it starts on the current song (with gapless,
+        // the next song's format arrives early: that one waits for its own onTracksChanged).
+        player.addAnalyticsListener(object : androidx.media3.exoplayer.analytics.AnalyticsListener {
+            override fun onAudioInputFormatChanged(
+                eventTime: androidx.media3.exoplayer.analytics.AnalyticsListener.EventTime,
+                format: androidx.media3.common.Format,
+                decoderReuseEvaluation: androidx.media3.exoplayer.DecoderReuseEvaluation?,
+            ) {
+                if (eventTime.windowIndex != eventTime.currentWindowIndex) return
+                NowFormat.info.value = NowFormat.merge(NowFormat.info.value, AudioInfo.of(format))
+            }
+        })
+
         player.addListener(object : Player.Listener {
             private var bufferingSince = 0L
             override fun onAudioSessionIdChanged(audioSessionId: Int) { Eq.attach(audioSessionId) }
             override fun onTracksChanged(tracks: androidx.media3.common.Tracks) {
-                val f = player.audioFormat ?: return
-                val codec = when {
-                    f.sampleMimeType?.contains("opus") == true -> "Opus"
-                    f.sampleMimeType?.contains("mp4a") == true || f.codecs?.startsWith("mp4a") == true -> "AAC"
-                    f.sampleMimeType?.contains("flac") == true -> "FLAC"
-                    f.sampleMimeType?.contains("vorbis") == true -> "Vorbis"
-                    f.sampleMimeType?.contains("mpeg") == true -> "MP3"
-                    else -> f.sampleMimeType?.substringAfter('/')?.uppercase() ?: "?"
-                }
-                val br = maxOf(f.averageBitrate, f.bitrate, f.peakBitrate).takeIf { it > 0 }?.div(1000) ?: 0
-                NowFormat.info.value = AudioInfo(codec, br, f.sampleRate.coerceAtLeast(0), f.channelCount)
+                // The badge follows the audio track actually selected for the current song. The
+                // old code read player.audioFormat here, which can still be the previous song's
+                // decoder input (or null) at this moment, so a FLAC song could stay "Opus".
+                NowFormat.info.value = NowFormat.selected(tracks)
             }
             override fun onShuffleModeEnabledChanged(shuffleModeEnabled: Boolean) {
                 if (shuffleModeEnabled) smartShuffle(player)
@@ -202,7 +208,7 @@ class PlaybackService : androidx.media3.session.MediaLibraryService() {
                     if (!Prefs.privateSession.value) com.ykwim.data.Brain.record(prev.toSong(), listenedMs, lastDurationMs, userSkip && reason == Player.MEDIA_ITEM_TRANSITION_REASON_SEEK)
                 }
                 lastItem = mediaItem; listenedMs = 0; userSkip = false; retries = 0
-                AbLoop.clear(); segments = emptyList(); NowFormat.info.value = null
+                AbLoop.clear(); segments = emptyList(); NowFormat.info.value = NowFormat.selected(player.currentTracks)
                 mediaItem?.mediaId?.let { id ->
                     if (Prefs.sponsorBlock.value) scope.launch { val seg = SponsorBlock.segments(id); if (player.currentMediaItem?.mediaId == id) { segments = seg; if (seg.isNotEmpty()) com.ykwim.util.Log.i("sponsor", "${seg.size} parts without music in $id") } }
                 }

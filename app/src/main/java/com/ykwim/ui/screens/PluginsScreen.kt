@@ -601,7 +601,7 @@ private fun InstallPage(bottomPad: Dp, onInstalled: (String) -> Unit) {
 
         SettingCard("Add a repository") {
             var cat by rememberSaveable { mutableStateOf("") }
-            Txt("A GitHub repo link or an index.json (meofishes catalog format). ykwim's default: github.com/hsoowyk/ykwim/tree/plugins", size = 12.sp, weight = FontWeight.SemiBold, color = c.muted, maxLines = 3, modifier = Modifier.padding(bottom = 8.dp))
+            Txt("A GitHub repo link or an index.json (meofishes catalog format). ykwim's default: github.com/hsoowyk/ykwim/tree/plugins/default", size = 12.sp, weight = FontWeight.SemiBold, color = c.muted, maxLines = 3, modifier = Modifier.padding(bottom = 8.dp))
             Field(cat, { cat = it }, placeholder = "github.com/you/your-plugins")
             Spacer(Modifier.height(10.dp))
             Button("Add repository", YkIcons.store, enabled = cat.length > 4, modifier = Modifier.fillMaxWidth()) {

@@ -1,5 +1,10 @@
 #!/usr/bin/env python3
-"""Builds ykwim's default plugin repository into dist/plugins: .yk packages + index.json.
+"""Builds ykwim's default plugin repository into dist/plugins, the tree of the `plugins` branch:
+
+  default/            the repository the app reads: .yk packages + index.json
+  index.json          old address, kept for app versions from before the move; its entries
+                      point into default/, so those versions still get updates
+  README.md
 
 Run from the repo root after `./gradlew :plugin-youtube:assembleRelease :plugin-lyrics:assembleRelease`.
 A .yk package is a zip with plugin.json at the root, named NAME_SEPARATED.yk.TYPE.
@@ -7,7 +12,8 @@ A .yk package is a zip with plugin.json at the root, named NAME_SEPARATED.yk.TYP
 import json, os, shutil, sys, zipfile
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-OUT = os.path.join(ROOT, "dist", "plugins")
+TREE = os.path.join(ROOT, "dist", "plugins")
+OUT = os.path.join(TREE, "default")
 MEO = sys.argv[1] if len(sys.argv) > 1 else None  # optional: meofishes/assets/plugins
 
 # (package name, type, folder with plugin.json, extra files {zip name: path}, recommended)
@@ -42,7 +48,7 @@ def entry(m, fn, rec):
 
 
 def main():
-    shutil.rmtree(OUT, ignore_errors=True)
+    shutil.rmtree(TREE, ignore_errors=True)
     os.makedirs(OUT)
     entries = []
     for name, typ, folder, files, rec in NATIVE:
@@ -65,6 +71,9 @@ def main():
             entries.append(entry(m, fn, False))
     index = {"name": "ykwim plugins", "description": "ykwim's default plugin repository.", "api": 1, "entries": entries}
     json.dump(index, open(os.path.join(OUT, "index.json"), "w"), indent=2, ensure_ascii=False)
+    legacy = dict(index, entries=[dict(e, url="default/" + e["url"]) for e in entries])
+    json.dump(legacy, open(os.path.join(TREE, "index.json"), "w"), indent=2, ensure_ascii=False)
+    shutil.copy(os.path.join(ROOT, "tools", "plugins_README.md"), os.path.join(TREE, "README.md"))
     for e in entries:
         print(f"{e['url']:32} {os.path.getsize(os.path.join(OUT, e['url'])):>9}  {'★' if e['recommended'] else ''}")
 
