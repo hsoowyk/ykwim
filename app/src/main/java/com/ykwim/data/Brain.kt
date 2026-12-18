@@ -291,6 +291,9 @@ object Brain {
     }
     fun renamePlaylist(id: String, name: String) = editPlaylist(id) { it.copy(name = name) }
     fun deletePlaylist(id: String) = edit { d -> d.copy(playlists = d.playlists.filterNot { it.id == id }) }
+    fun restorePlaylist(p: LocalPlaylist) = edit { d -> if (d.playlists.any { it.id == p.id }) d else d.copy(playlists = d.playlists + p) }
+    /** Replaces the saved order ("Shuffle order", "Sort by"). */
+    fun reorderPlaylist(id: String, songs: List<Song>) = editPlaylist(id) { it.copy(songs = songs) }
     private fun editPlaylist(id: String, f: (LocalPlaylist) -> LocalPlaylist) {
         edit { d -> d.copy(playlists = d.playlists.map { if (it.id == id) f(it) else it }) }
         _data.value.playlists.firstOrNull { it.id == id }?.let { com.ykwim.plugins.Plugins.emit("playlist.change", mapOf("id" to it.id, "name" to it.name, "size" to it.songs.size)) }

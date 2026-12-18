@@ -123,7 +123,7 @@ fun LocalPlaylistScreen(id: String, bottomPad: Dp, currentId: String?, onBack: (
                 Txt("${p.songs.size} songs" + (if (mins > 0) " · $mins min" else ""), size = 13.sp, weight = FontWeight.Bold, color = c.muted, modifier = Modifier.weight(1f).padding(start = 6.dp))
                 Pill("Rename", renaming) { renaming = !renaming }
                 Pill("Tools", tools) { tools = !tools }
-                Pill(if (confirmDelete) "Sure? Delete" else "Delete", confirmDelete) { if (confirmDelete) { Brain.deletePlaylist(id); onBack() } else confirmDelete = true }
+                Pill(if (confirmDelete) "Sure? Delete" else "Delete", confirmDelete) { if (confirmDelete) { com.ykwim.library.Library.deletePlaylist(id); onBack() } else confirmDelete = true }
             }
         }
         if (renaming) item {
@@ -147,6 +147,15 @@ fun LocalPlaylistScreen(id: String, bottomPad: Dp, currentId: String?, onBack: (
                     Pill("Merge with…", merging) { merging = !merging }
                     Pill("Export .mepw", false) { exportKind = "mepw"; save.launch(p.name + ".mepw") }
                     Pill("Export .m3u8", false) { exportKind = "m3u8"; save.launch(p.name + ".m3u8") }
+                }
+                Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    val stats = data.stats
+                    Pill("Shuffle order", false) { Brain.reorderPlaylist(id, p.songs.shuffled()); toast(ctx, "Saved in a new order") }
+                    Pill("Sort: title", false) { Brain.reorderPlaylist(id, p.songs.sortedBy { it.title.lowercase() }) }
+                    Pill("Sort: artist", false) { Brain.reorderPlaylist(id, p.songs.sortedBy { it.artist.lowercase() }) }
+                    Pill("Sort: most played", false) { Brain.reorderPlaylist(id, p.songs.sortedByDescending { stats[it.id]?.plays ?: 0 }) }
+                    Pill("Sort: length", false) { Brain.reorderPlaylist(id, p.songs.sortedBy { it.durationSec }) }
+                    Pill("Reverse", false) { Brain.reorderPlaylist(id, p.songs.reversed()) }
                 }
                 if (merging) data.playlists.filter { it.id != id }.forEach { other ->
                     Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(c.surfaceHigh).press {
