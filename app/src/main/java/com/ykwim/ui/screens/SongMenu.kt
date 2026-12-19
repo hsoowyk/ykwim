@@ -1,5 +1,6 @@
 package com.ykwim.ui.screens
 
+import com.ykwim.ui.components.sheetSurface
 import android.content.Intent
 import android.widget.Toast
 import androidx.compose.foundation.background
@@ -90,11 +91,11 @@ fun SongMenuSheet(onArtist: (Artist) -> Unit) {
     fun toast(t: String) = Toast.makeText(ctx, t, Toast.LENGTH_SHORT).show()
     fun done(t: String? = null) { t?.let(::toast); SongMenu.close() }
 
-    Box(Modifier.fillMaxSize().background(c.bg.copy(alpha = 0.55f)).press(scaleTo = 1f) { SongMenu.close() }) {
+    Box(Modifier.fillMaxSize().background(com.ykwim.ui.components.Scrim).press(scaleTo = 1f) { SongMenu.close() }) {
         Column(
             Modifier.align(Alignment.BottomCenter).fillMaxWidth()
                 .graphicsLayer { translationY = drag }
-                .clip(RoundedCornerShape(topStart = 32.dp, topEnd = 32.dp)).background(c.surface)
+                .sheetSurface()
                 .press(scaleTo = 1f) {}
                 .windowInsetsPadding(WindowInsets.navigationBars)
                 .verticalScroll(rememberScrollState())

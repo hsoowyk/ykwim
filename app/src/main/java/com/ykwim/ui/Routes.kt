@@ -34,6 +34,7 @@ fun RouteScreen(name: String, arg: String, ctx: RouteCtx) {
         "bookmarks" -> com.ykwim.ui.screens.BookmarksScreen(ctx)
         "snoozed" -> com.ykwim.ui.screens.SnoozedScreen(ctx)
         "together" -> com.ykwim.ui.screens.TogetherScreen(ctx)
+        "sound-path" -> com.ykwim.ui.screens.SoundPathScreen(ctx)
         else -> com.ykwim.ui.components.EmptyNote("Not here yet", "\"$name\" isn't part of this build.")
     }
 }

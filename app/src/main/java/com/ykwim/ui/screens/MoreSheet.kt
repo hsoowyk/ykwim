@@ -1,5 +1,6 @@
 package com.ykwim.ui.screens
 
+import com.ykwim.ui.components.sheetSurface
 import android.content.Intent
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
@@ -67,11 +68,11 @@ fun MoreSheet(ui: PlayerUi, onClose: () -> Unit, onQueue: () -> Unit) {
     val c = Yk.colors
     val ctx = LocalContext.current
     var drag by remember { mutableFloatStateOf(0f) }
-    Box(Modifier.fillMaxSize().background(c.bg.copy(alpha = 0.5f)).press(scaleTo = 1f, onClick = onClose)) {
+    Box(Modifier.fillMaxSize().background(com.ykwim.ui.components.Scrim).press(scaleTo = 1f, onClick = onClose)) {
         Column(
             Modifier.align(Alignment.BottomCenter).fillMaxWidth()
                 .graphicsLayer { translationY = drag }
-                .clip(RoundedCornerShape(topStart = 32.dp, topEnd = 32.dp)).background(c.surface)
+                .sheetSurface()
                 .press(scaleTo = 1f) {}
                 .windowInsetsPadding(WindowInsets.navigationBars)
                 .verticalScroll(rememberScrollState())

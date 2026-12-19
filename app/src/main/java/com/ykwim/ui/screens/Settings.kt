@@ -208,7 +208,7 @@ private fun LookSettings() {
         SliderRow("One turn every", Prefs.spinSeconds.v(), 4f..30f, 1f, { "${it.toInt()} s" }) { Prefs.spinSeconds.set(it) }
     }
     SettingCard("Player style") {
-        Segmented(listOf("Classic", "Disc"), PlayerStyle.pref.v()) { PlayerStyle.pref.set(it) }
+        Segmented(listOf("Classic", "Vinyl", "Cover"), PlayerStyle.pref.v()) { PlayerStyle.pref.set(it) }
         Txt("Classic is the original player. Disc is the new design.", size = 12.sp, weight = FontWeight.SemiBold, color = Yk.colors.muted, modifier = Modifier.padding(top = 6.dp))
     }
     SettingCard("Player background") {

@@ -82,8 +82,11 @@ import androidx.compose.ui.graphics.lerp
 
 @Composable
 fun PlayerScreen(ui: PlayerUi, motion: Motion, onClose: () -> Unit, onOpenMore: () -> Unit, onOpenLyrics: () -> Unit, onOpenQueue: () -> Unit = onOpenMore) {
-    // Player style: 0 = classic (the original), 1 = disc (the new design). Classic stays the default.
-    if (PlayerStyle.pref.state.collectAsState().value == 1) return DiscPlayerScreen(ui, motion, onClose, onOpenMore, onOpenLyrics, onOpenQueue)
+    // Player style: 0 = classic (the original), 1 = vinyl, 2 = cover disc (design v2, the default).
+    when (PlayerStyle.pref.state.collectAsState().value) {
+        1 -> return DiscPlayerScreen(ui, motion, onClose, onOpenMore, onOpenLyrics, onOpenQueue)
+        2 -> return CoverDiscPlayerScreen(ui, motion, onClose, onOpenMore, onOpenLyrics, onOpenQueue)
+    }
     val c = Yk.colors
     val song = ui.current ?: return
     val tint by rememberCoverTint(song.thumb)
@@ -302,7 +305,7 @@ private fun ControlsPanel(ui: PlayerUi, motion: Motion, glow: Color, onOpenMore:
     }
 }
 
-object PlayerStyle { val pref = com.ykwim.data.Prefs.pref("playerStyle", 0) }
+object PlayerStyle { val pref = com.ykwim.data.Prefs.pref("playerStyle", 2) }
 
 @Composable
 fun DiscPlayerScreen(ui: PlayerUi, motion: Motion, onClose: () -> Unit, onOpenMore: () -> Unit, onOpenLyrics: () -> Unit, onOpenQueue: () -> Unit = onOpenMore) {
@@ -449,7 +452,7 @@ private fun playingFrom(song: com.ykwim.data.Song): String {
 }
 
 /** Android's own "play on" picker (14+), else the Bluetooth settings. */
-private fun openOutputSwitcher(context: android.content.Context) {
+internal fun openOutputSwitcher(context: android.content.Context) {
     val ok = if (android.os.Build.VERSION.SDK_INT >= 34) runCatching { android.media.MediaRouter2.getInstance(context).showSystemOutputSwitcher() }.getOrDefault(false) else false
     if (!ok) runCatching {
         context.startActivity(android.content.Intent("com.android.systemui.action.LAUNCH_MEDIA_OUTPUT_DIALOG").setPackage("com.android.systemui")

@@ -250,3 +250,13 @@ fun SettingCard(title: String, desc: String? = null, modifier: Modifier = Modifi
         if (below != null) { Spacer(Modifier.height(10.dp)); below() }
     }
 }
+
+/** Bottom sheet look (design v2): near-black, thin grey edge, round top corners. */
+fun Modifier.sheetSurface(): Modifier = this
+    .padding(horizontal = 8.dp)
+    .clip(RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp))
+    .background(Color(0xFF0B0505))
+    .border(2.dp, Color(0xFF2C2C2C), RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp))
+
+/** Dim layer behind sheets. */
+val Scrim = Color(0x9E140000)

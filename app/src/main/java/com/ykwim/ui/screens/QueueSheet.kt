@@ -1,5 +1,6 @@
 package com.ykwim.ui.screens
 
+import com.ykwim.ui.components.sheetSurface
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
@@ -60,14 +61,13 @@ fun QueueSheet(ui: PlayerUi, onClose: () -> Unit) {
     val list = rememberLazyListState()
     LaunchedEffect(Unit) { if (ui.index > 0) list.scrollToItem(ui.index) }
 
-    Box(Modifier.fillMaxSize().background(c.bg.copy(alpha = 0.55f)).windowInsetsPadding(WindowInsets.statusBars)) {
+    Box(Modifier.fillMaxSize().background(com.ykwim.ui.components.Scrim).windowInsetsPadding(WindowInsets.statusBars)) {
         Column(
             Modifier
                 .fillMaxSize()
                 .padding(top = 72.dp)
                 .graphicsLayer { translationY = sheetDrag }
-                .clip(RoundedCornerShape(topStart = 32.dp, topEnd = 32.dp))
-                .background(c.surface)
+                .sheetSurface()
                 .windowInsetsPadding(WindowInsets.navigationBars)
         ) {
             Box(
