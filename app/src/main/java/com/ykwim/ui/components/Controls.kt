@@ -1,5 +1,7 @@
 package com.ykwim.ui.components
 
+import androidx.compose.foundation.border
+import androidx.compose.ui.graphics.Color
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
@@ -41,17 +43,16 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.ykwim.ui.theme.Yk
 
-/** Squishy pill switch. */
+/** Squishy pill switch (design v2: brand when on, black with a grey ring when off). */
 @Composable
 fun Toggle(on: Boolean, onChange: (Boolean) -> Unit) {
     val c = Yk.colors
     val t by animateFloatAsState(if (on) 1f else 0f, spring(0.55f, Spring.StiffnessMedium), label = "toggle")
-    val track by animateColorAsState(if (on) c.accent else c.surfaceHigh, label = "track")
-    Box(Modifier.width(52.dp).height(32.dp).clip(CircleShape).background(track).press(scaleTo = 0.9f) { onChange(!on) }) {
-        Box(
-            Modifier.padding(4.dp).offset(x = (20 * t).dp).size(24.dp).clip(CircleShape)
-                .background(if (on) c.onAccent else c.muted)
-        )
+    val track by animateColorAsState(if (on) c.accent else Color.Black, label = "track")
+    val knob by animateColorAsState(if (on) Color.White else Color(0xFF777777), label = "knob")
+    val ring by animateColorAsState(if (on) c.accent else Color(0xFF555555), label = "ring")
+    Box(Modifier.width(52.dp).height(30.dp).clip(CircleShape).background(track).border(1.5.dp, ring, CircleShape).press(scaleTo = 0.9f) { onChange(!on) }) {
+        Box(Modifier.padding(3.dp).offset(x = (22 * t).dp).size(24.dp).clip(CircleShape).background(knob))
     }
 }
 
@@ -64,8 +65,8 @@ fun SettingRow(title: String, sub: String? = null, onClick: (() -> Unit)? = null
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Column(Modifier.weight(1f).padding(end = 12.dp)) {
-            Txt(title, size = 15.sp, weight = FontWeight.ExtraBold)
-            if (sub != null) Txt(sub, size = 12.sp, weight = FontWeight.SemiBold, color = c.muted, maxLines = 3)
+            Txt(title, size = 15.sp, weight = FontWeight.Bold, maxLines = 2)
+            if (sub != null) Txt(sub, size = 12.5.sp, weight = FontWeight.Normal, color = c.text.copy(alpha = 0.72f), maxLines = 3)
         }
         trailing()
     }
@@ -87,8 +88,8 @@ fun SliderRow(title: String, value: Float, range: ClosedFloatingPointRange<Float
     }
     Column(Modifier.fillMaxWidth().padding(vertical = 8.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Txt(title, size = 15.sp, weight = FontWeight.ExtraBold, modifier = Modifier.weight(1f))
-            Txt(label(value), size = 14.sp, weight = FontWeight.Black, color = c.accent)
+            Txt(title, size = 15.sp, weight = FontWeight.Bold, modifier = Modifier.weight(1f))
+            Txt(label(value), size = 13.sp, weight = FontWeight.Medium, color = c.text.copy(alpha = 0.7f))
         }
         Spacer(Modifier.height(8.dp))
         val frac = (value - range.start) / (range.endInclusive - range.start)
@@ -98,9 +99,9 @@ fun SliderRow(title: String, value: Float, range: ClosedFloatingPointRange<Float
                 .pointerInput(Unit) { detectHorizontalDragGestures { ch, _ -> ch.consume(); cb(at(ch.position.x)) } }
         ) {
             val h = 8.dp.toPx(); val y = size.height / 2 - h / 2
-            drawRoundRect(c.surfaceHigh, Offset(0f, y), Size(size.width, h), CornerRadius(h))
+            drawRoundRect(c.accent.copy(alpha = 0.3f), Offset(0f, y), Size(size.width, h), CornerRadius(h))
             drawRoundRect(c.accent, Offset(0f, y), Size(size.width * frac, h), CornerRadius(h))
-            drawCircle(c.text, 11.dp.toPx(), Offset(size.width * frac.coerceIn(0.03f, 0.97f), size.height / 2))
+            drawCircle(Color.White, 10.dp.toPx(), Offset(size.width * frac.coerceIn(0.03f, 0.97f), size.height / 2))
         }
     }
 }
@@ -109,13 +110,14 @@ fun SliderRow(title: String, value: Float, range: ClosedFloatingPointRange<Float
 @Composable
 fun Segmented(options: List<String>, selected: Int, onSelect: (Int) -> Unit) {
     val c = Yk.colors
-    Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(c.surfaceHigh).padding(4.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+    Row(Modifier.fillMaxWidth().clip(CircleShape).background(Color.White.copy(alpha = 0.08f)).padding(3.dp), horizontalArrangement = Arrangement.spacedBy(3.dp)) {
         options.forEachIndexed { i, o ->
             val on = i == selected
+            val bg by animateColorAsState(if (on) c.accent else Color.Transparent, label = "seg")
             Box(
-                Modifier.weight(1f).height(38.dp).clip(RoundedCornerShape(14.dp)).background(if (on) c.accent else c.surfaceHigh).press { onSelect(i) },
+                Modifier.weight(1f).height(36.dp).clip(CircleShape).background(bg).press { onSelect(i) },
                 contentAlignment = Alignment.Center,
-            ) { Txt(o, size = 13.sp, weight = FontWeight.Black, color = if (on) c.onAccent else c.textSoft) }
+            ) { Txt(o, size = 13.sp, weight = FontWeight.Bold, color = if (on) c.onAccent else c.text.copy(alpha = 0.8f)) }
         }
     }
 }
@@ -124,8 +126,9 @@ fun Segmented(options: List<String>, selected: Int, onSelect: (Int) -> Unit) {
 @Composable
 fun SettingCard(title: String, content: @Composable () -> Unit) {
     val c = Yk.colors
-    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp)).background(c.surface).padding(horizontal = 18.dp, vertical = 12.dp)) {
-        Txt(title.uppercase(), size = 11.sp, weight = FontWeight.Black, color = c.muted, letterSpacing = 1.4.sp, modifier = Modifier.padding(bottom = 4.dp))
+    // Design v2: a black card per group, heading in the display face.
+    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(c.card).padding(horizontal = 14.dp, vertical = 12.dp)) {
+        Txt(title.lowercase(), size = 19.sp, weight = FontWeight.Bold, family = com.ykwim.ui.theme.Display, modifier = Modifier.padding(bottom = 2.dp))
         content()
     }
 }

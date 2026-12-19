@@ -1,5 +1,6 @@
 package com.ykwim.ui.screens
 
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -63,24 +64,23 @@ fun AlbumScreen(album: Album, bottomPad: Dp, currentId: String?, onBack: () -> U
     val thumb = p?.thumb?.takeIf { it.isNotBlank() } ?: album.thumb
 
     Box(Modifier.fillMaxSize()) {
-        if (thumb.isNotBlank()) {
-            com.ykwim.ui.components.BlurImage(thumb, Modifier.fillMaxWidth().height(380.dp), alpha = 0.5f, px = 12)
-            Box(Modifier.fillMaxWidth().height(380.dp).background(Brush.verticalGradient(listOf(c.bg.copy(alpha = 0f), c.bg))))
-        }
+        // Design v2: the cover's own colour washes down from the top (no blur pass needed).
+        val tint by com.ykwim.ui.components.rememberCoverTint(thumb)
+        Box(Modifier.fillMaxWidth().height(420.dp).background(Brush.verticalGradient(listOf(androidx.compose.ui.graphics.lerp(tint.primary, androidx.compose.ui.graphics.Color.Black, 0.35f).copy(alpha = 0.9f), c.bg.copy(alpha = 0f)))))
         LazyColumn(
             Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.statusBars),
             contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = bottomPad),
-            verticalArrangement = Arrangement.spacedBy(10.dp),
+            verticalArrangement = Arrangement.spacedBy(2.dp),
         ) {
             item {
-                Box(Modifier.padding(vertical = 8.dp).size(44.dp).press(onClick = onBack), contentAlignment = Alignment.Center) { Icon(YkIcons.back, c.text, contentDescription = "Back") }
+                com.ykwim.ui.components.CircleButton(YkIcons.back, "Back", Modifier.padding(vertical = 10.dp), onClick = onBack)
             }
             item {
                 Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
-                    Cover(thumb, if (album.isAlbum) Shapes.album else Shapes.playlist, 210.dp)
+                    Cover(thumb, RoundedCornerShape(14.dp), 220.dp, Modifier.graphicsLayer { shadowElevation = 30f; shape = RoundedCornerShape(14.dp) })
                     Spacer(Modifier.height(16.dp))
                     Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.press(enabled = !p?.description.isNullOrBlank()) { showDesc = !showDesc }) {
-                        Txt(p?.title ?: album.title, size = 24.sp, weight = FontWeight.Black, maxLines = 2, modifier = Modifier.weight(1f, fill = false))
+                        Txt(p?.title ?: album.title, size = 26.sp, weight = FontWeight.Bold, family = com.ykwim.ui.theme.Display, maxLines = 2, modifier = Modifier.weight(1f, fill = false))
                         if (!p?.description.isNullOrBlank()) Icon(YkIcons.down, c.muted, size = 22.dp, modifier = Modifier.rotate(if (showDesc) 180f else 0f))
                     }
                     Txt(p?.subtitle ?: album.subtitle, size = 14.sp, weight = FontWeight.SemiBold, color = c.muted)
@@ -109,7 +109,7 @@ fun AlbumScreen(album: Album, bottomPad: Dp, currentId: String?, onBack: () -> U
                 page == null -> item { Txt("Loading…", color = c.muted, modifier = Modifier.padding(8.dp)) }
                 page!!.isFailure -> item { EmptyNote("Couldn't load this", page!!.exceptionOrNull()?.message ?: "Try again later.") }
                 else -> itemsIndexed(songs, key = { i, s -> "$i${s.id}" }) { i, s ->
-                    SongBanner(s, { PlayerConnection.play(songs, i) }, highlight = s.id == currentId)
+                    com.ykwim.ui.components.SongRow(s, { PlayerConnection.play(songs, i) }, highlight = s.id == currentId, index = if (album.isAlbum) i + 1 else null, hPad = 4.dp)
                 }
             }
         }

@@ -66,24 +66,15 @@ fun ArtistScreen(artist: Artist, bottomPad: Dp, onBack: () -> Unit, onOpenAlbum:
 
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = bottomPad), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         item {
-            Box(Modifier.fillMaxWidth().height(300.dp)) {
-                val banner = p?.banner?.ifBlank { null } ?: p?.avatar ?: artist.thumb
-                if (banner.isNotBlank()) {
-                    if (p?.banner.isNullOrBlank()) com.ykwim.ui.components.BlurImage(banner, Modifier.fillMaxWidth().height(220.dp), px = 14)
-                    else AsyncImage(banner, null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxWidth().height(220.dp))
-                }
-                Box(Modifier.fillMaxWidth().height(220.dp).background(Brush.verticalGradient(listOf(c.bg.copy(alpha = 0.2f), c.bg.copy(alpha = 0.1f), c.bg))))
-                Box(Modifier.windowInsetsPadding(WindowInsets.statusBars).padding(8.dp).size(44.dp).clip(CircleShape).background(c.bg.copy(alpha = 0.5f)).press(onClick = onBack), contentAlignment = Alignment.Center) {
-                    Icon(YkIcons.back, c.text, contentDescription = "Back")
-                }
-                // The artist picture overlaps the banner.
-                Row(Modifier.align(Alignment.BottomStart).padding(horizontal = 20.dp), verticalAlignment = Alignment.Bottom) {
-                    Cover(p?.avatar ?: artist.thumb, Shapes.artist, 120.dp, Modifier.border(4.dp, c.bg, Shapes.artist))
-                    Spacer(Modifier.width(14.dp))
-                    Column(Modifier.weight(1f).padding(bottom = 8.dp)) {
-                        Txt(p?.name ?: artist.name, size = 28.sp, weight = FontWeight.Black, maxLines = 2)
-                        if ((p?.subscribers ?: -1) > 0) Txt(compact(p!!.subscribers) + " subscribers", size = 13.sp, weight = FontWeight.SemiBold, color = c.muted)
-                    }
+            // Design v2: the artist's photo, big, sinking into the page; the name in lowercase on top.
+            Box(Modifier.fillMaxWidth().height(360.dp)) {
+                val photo = p?.avatar?.ifBlank { null } ?: p?.banner?.ifBlank { null } ?: artist.thumb
+                if (photo.isNotBlank()) AsyncImage(photo, null, contentScale = ContentScale.Crop, modifier = Modifier.matchParentSize())
+                Box(Modifier.matchParentSize().background(Brush.verticalGradient(0f to c.bg.copy(alpha = 0.15f), 0.55f to c.bg.copy(alpha = 0.25f), 1f to c.bg)))
+                com.ykwim.ui.components.CircleButton(YkIcons.back, "Back", Modifier.windowInsetsPadding(WindowInsets.statusBars).padding(12.dp), onClick = onBack)
+                Column(Modifier.align(Alignment.BottomStart).padding(horizontal = 20.dp, vertical = 6.dp)) {
+                    Txt((p?.name ?: artist.name).lowercase(), size = 44.sp, weight = FontWeight.ExtraBold, family = com.ykwim.ui.theme.Display, maxLines = 2)
+                    if ((p?.subscribers ?: -1) > 0) Txt(compact(p!!.subscribers) + " subscribers", size = 13.sp, weight = FontWeight.Normal, color = c.textSoft)
                 }
             }
         }
@@ -113,17 +104,9 @@ fun ArtistScreen(artist: Artist, bottomPad: Dp, onBack: () -> Unit, onOpenAlbum:
             page!!.isFailure -> item { EmptyNote("Couldn't load this artist", page!!.exceptionOrNull()?.message ?: "Try again later.") }
             p != null -> {
                 if (p.top.isNotEmpty()) {
-                    item { SectionTitle("Trending") }
-                    item {
-                        LazyRow(contentPadding = PaddingValues(horizontal = 20.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                            itemsIndexed(p.top) { i, s ->
-                                Column(Modifier.width(120.dp).press { PlayerConnection.play(p.top, i) }) {
-                                    Cover(s.thumb, Shapes.song, 120.dp)
-                                    Spacer(Modifier.height(6.dp))
-                                    Txt(s.title, size = 13.sp, weight = FontWeight.ExtraBold)
-                                }
-                            }
-                        }
+                    item { SectionTitle("Popular") }
+                    itemsIndexed(p.top.take(8)) { i, s ->
+                        com.ykwim.ui.components.SongRow(s, { PlayerConnection.play(p.top, i) }, index = i + 1, sub = s.album.ifBlank { null } ?: s.artist)
                     }
                 }
                 releases("Singles", p.singles, Shapes.album, onOpenAlbum)

@@ -128,33 +128,13 @@ fun BlurImage(url: String, modifier: Modifier = Modifier, alpha: Float = 1f, px:
     )
 }
 
-/** A song shown as a banner: blurred cover glow behind, round cover, title and artist. */
+/**
+ * A song in a list. Design v2 draws every list the same way: the compact row ([SongRow]),
+ * tighter at the sides because these lists already sit inside padded columns.
+ */
 @Composable
 fun SongBanner(song: Song, onClick: () -> Unit, modifier: Modifier = Modifier, highlight: Boolean = false, menu: Boolean = true, trailing: @Composable () -> Unit = {}) {
-    val c = Yk.colors
-    Box(
-        modifier
-            .fillMaxWidth()
-            .height(68.dp)
-            .clip(RoundedCornerShape(20.dp))
-            .background(c.surface)
-            .press(scaleTo = 0.96f, onLongClick = { com.ykwim.ui.screens.SongMenu.open(song) }, onClick = onClick)
-    ) {
-        if (song.thumb.isNotBlank()) BlurImage(song.thumb, Modifier.matchParentSize(), alpha = if (highlight) 0.75f else 0.5f)
-        Box(Modifier.matchParentSize().background(Brush.horizontalGradient(listOf(c.bg.copy(alpha = .3f), c.bg.copy(alpha = .82f)))))
-        Row(Modifier.matchParentSize().padding(start = 10.dp, end = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-            Cover(song.thumb, Shapes.song, 48.dp)
-            Spacer(Modifier.width(12.dp))
-            Column(Modifier.weight(1f)) {
-                Txt(song.title, size = 15.sp, weight = FontWeight.ExtraBold, color = if (highlight) c.accent else c.text)
-                Txt(song.artist, size = 13.sp, weight = FontWeight.SemiBold, color = c.textSoft)
-            }
-            trailing()
-            if (menu) Box(Modifier.size(36.dp).press { com.ykwim.ui.screens.SongMenu.open(song) }, contentAlignment = Alignment.Center) {
-                Icon(YkIcons.more, Yk.colors.muted, size = 18.dp, contentDescription = "Song options")
-            }
-        }
-    }
+    SongRow(song, onClick, modifier, highlight = highlight, menu = menu, hPad = 4.dp) { trailing() }
 }
 
 @Composable

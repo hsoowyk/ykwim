@@ -29,7 +29,7 @@ object Prefs {
     }
 
     // Look
-    val theme = pref("theme", 0)                 // 0 system, 1 dark, 2 light
+    val theme = pref("theme", 1)                 // 0 system, 1 dark (default: design v2 is dark), 2 light
     val accent = pref("accent", 0)               // index into Accents
     val spin = pref("spin", true)
     val spinSeconds = pref("spinSeconds", 14f)    // seconds per full turn of the disc

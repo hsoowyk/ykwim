@@ -43,6 +43,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -75,11 +76,14 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 
-private enum class Cat(val label: String, val icon: ImageVector) {
-    Look("Look", YkIcons.palette), Player("Player", YkIcons.tune), Lyrics("Lyrics", YkIcons.lyrics),
-    Audio("Audio", YkIcons.wave), Storage("Storage", YkIcons.storage), Account("Account", YkIcons.person),
-    Dev("Under the hood", YkIcons.bug),
+/** The five categories (design v2). The bottom bar turns into these while Settings is open. */
+enum class SettingsCat(val label: String, val icon: ImageVector) {
+    Sound("Sound", YkIcons.note), Look("Look", YkIcons.palette), Plugins("Plugins", YkIcons.plugin),
+    Library("Library", YkIcons.storage), You("You", YkIcons.person),
 }
+
+/** Which category is open; the bottom bar in AppRoot reads and sets it. */
+object SettingsNav { var cat by androidx.compose.runtime.mutableIntStateOf(0) }
 
 @Composable
 private fun <T> Pref<T>.v(): T = state.collectAsState().value
@@ -87,41 +91,149 @@ private fun <T> Pref<T>.v(): T = state.collectAsState().value
 @Composable
 fun SettingsScreen(
     bottomPad: Dp, onLogin: () -> Unit, onDiscord: () -> Unit,
-    onPlugins: () -> Unit = {}, onLogs: () -> Unit = {}, onBlocked: () -> Unit = {}, onStats: () -> Unit = {}, onBack: () -> Unit,
+    onPlugins: () -> Unit = {}, onLogs: () -> Unit = {}, onBlocked: () -> Unit = {}, onStats: () -> Unit = {}, onHome: () -> Unit = {}, onBack: () -> Unit,
 ) {
     val c = Yk.colors
-    var cat by rememberSaveable { mutableIntStateOf(0) }
+    var query by rememberSaveable { mutableStateOf("") }
     Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.statusBars)) {
-        Row(Modifier.padding(horizontal = 12.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.size(44.dp).press(onClick = onBack), contentAlignment = Alignment.Center) { Icon(YkIcons.back, c.text, contentDescription = "Back") }
-            Txt("Settings", size = 26.sp, weight = FontWeight.Black)
+        // Search across every category, then a home button.
+        Row(Modifier.padding(start = 12.dp, end = 20.dp, top = 10.dp, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            com.ykwim.ui.components.CircleButton(YkIcons.back, "Back", onClick = onBack)
+            Row(
+                Modifier.weight(1f).height(44.dp).clip(CircleShape).background(Color.Black.copy(alpha = 0.5f)).padding(horizontal = 16.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Icon(YkIcons.search, c.text.copy(alpha = 0.7f), size = 20.dp)
+                Spacer(Modifier.width(10.dp))
+                Box(Modifier.weight(1f)) {
+                    if (query.isEmpty()) Txt("Search settings…", size = 13.sp, weight = FontWeight.Medium, color = c.text.copy(alpha = 0.5f))
+                    androidx.compose.foundation.text.BasicTextField(
+                        query, { query = it.take(40) }, singleLine = true, cursorBrush = androidx.compose.ui.graphics.SolidColor(c.accent),
+                        textStyle = androidx.compose.ui.text.TextStyle(color = c.text, fontSize = 13.sp, fontWeight = FontWeight.Medium, fontFamily = com.ykwim.ui.theme.Body),
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                }
+                if (query.isNotEmpty()) Box(Modifier.size(30.dp).press { query = "" }, contentAlignment = Alignment.Center) { Icon(YkIcons.close, c.muted, size = 15.dp, contentDescription = "Clear") }
+            }
+            com.ykwim.ui.components.CircleButton(YkIcons.home, "Home", onClick = onHome)
         }
-        Row(Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            Cat.entries.forEachIndexed { i, k ->
-                val on = i == cat
-                Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.press { cat = i }) {
-                    Box(
-                        Modifier.size(56.dp).clip(RoundedCornerShape(20.dp)).background(if (on) c.accent else c.surface),
-                        contentAlignment = Alignment.Center,
-                    ) { Icon(k.icon, if (on) c.onAccent else c.textSoft, size = 24.dp) }
-                    Txt(k.label, size = 12.sp, weight = FontWeight.Black, color = if (on) c.accent else c.muted, modifier = Modifier.padding(top = 4.dp))
+        if (query.isNotBlank()) { SettingsSearchResults(query) { k -> SettingsNav.cat = k; query = "" }; return@Column }
+        Txt(SettingsCat.entries[SettingsNav.cat].label, size = 34.sp, weight = FontWeight.Normal, family = com.ykwim.ui.theme.Expanded, modifier = Modifier.padding(start = 20.dp, top = 6.dp, bottom = 4.dp))
+        AnimatedContent(SettingsNav.cat, transitionSpec = { fadeIn(tween(160)) togetherWith fadeOut(tween(100)) }, label = "cat") { k ->
+            Column(
+                Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(start = 16.dp, end = 16.dp, top = 10.dp, bottom = bottomPad),
+                verticalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                when (SettingsCat.entries[k]) {
+                    SettingsCat.Sound -> { AudioSettings(); PlayerSettings(onBlocked, onStats); ExtraSettings("player"); ExtraSettings("audio") }
+                    SettingsCat.Look -> { LookSettings(); LyricsSettings(); ExtraSettings("look"); ExtraSettings("lyrics") }
+                    SettingsCat.Plugins -> PluginSettings(onPlugins)
+                    SettingsCat.Library -> { StorageSettings(); ExtraSettings("storage") }
+                    SettingsCat.You -> { AccountSettings(onLogin, onDiscord); DevSettings(onLogs, onPlugins); ExtraSettings("account"); ExtraSettings("dev") }
                 }
             }
         }
-        AnimatedContent(cat, transitionSpec = { fadeIn(tween(160)) togetherWith fadeOut(tween(100)) }, label = "cat") { k ->
-            Column(
-                Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = bottomPad),
-                verticalArrangement = Arrangement.spacedBy(12.dp),
-            ) {
-                when (Cat.entries[k]) {
-                    Cat.Look -> { LookSettings(); ExtraSettings("look") }
-                    Cat.Player -> { PlayerSettings(onBlocked, onStats); ExtraSettings("player") }
-                    Cat.Lyrics -> { LyricsSettings(); ExtraSettings("lyrics") }
-                    Cat.Audio -> { AudioSettings(); ExtraSettings("audio") }
-                    Cat.Storage -> { StorageSettings(); ExtraSettings("storage") }
-                    Cat.Account -> { AccountSettings(onLogin, onDiscord); ExtraSettings("account") }
-                    Cat.Dev -> { DevSettings(onLogs, onPlugins); ExtraSettings("dev") }
+    }
+}
+
+@Composable
+private fun PluginSettings(onPlugins: () -> Unit) {
+    val c = Yk.colors
+    val plugs by com.ykwim.plugins.Plugins.plugins.collectAsState()
+    SettingCard("Plugins") {
+        SettingRow("Manage plugins", "${plugs.size} installed · sources, lyrics, looks and more", onClick = onPlugins) { Icon(YkIcons.next, c.muted, size = 18.dp) }
+        SwitchRow("Update by themselves", "Install plugin updates from your repositories in the background", Prefs.autoUpdatePlugins.v()) { Prefs.autoUpdatePlugins.set(it) }
+    }
+}
+
+/** One searchable setting: label, category, and other words people use for it. */
+private class Entry(val label: String, val cat: SettingsCat, val words: String = "")
+
+private val Index = listOf(
+    Entry("Equalizer", SettingsCat.Sound, "eq equalizador graves agudos bands bass treble"),
+    Entry("Bass boost", SettingsCat.Sound, "grave reforço graves bass"),
+    Entry("Reverb", SettingsCat.Sound, "eco room sala reverberação"),
+    Entry("Pre-amp", SettingsCat.Sound, "gain ganho preamp loud"),
+    Entry("Normalize volume", SettingsCat.Sound, "loudness normalizar volume igual replaygain"),
+    Entry("Balance", SettingsCat.Sound, "esquerda direita left right equilíbrio"),
+    Entry("Mono", SettingsCat.Sound, "um fone single channel"),
+    Entry("Headphone crossfeed", SettingsCat.Sound, "fone crossfeed headphones"),
+    Entry("Speed", SettingsCat.Sound, "velocidade tempo rápido lento nightcore slowed"),
+    Entry("Pitch", SettingsCat.Sound, "tom afinação nightcore"),
+    Entry("Skip silence", SettingsCat.Sound, "silêncio pular"),
+    Entry("Fade between songs", SettingsCat.Sound, "crossfade transição fade gapless"),
+    Entry("Sound mode", SettingsCat.Sound, "modo efeitos effects"),
+    Entry("Ambient sound", SettingsCat.Sound, "chuva rain ambiente noise ruído"),
+    Entry("Streaming quality", SettingsCat.Sound, "qualidade bitrate flac lossless hi-res data dados"),
+    Entry("Data saver", SettingsCat.Sound, "economia dados mobile 4g"),
+    Entry("Autoplay radio", SettingsCat.Sound, "rádio autoplay continuar infinite"),
+    Entry("Smart shuffle", SettingsCat.Sound, "aleatório shuffle misturar"),
+    Entry("Skip-aware radio", SettingsCat.Sound, "pular skip rádio"),
+    Entry("SponsorBlock", SettingsCat.Sound, "sponsor patrocínio intro skip"),
+    Entry("Private session", SettingsCat.Sound, "privado incógnito incognito history"),
+    Entry("Remember the queue", SettingsCat.Sound, "fila queue restore lembrar"),
+    Entry("Sleep timer", SettingsCat.Sound, "dormir timer sono shake"),
+    Entry("Pause rules", SettingsCat.Sound, "pausar fone headphones calls ligação"),
+    Entry("Haptics", SettingsCat.Sound, "vibração vibrate haptic"),
+    Entry("UI sounds", SettingsCat.Sound, "sons clique click"),
+    Entry("Hidden songs & blocked artists", SettingsCat.Sound, "bloquear block esconder hide"),
+    Entry("Palette", SettingsCat.Look, "tema theme cores colors"),
+    Entry("Theme", SettingsCat.Look, "escuro claro dark light modo"),
+    Entry("AMOLED black", SettingsCat.Look, "preto black oled amoled"),
+    Entry("Material You", SettingsCat.Look, "wallpaper papel parede dynamic"),
+    Entry("Accent", SettingsCat.Look, "cor destaque color"),
+    Entry("Your name", SettingsCat.Look, "nome greeting saudação"),
+    Entry("Start on", SettingsCat.Look, "aba inicial start tab"),
+    Entry("Home shelves", SettingsCat.Look, "home prateleiras seções sections"),
+    Entry("Square covers", SettingsCat.Look, "capas quadradas covers"),
+    Entry("Interface size", SettingsCat.Look, "tamanho escala scale zoom"),
+    Entry("Player style", SettingsCat.Look, "player estilo disco vinil classic cover"),
+    Entry("Spin the cover", SettingsCat.Look, "girar disco spin rotation"),
+    Entry("Reactive gradient", SettingsCat.Look, "fundo background gradiente"),
+    Entry("Lyrics text size", SettingsCat.Look, "letra tamanho texto lyrics"),
+    Entry("Translate lyrics", SettingsCat.Look, "tradução traduzir letra translation"),
+    Entry("Latin letters", SettingsCat.Look, "romanização romaji romanize"),
+    Entry("Lyrics sources", SettingsCat.Look, "letra fontes provider lrclib"),
+    Entry("Manage plugins", SettingsCat.Plugins, "plugin extensões fonte source repo"),
+    Entry("Plugin updates", SettingsCat.Plugins, "atualizar update auto"),
+    Entry("Song cache", SettingsCat.Library, "cache armazenamento storage espaço"),
+    Entry("Clear cache", SettingsCat.Library, "limpar cache apagar"),
+    Entry("Listening history", SettingsCat.Library, "histórico history apagar"),
+    Entry("Downloads", SettingsCat.Library, "baixar offline download"),
+    Entry("Account", SettingsCat.You, "conta login entrar youtube google sign"),
+    Entry("Backup", SettingsCat.You, "backup restaurar restore exportar"),
+    Entry("Import from Metrolist", SettingsCat.You, "importar metrolist"),
+    Entry("Discord", SettingsCat.You, "discord rich presence status"),
+    Entry("Listen together", SettingsCat.You, "juntos together amigos room sala"),
+    Entry("Logs", SettingsCat.You, "logs debug erro error"),
+    Entry("Crash reports", SettingsCat.You, "crash travou erro"),
+    Entry("About", SettingsCat.You, "sobre versão version"),
+)
+
+@Composable
+private fun SettingsSearchResults(query: String, onOpen: (Int) -> Unit) {
+    val c = Yk.colors
+    val hits = remember(query) {
+        val q = com.ykwim.library.Fuzzy.tokens(query)
+        Index.map { e ->
+            val words = com.ykwim.library.Fuzzy.tokens(e.label + " " + e.words)
+            // Every typed word must match some word (start, exact or one typo); the label counts more.
+            val score = q.sumOf { w -> words.maxOfOrNull { com.ykwim.library.Fuzzy.wordScore(w, it) } ?: 0.0 }
+            val ok = q.all { w -> words.any { com.ykwim.library.Fuzzy.wordScore(w, it) > 0 } }
+            e to if (ok) score + if (e.label.contains(query, true)) 1.0 else 0.0 else 0.0
+        }.filter { it.second > 0 }.sortedByDescending { it.second }.map { it.first }
+    }
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        if (hits.isEmpty()) com.ykwim.ui.components.EmptyNote("Nothing found", "Try another word, in English or Portuguese.")
+        hits.forEach { e ->
+            Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).background(c.card).press(scaleTo = 0.98f) { onOpen(e.cat.ordinal) }.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                Icon(e.cat.icon, c.accent, size = 20.dp)
+                Spacer(Modifier.width(12.dp))
+                Column(Modifier.weight(1f)) {
+                    Txt(e.label, size = 15.sp, weight = FontWeight.Bold)
+                    Txt(e.cat.label, size = 12.sp, weight = FontWeight.Normal, color = c.muted)
                 }
+                Icon(YkIcons.next, c.muted, size = 16.dp)
             }
         }
     }

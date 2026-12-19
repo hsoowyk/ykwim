@@ -188,7 +188,7 @@ fun AppRoot() {
                 Page.Login -> com.ykwim.ui.screens.LoginScreen { stack.removeAt(stack.lastIndex) }
                 Page.Playlists -> com.ykwim.ui.screens.PlaylistsScreen(bottomPad, { stack.removeAt(stack.lastIndex) }) { stack.add(Page.AlbumPage(it)) }
                 Page.Settings -> com.ykwim.ui.screens.SettingsScreen(bottomPad, onLogin = { stack.add(Page.Login) }, onDiscord = { stack.add(Page.DiscordLogin) },
-                    onPlugins = { stack.add(Page.Plugins) }, onLogs = { stack.add(Page.Logs) }, onBlocked = { stack.add(Page.Blocked) }, onStats = { stack.add(Page.Stats) }) { stack.removeAt(stack.lastIndex) }
+                    onPlugins = { stack.add(Page.Plugins) }, onLogs = { stack.add(Page.Logs) }, onBlocked = { stack.add(Page.Blocked) }, onStats = { stack.add(Page.Stats) }, onHome = { stack.clear(); tab = Tab.Home }) { stack.removeAt(stack.lastIndex) }
                 is Page.LocalList -> com.ykwim.ui.screens.LocalPlaylistScreen(target.id, bottomPad, currentId) { stack.removeAt(stack.lastIndex) }
                 Page.Stats -> com.ykwim.ui.screens.StatsScreen(bottomPad) { stack.removeAt(stack.lastIndex) }
                 Page.Logs -> com.ykwim.ui.screens.LogsScreen(bottomPad) { stack.removeAt(stack.lastIndex) }
@@ -207,7 +207,8 @@ fun AppRoot() {
             AnimatedVisibility(ui.current != null && !playerOpen, enter = slideInVertically { it } + fadeIn(), exit = slideOutVertically { it } + fadeOut()) {
                 MiniPlayer(ui, onOpen = { playerOpen = true }, modifier = Modifier.padding(bottom = 8.dp))
             }
-            NavBar(tab) { t -> if (t == tab) stack.clear() else { stack.clear(); tab = t } }
+            // In Settings the bar turns into the five categories.
+            if (top == Page.Settings) SettingsBar() else NavBar(tab) { t -> if (t == tab) stack.clear() else { stack.clear(); tab = t } }
         }
 
         AnimatedVisibility(
@@ -282,6 +283,32 @@ private fun NavBar(selected: Tab, onSelect: (Tab) -> Unit) {
     }
 }
 
+
+/** The bottom bar while Settings is open: one pill per category, the open one with its name. */
+@Composable
+private fun SettingsBar() {
+    val c = Yk.colors
+    val sel = com.ykwim.ui.screens.SettingsNav.cat
+    Row(
+        Modifier.padding(horizontal = 12.dp, vertical = 6.dp).fillMaxWidth().height(56.dp).clip(RoundedCornerShape(50))
+            .background(androidx.compose.ui.graphics.Color.Black.copy(alpha = 0.55f)).padding(horizontal = 5.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(2.dp),
+    ) {
+        com.ykwim.ui.screens.SettingsCat.entries.forEachIndexed { i, k ->
+            if (i == sel) Row(
+                Modifier.height(46.dp).clip(RoundedCornerShape(50)).background(c.text.copy(alpha = 0.18f)).padding(start = 10.dp, end = 14.dp).animateContentSize(),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Icon(k.icon, c.text, size = 22.dp, contentDescription = k.label)
+                androidx.compose.foundation.layout.Spacer(Modifier.size(6.dp))
+                Txt(k.label, size = 15.sp, weight = FontWeight.Normal, family = com.ykwim.ui.theme.Cal)
+            } else Box(Modifier.weight(1f).height(46.dp).clip(RoundedCornerShape(50)).press(scaleTo = 0.88f) { com.ykwim.ui.screens.SettingsNav.cat = i }, contentAlignment = Alignment.Center) {
+                Icon(k.icon, c.text.copy(alpha = 0.8f), size = 22.dp, contentDescription = k.label)
+            }
+        }
+    }
+}
 
 /** Page change, shaped by `ani` plugins (meofishes' -meo-transition). */
 private fun pageTransition(a: com.ykwim.plugins.Looks.Ani): androidx.compose.animation.ContentTransform {

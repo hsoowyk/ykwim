@@ -110,12 +110,13 @@ fun Badge(text: String) {
  * song menu. [index] shows a rank number in front (charts, albums).
  */
 @Composable
-fun SongRow(song: Song, onClick: () -> Unit, modifier: Modifier = Modifier, highlight: Boolean = false, index: Int? = null, sub: String? = null, menu: Boolean = true, trailing: @Composable RowScope.() -> Unit = {}) {
+fun SongRow(song: Song, onClick: () -> Unit, modifier: Modifier = Modifier, highlight: Boolean = false, index: Int? = null, sub: String? = null, menu: Boolean = true, hPad: Dp = 20.dp, trailing: @Composable RowScope.() -> Unit = {}) {
     val c = Yk.colors
     Row(
         modifier.fillMaxWidth().height(56.dp)
+            .clip(RoundedCornerShape(12.dp))
             .press(scaleTo = 0.97f, onLongClick = { com.ykwim.ui.screens.SongMenu.open(song) }, onClick = onClick)
-            .padding(horizontal = 20.dp),
+            .padding(horizontal = hPad),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         if (index != null) {
@@ -233,7 +234,7 @@ fun Switch(on: Boolean, modifier: Modifier = Modifier) {
 
 /** Black settings card: title, description, and a control on the right or below. */
 @Composable
-fun SettingCard(title: String, desc: String? = null, modifier: Modifier = Modifier, onClick: (() -> Unit)? = null, right: (@Composable () -> Unit)? = null, below: (@Composable () -> Unit)? = null) {
+fun CardRow(title: String, desc: String? = null, modifier: Modifier = Modifier, onClick: (() -> Unit)? = null, right: (@Composable () -> Unit)? = null, below: (@Composable () -> Unit)? = null) {
     val c = Yk.colors
     Column(
         modifier.fillMaxWidth().padding(horizontal = 16.dp).clip(RoundedCornerShape(10.dp)).background(c.card)
