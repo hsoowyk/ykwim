@@ -102,10 +102,9 @@ fun PluginsScreen(bottomPad: Dp, onBack: () -> Unit) {
             else -> "Plugins"
         }
         Row(Modifier.padding(horizontal = 12.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.size(44.dp).press { if (page.isEmpty()) onBack() else up() }, contentAlignment = Alignment.Center) {
-                Icon(YkIcons.back, c.text, contentDescription = "Back")
-            }
-            Txt(title, size = 26.sp, weight = FontWeight.Black, modifier = Modifier.weight(1f))
+            com.ykwim.ui.components.CircleButton(YkIcons.back, "Back", onClick = { if (page.isEmpty()) onBack() else up() })
+                Spacer(Modifier.width(12.dp))
+            Txt(title.lowercase(), size = 26.sp, weight = FontWeight.Bold, family = com.ykwim.ui.theme.Display, modifier = Modifier.weight(1f))
             if (page.isEmpty()) {
                 Row(
                     Modifier.clip(CircleShape).background(c.accent).press { page = "install" }.padding(horizontal = 14.dp, vertical = 8.dp),
@@ -113,7 +112,7 @@ fun PluginsScreen(bottomPad: Dp, onBack: () -> Unit) {
                 ) {
                     Icon(YkIcons.plus, c.onAccent, size = 18.dp)
                     Spacer(Modifier.width(4.dp))
-                    Txt("Add", size = 14.sp, weight = FontWeight.Black, color = c.onAccent)
+                    Txt("Add", size = 14.sp, weight = FontWeight.Bold, color = c.onAccent)
                 }
                 Spacer(Modifier.width(8.dp))
             }
@@ -213,7 +212,7 @@ private fun PriorityCard(plugins: List<Plugin>, state: com.ykwim.plugins.HostSta
     SettingCard("Priority") {
         if (caps.isNotEmpty()) Txt("Who answers first when several plugins can do the same thing.", size = 12.sp, weight = FontWeight.SemiBold, color = c.muted, maxLines = 2, modifier = Modifier.padding(bottom = 6.dp))
         caps.forEach { (cap, list) ->
-            Txt(cap.label, size = 13.sp, weight = FontWeight.Black, color = c.accent, modifier = Modifier.padding(top = 8.dp, bottom = 2.dp))
+            Txt(cap.label, size = 13.sp, weight = FontWeight.Bold, color = c.accent, modifier = Modifier.padding(top = 8.dp, bottom = 2.dp))
             list.forEachIndexed { i, p ->
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Txt("${i + 1}. ${p.name}", size = 14.sp, weight = FontWeight.Bold, maxLines = 1, modifier = Modifier.weight(1f))
@@ -223,13 +222,13 @@ private fun PriorityCard(plugins: List<Plugin>, state: com.ykwim.plugins.HostSta
             }
         }
         if (packs.isNotEmpty()) {
-            Txt("Icon pack", size = 13.sp, weight = FontWeight.Black, color = c.accent, modifier = Modifier.padding(top = 12.dp, bottom = 4.dp))
+            Txt("Icon pack", size = 13.sp, weight = FontWeight.Bold, color = c.accent, modifier = Modifier.padding(top = 12.dp, bottom = 4.dp))
             Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 (listOf<Plugin?>(null) + packs).forEach { p ->
                     val sel = (p?.id ?: "") == state.iconPack
                     Box(
-                        Modifier.clip(CircleShape).background(if (sel) c.accent else c.surfaceHigh).press { Plugins.setIconPack(p?.id) }.padding(horizontal = 14.dp, vertical = 8.dp),
-                    ) { Txt(p?.name ?: "Built-in", size = 13.sp, weight = FontWeight.Black, color = if (sel) c.onAccent else c.textSoft) }
+                        Modifier.clip(CircleShape).background(if (sel) c.accent else androidx.compose.ui.graphics.Color.Black.copy(alpha = 0.4f)).press { Plugins.setIconPack(p?.id) }.padding(horizontal = 14.dp, vertical = 8.dp),
+                    ) { Txt(p?.name ?: "Built-in", size = 13.sp, weight = FontWeight.Bold, color = if (sel) c.onAccent else c.textSoft) }
                 }
             }
         }
@@ -241,7 +240,7 @@ private fun PluginCard(p: Plugin, on: Boolean, first: Boolean, last: Boolean, on
     val c = Yk.colors
     val m = p.manifest
     val unsupported = m.unsupported
-    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp)).background(c.surface).press(scaleTo = 0.98f, onClick = onOpen).padding(start = 16.dp, end = 10.dp, top = 12.dp, bottom = 10.dp)) {
+    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(androidx.compose.ui.graphics.Color.Black).press(scaleTo = 0.98f, onClick = onOpen).padding(start = 16.dp, end = 10.dp, top = 12.dp, bottom = 10.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
                 Txt(p.name, size = 16.sp, weight = FontWeight.ExtraBold)
@@ -267,10 +266,10 @@ private fun PluginCard(p: Plugin, on: Boolean, first: Boolean, last: Boolean, on
 @Composable
 private fun Badge(text: String, warn: Boolean = false, soft: Boolean = false, strike: Boolean = false) {
     val c = Yk.colors
-    val bg = when { warn -> c.accent.copy(alpha = 0.22f); soft -> c.bg; else -> c.surfaceHigh }
+    val bg = when { warn -> c.accent.copy(alpha = 0.22f); soft -> c.bg; else -> androidx.compose.ui.graphics.Color.Black.copy(alpha = 0.4f) }
     val fg = when { warn -> c.accent; strike -> c.muted; else -> c.textSoft }
     Box(Modifier.clip(RoundedCornerShape(10.dp)).background(bg).padding(horizontal = 9.dp, vertical = 4.dp)) {
-        Txt(if (strike) "✕ $text" else text, size = 11.sp, weight = FontWeight.Black, color = fg, letterSpacing = 0.6.sp)
+        Txt(if (strike) "✕ $text" else text, size = 11.sp, weight = FontWeight.Bold, color = fg, letterSpacing = 0.6.sp)
     }
 }
 
@@ -285,8 +284,8 @@ private fun SmallIcon(icon: ImageVector, enabled: Boolean = true, onClick: () ->
 @Composable
 private fun Note(title: String, body: String) {
     val c = Yk.colors
-    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp)).background(c.surface).padding(18.dp)) {
-        Txt(title, size = 16.sp, weight = FontWeight.Black)
+    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(androidx.compose.ui.graphics.Color.Black).padding(18.dp)) {
+        Txt(title, size = 16.sp, weight = FontWeight.Normal, family = com.ykwim.ui.theme.Cal)
         Spacer(Modifier.height(4.dp))
         Txt(body, size = 13.sp, weight = FontWeight.SemiBold, color = c.muted, maxLines = 6)
     }
@@ -296,12 +295,12 @@ private fun Note(title: String, body: String) {
 internal fun Button(text: String, icon: ImageVector? = null, primary: Boolean = false, modifier: Modifier = Modifier, enabled: Boolean = true, onClick: () -> Unit) {
     val c = Yk.colors
     Row(
-        modifier.clip(RoundedCornerShape(18.dp)).background(if (primary) c.accent else c.surfaceHigh)
+        modifier.clip(RoundedCornerShape(14.dp)).background(if (primary) c.accent else androidx.compose.ui.graphics.Color.Black.copy(alpha = 0.4f))
             .press(enabled = enabled, scaleTo = 0.95f, onClick = onClick).padding(horizontal = 16.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center,
     ) {
         if (icon != null) { Icon(icon, if (primary) c.onAccent else c.textSoft, size = 18.dp); Spacer(Modifier.width(6.dp)) }
-        Txt(text, size = 14.sp, weight = FontWeight.Black, color = (if (primary) c.onAccent else c.textSoft).copy(alpha = if (enabled) 1f else 0.5f))
+        Txt(text, size = 14.sp, weight = FontWeight.Bold, color = (if (primary) c.onAccent else c.textSoft).copy(alpha = if (enabled) 1f else 0.5f))
     }
 }
 
@@ -311,7 +310,7 @@ internal fun Field(
     number: Boolean = false, multiline: Boolean = false, mono: Boolean = false,
 ) {
     val c = Yk.colors
-    Box(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(c.surfaceHigh).padding(horizontal = 14.dp, vertical = 12.dp)) {
+    Box(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(androidx.compose.ui.graphics.Color.Black.copy(alpha = 0.4f)).padding(horizontal = 14.dp, vertical = 12.dp)) {
         if (value.isEmpty() && placeholder.isNotEmpty()) Txt(placeholder, size = 15.sp, weight = FontWeight.SemiBold, color = c.muted)
         BasicTextField(
             value, onChange, singleLine = !multiline, minLines = if (multiline) 3 else 1,
@@ -339,14 +338,14 @@ private fun DetailPage(p: Plugin, bottomPad: Dp, onLog: () -> Unit, onGone: () -
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = bottomPad + 16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp)).background(c.surface).padding(18.dp)) {
+        Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(androidx.compose.ui.graphics.Color.Black).padding(18.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Box(Modifier.size(48.dp).clip(RoundedCornerShape(16.dp)).background(c.accent.copy(alpha = 0.2f)), contentAlignment = Alignment.Center) {
                     Icon(YkIcons.plugin, c.accent, size = 26.dp)
                 }
                 Spacer(Modifier.width(12.dp))
                 Column(Modifier.weight(1f)) {
-                    Txt(p.name, size = 18.sp, weight = FontWeight.Black)
+                    Txt(p.name, size = 18.sp, weight = FontWeight.Normal, family = com.ykwim.ui.theme.Cal)
                     Txt(listOf("v" + m.version, m.author, m.id).filter { it.isNotBlank() && it != "v" }.joinToString(" · "), size = 12.sp, weight = FontWeight.SemiBold, color = c.muted)
                 }
                 if (m.unsupported == null) Toggle(on) { Plugins.setEnabled(p.id, it) }
@@ -435,9 +434,9 @@ private fun SettingField(id: String, s: SettingDef, saved: String) {
                     s.choiceList.forEach { (value, text) ->
                         val sel = value == saved
                         Box(
-                            Modifier.clip(RoundedCornerShape(14.dp)).background(if (sel) c.accent else c.surfaceHigh)
+                            Modifier.clip(RoundedCornerShape(14.dp)).background(if (sel) c.accent else androidx.compose.ui.graphics.Color.Black.copy(alpha = 0.4f))
                                 .press { Plugins.setSetting(id, s.key, value) }.padding(horizontal = 14.dp, vertical = 9.dp)
-                        ) { Txt(text, size = 13.sp, weight = FontWeight.Black, color = if (sel) c.onAccent else c.textSoft) }
+                        ) { Txt(text, size = 13.sp, weight = FontWeight.Bold, color = if (sel) c.onAccent else c.textSoft) }
                     }
                 }
             }
@@ -485,7 +484,7 @@ private fun LogPage(p: Plugin, bottomPad: Dp) {
             items(lines.size) { i ->
                 val l = lines[i]
                 val col = when (l.level) { 'E' -> c.accent; 'W' -> c.accent2; 'D' -> c.muted; else -> c.textSoft }
-                Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).background(c.surface).padding(horizontal = 10.dp, vertical = 6.dp)) {
+                Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).background(androidx.compose.ui.graphics.Color.Black).padding(horizontal = 10.dp, vertical = 6.dp)) {
                     Txt(fmt.format(Date(l.time)), size = 11.sp, weight = FontWeight.Bold, color = c.muted, family = FontFamily.Monospace)
                     Spacer(Modifier.width(8.dp))
                     Txt(l.msg, size = 12.sp, weight = FontWeight.SemiBold, color = col, maxLines = 12, family = FontFamily.Monospace)
@@ -548,7 +547,7 @@ private fun InstallPage(bottomPad: Dp, onInstalled: (String) -> Unit) {
             Spacer(Modifier.height(6.dp))
         }
         status?.let { (ok, msg) ->
-            Box(Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(if (ok) c.surface else c.accent.copy(alpha = 0.18f)).padding(14.dp)) {
+            Box(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(if (ok) androidx.compose.ui.graphics.Color.Black else c.accent.copy(alpha = 0.18f)).padding(14.dp)) {
                 Txt(msg, size = 13.sp, weight = FontWeight.Bold, color = if (ok) c.text else c.accent, maxLines = 4)
             }
         }
@@ -584,10 +583,10 @@ private fun InstallPage(bottomPad: Dp, onInstalled: (String) -> Unit) {
                                     else -> "Open"
                                 }
                                 Box(
-                                    Modifier.clip(CircleShape).background(if (label == "Open") c.surfaceHigh else c.accent)
+                                    Modifier.clip(CircleShape).background(if (label == "Open") androidx.compose.ui.graphics.Color.Black.copy(alpha = 0.4f) else c.accent)
                                         .press(enabled = !busy) { if (label == "Open") onInstalled(e.id) else run { Installer.fromCatalog(e) } }
                                         .padding(horizontal = 14.dp, vertical = 8.dp)
-                                ) { Txt(label, size = 13.sp, weight = FontWeight.Black, color = if (label == "Open") c.textSoft else c.onAccent) }
+                                ) { Txt(label, size = 13.sp, weight = FontWeight.Bold, color = if (label == "Open") c.textSoft else c.onAccent) }
                             }
                         }
                     }

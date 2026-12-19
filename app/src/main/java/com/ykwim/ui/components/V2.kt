@@ -234,10 +234,10 @@ fun Switch(on: Boolean, modifier: Modifier = Modifier) {
 
 /** Black settings card: title, description, and a control on the right or below. */
 @Composable
-fun CardRow(title: String, desc: String? = null, modifier: Modifier = Modifier, onClick: (() -> Unit)? = null, right: (@Composable () -> Unit)? = null, below: (@Composable () -> Unit)? = null) {
+fun CardRow(title: String, desc: String? = null, modifier: Modifier = Modifier, onClick: (() -> Unit)? = null, outer: Dp = 0.dp, right: (@Composable () -> Unit)? = null, below: (@Composable () -> Unit)? = null) {
     val c = Yk.colors
     Column(
-        modifier.fillMaxWidth().padding(horizontal = 16.dp).clip(RoundedCornerShape(10.dp)).background(c.card)
+        modifier.fillMaxWidth().padding(horizontal = outer).clip(RoundedCornerShape(10.dp)).background(c.card)
             .then(if (onClick != null) Modifier.press(scaleTo = 0.98f, onClick = onClick) else Modifier)
             .padding(horizontal = 12.dp, vertical = 11.dp),
     ) {

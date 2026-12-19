@@ -107,7 +107,7 @@ private fun androidx.compose.foundation.lazy.LazyListScope.section(s: ExploreSec
     item {
         Row(Modifier.fillMaxWidth().padding(end = 16.dp), verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.weight(1f)) { SectionTitle(s.title) }
-            if (s.more.isNotEmpty()) Txt("See all", size = 13.sp, weight = FontWeight.Black, color = Yk.colors.accent,
+            if (s.more.isNotEmpty()) Txt("See all", size = 13.sp, weight = FontWeight.Bold, color = Yk.colors.accent,
                 modifier = Modifier.press { Nav.open("explore", s.more) }.padding(8.dp))
         }
     }
@@ -155,7 +155,7 @@ private fun MoodTile(m: Mood) {
             .background(Brush.horizontalGradient(listOf(col, col.copy(alpha = 0.55f))))
             .press { Nav.open("explore", m.id) }.padding(horizontal = 14.dp),
         contentAlignment = Alignment.CenterStart,
-    ) { Txt(m.title, size = 14.sp, weight = FontWeight.Black, color = Color.White, maxLines = 2) }
+    ) { Txt(m.title, size = 14.sp, weight = FontWeight.Bold, color = Color.White, maxLines = 2) }
 }
 
 /** Entry card for Home and the empty Search box. */
@@ -163,13 +163,13 @@ private fun MoodTile(m: Mood) {
 fun ExploreEntry(modifier: Modifier = Modifier) {
     if (!Discover.available()) return
     val c = Yk.colors
-    Row(modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp)).background(Brush.linearGradient(listOf(c.accent.copy(alpha = 0.35f), c.accent2.copy(alpha = 0.25f))))
+    Row(modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(Brush.linearGradient(listOf(c.accent.copy(alpha = 0.35f), c.accent2.copy(alpha = 0.25f))))
         .press { Nav.open("explore") }.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
         androidx.compose.foundation.layout.Column(Modifier.weight(1f)) {
-            Txt("Explore", size = 18.sp, weight = FontWeight.Black)
+            Txt("Explore", size = 18.sp, weight = FontWeight.Normal, family = com.ykwim.ui.theme.Cal)
             Txt("Moods, genres, charts and new releases", size = 13.sp, weight = FontWeight.SemiBold, color = c.textSoft)
         }
         Spacer(Modifier.width(8.dp))
-        Txt("→", size = 22.sp, weight = FontWeight.Black, color = c.accent)
+        Txt("→", size = 22.sp, weight = FontWeight.Bold, family = com.ykwim.ui.theme.Display, color = c.accent)
     }
 }

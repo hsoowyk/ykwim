@@ -67,7 +67,7 @@ fun LoginScreen(pluginId: String? = null, onDone: () -> Unit) {
     Column(Modifier.fillMaxSize().background(c.bg).windowInsetsPadding(WindowInsets.safeDrawing)) {
         Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.size(44.dp).press(onClick = onDone), contentAlignment = Alignment.Center) { Icon(YkIcons.close, c.text, contentDescription = "Cancel") }
-            Txt(login?.label?.takeIf { it != "Sign in" } ?: "Sign in · ${plugin?.name ?: ""}", size = 18.sp, weight = FontWeight.Black, maxLines = 1)
+            Txt(login?.label?.takeIf { it != "Sign in" } ?: "Sign in · ${plugin?.name ?: ""}", size = 18.sp, weight = FontWeight.Normal, family = com.ykwim.ui.theme.Cal, maxLines = 1)
         }
         if (plugin == null || login == null) {
             Txt("No installed plugin offers sign-in.", size = 14.sp, weight = FontWeight.SemiBold, color = c.muted, modifier = Modifier.padding(24.dp))

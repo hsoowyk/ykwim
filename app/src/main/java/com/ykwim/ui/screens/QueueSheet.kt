@@ -1,5 +1,10 @@
 package com.ykwim.ui.screens
 
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.runtime.collectAsState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import com.ykwim.ui.components.sheetSurface
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
@@ -54,7 +59,7 @@ import kotlin.math.roundToInt
 @Composable
 fun QueueSheet(ui: PlayerUi, onClose: () -> Unit) {
     val c = Yk.colors
-    val rowPx = with(LocalDensity.current) { 70.dp.toPx() }
+    val rowPx = with(LocalDensity.current) { 58.dp.toPx() }
     var dragging by remember { mutableIntStateOf(-1) }
     var dragOffset by remember { mutableFloatStateOf(0f) }
     var sheetDrag by remember { mutableFloatStateOf(0f) }
@@ -79,48 +84,47 @@ fun QueueSheet(ui: PlayerUi, onClose: () -> Unit) {
                     }
                     .press(onClick = onClose),
                 contentAlignment = Alignment.Center,
-            ) { Icon(YkIcons.down, c.muted, size = 28.dp, contentDescription = "Close queue") }
-            Row(Modifier.fillMaxWidth().padding(start = 20.dp, end = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-                Column(Modifier.weight(1f)) {
-                    Txt("Queue", size = 26.sp, weight = FontWeight.Black)
-                    val left = ui.queue.drop(ui.index + 1).sumOf { it.durationSec }
-                    Txt("${ui.queue.size} songs" + (if (left > 0) " · ${left / 60} min left" else ""), size = 13.sp, weight = FontWeight.ExtraBold, color = c.muted)
-                }
-                val repeatOn = ui.repeat != androidx.media3.common.Player.REPEAT_MODE_OFF
-                ModeButton(YkIcons.shuffle, ui.shuffle, "Shuffle") { PlayerConnection.setShuffle(!ui.shuffle) }
-                Box {
-                    ModeButton(YkIcons.repeat, repeatOn, "Repeat") { PlayerConnection.cycleRepeat() }
-                    if (ui.repeat == androidx.media3.common.Player.REPEAT_MODE_ONE) Txt("1", size = 10.sp, weight = FontWeight.Black, color = c.accent, modifier = Modifier.align(Alignment.TopEnd).padding(end = 6.dp, top = 4.dp))
-                }
+            ) { Box(Modifier.size(44.dp, 5.dp).clip(CircleShape).background(Color(0xFF444444))) }
+            // Design v2: where it plays from, time left; mode chips at the bottom.
+            Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp), verticalAlignment = Alignment.Bottom) {
+                Txt("playing from " + (ui.current?.let { playingFrom(it) } ?: "your queue").lowercase(), size = 24.sp, weight = FontWeight.Bold, family = com.ykwim.ui.theme.Display, modifier = Modifier.weight(1f))
+                val left = ui.queue.drop(ui.index + 1).sumOf { it.durationSec }
+                if (left > 0) Txt("${left / 60} min left", size = 12.5.sp, weight = FontWeight.SemiBold, color = c.text.copy(alpha = 0.6f), modifier = Modifier.padding(start = 8.dp, bottom = 4.dp))
             }
             Spacer(Modifier.height(8.dp))
-            LazyColumn(state = list, modifier = Modifier.fillMaxSize().padding(horizontal = 12.dp)) {
+            LazyColumn(state = list, modifier = Modifier.weight(1f).fillMaxWidth().padding(horizontal = 12.dp)) {
                 itemsIndexed(ui.queue, key = { i, s -> "$i-${s.id}" }) { i, song ->
                     val isCurrent = i == ui.index
                     val isDragged = i == dragging
+                    if (i == ui.index) Label("Now playing")
+                    if (i == ui.index + 1) Label("Up next")
                     Row(
                         Modifier
                             .fillMaxWidth()
-                            .height(70.dp)
+                            .height(58.dp)
                             .zIndex(if (isDragged) 1f else 0f)
                             .graphicsLayer {
                                 translationY = if (isDragged) dragOffset else 0f
                                 val s = if (isDragged) 1.03f else 1f
                                 scaleX = s; scaleY = s
                             }
-                            .clip(RoundedCornerShape(20.dp))
-                            .background(if (isCurrent || isDragged) c.accent.copy(alpha = 0.12f) else c.surface)
+                            .graphicsLayer { alpha = if (i < ui.index && !isDragged) 0.5f else 1f }
+                            .clip(RoundedCornerShape(12.dp))
+                            .background(
+                                if (isCurrent || isDragged) Brush.horizontalGradient(listOf(Color(0x2EFF2A2A), Color.Transparent))
+                                else Brush.horizontalGradient(listOf(Color.Transparent, Color.Transparent))
+                            )
                             .press(scaleTo = 0.97f, onLongClick = { SongMenu.open(song) }) { PlayerConnection.skipTo(i) }
-                            .padding(start = 10.dp),
+                            .padding(start = 8.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        Cover(song.thumb, Shapes.song, 46.dp)
+                        Cover(song.thumb, if (isCurrent) CircleShape else RoundedCornerShape(12.dp), 44.dp)
                         Spacer(Modifier.width(12.dp))
                         Column(Modifier.weight(1f)) {
-                            Txt(song.title, size = 15.sp, weight = FontWeight.ExtraBold, color = if (isCurrent) c.accent else c.text)
+                            Txt(song.title, size = 15.sp, weight = FontWeight.Normal, family = com.ykwim.ui.theme.Cal, color = if (isCurrent) Color(0xFFFF9A80) else c.text)
                             val why = com.ykwim.data.Brain.why[song.id]
-                            if (why != null && i > ui.index) Txt("✦ $why", size = 12.sp, weight = FontWeight.Bold, color = c.accent)
-                            else Txt(song.artist, size = 13.sp, weight = FontWeight.SemiBold, color = c.muted)
+                            if (why != null && i > ui.index) Txt("✦ $why", size = 12.sp, weight = FontWeight.Normal, color = Color(0xFFFFCBBD))
+                            else Txt(song.artist, size = 12.sp, weight = FontWeight.Normal, color = c.text.copy(alpha = 0.65f))
                         }
                         Box(
                             Modifier.size(52.dp).pointerInput(i) {
@@ -135,12 +139,39 @@ fun QueueSheet(ui: PlayerUi, onClose: () -> Unit) {
                                 ) { change, amount -> change.consume(); dragOffset += amount.y }
                             },
                             contentAlignment = Alignment.Center,
-                        ) { Icon(YkIcons.drag, c.muted, size = 20.dp, contentDescription = "Hold to reorder") }
+                        ) { Icon(YkIcons.drag, c.text.copy(alpha = 0.55f), size = 20.dp, contentDescription = "Hold to reorder") }
                     }
+                }
+            }
+            val ctx = androidx.compose.ui.platform.LocalContext.current
+            val repeatOn = ui.repeat != androidx.media3.common.Player.REPEAT_MODE_OFF
+            val rn by com.ykwim.playback.RepeatN.left.collectAsState()
+            androidx.compose.foundation.lazy.LazyRow(contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 16.dp, vertical = 12.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                item { com.ykwim.ui.components.Chip("Shuffle", on = ui.shuffle, icon = YkIcons.shuffle) { PlayerConnection.setShuffle(!ui.shuffle) } }
+                item {
+                    com.ykwim.ui.components.Chip(
+                        when { rn > 0 -> "×$rn"; ui.repeat == androidx.media3.common.Player.REPEAT_MODE_ONE -> "One"; repeatOn -> "All"; else -> "Repeat" },
+                        on = repeatOn || rn > 0, icon = YkIcons.repeat,
+                    ) { PlayerConnection.cycleRepeat() }
+                }
+                item {
+                    com.ykwim.ui.components.Chip("Save as playlist", icon = YkIcons.playlistAdd) {
+                        val name = "Queue · " + java.text.SimpleDateFormat("d MMM HH:mm", java.util.Locale.getDefault()).format(java.util.Date())
+                        com.ykwim.data.Brain.createPlaylist(name, ui.queue)
+                        android.widget.Toast.makeText(ctx, "Saved as \"$name\"", android.widget.Toast.LENGTH_SHORT).show()
+                    }
+                }
+                item {
+                    com.ykwim.ui.components.Chip("Clear up next") { for (k in ui.queue.lastIndex downTo ui.index + 1) PlayerConnection.remove(k) }
                 }
             }
         }
     }
+}
+
+@Composable
+private fun Label(text: String) {
+    Txt(text.uppercase(), size = 11.sp, weight = FontWeight.Bold, color = Yk.colors.text.copy(alpha = 0.55f), letterSpacing = 0.8.sp, modifier = Modifier.padding(start = 8.dp, top = 12.dp, bottom = 4.dp))
 }
 
 @Composable

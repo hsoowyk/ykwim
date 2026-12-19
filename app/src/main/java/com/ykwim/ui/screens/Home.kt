@@ -113,12 +113,12 @@ fun HomeScreen(bottomPad: androidx.compose.ui.unit.Dp, currentId: String?, onSet
         }
         if (!hasSource && (plugs.isNotEmpty() || com.ykwim.plugins.Plugins.isReady)) item {
             Column(
-                Modifier.padding(horizontal = 16.dp).fillMaxWidth().clip(RoundedCornerShape(22.dp)).background(c.accent.copy(alpha = 0.14f)).padding(18.dp),
+                Modifier.padding(horizontal = 16.dp).fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(c.accent.copy(alpha = 0.14f)).padding(18.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                Txt("No music source yet", size = 18.sp, weight = FontWeight.Black, color = c.accent)
+                Txt("No music source yet", size = 18.sp, weight = FontWeight.Normal, family = com.ykwim.ui.theme.Cal, color = c.accent)
                 Txt("Songs come from plugins. Install a source plugin (like YouTube Music) to search and play.", size = 13.sp, weight = FontWeight.SemiBold, color = c.textSoft, maxLines = 4)
-                Txt("Set up plugins", size = 14.sp, weight = FontWeight.Black, color = c.onAccent,
+                Txt("Set up plugins", size = 14.sp, weight = FontWeight.Bold, color = c.onAccent,
                     modifier = Modifier.clip(CircleShape).background(c.accent).press { com.ykwim.data.Prefs.setupDone.set(false) }.padding(horizontal = 16.dp, vertical = 10.dp))
             }
         }

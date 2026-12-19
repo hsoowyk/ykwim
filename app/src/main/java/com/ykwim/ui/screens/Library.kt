@@ -1,5 +1,6 @@
 package com.ykwim.ui.screens
 
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -117,7 +118,7 @@ fun LibraryScreen(bottomPad: Dp, onOpenList: (SongListKind) -> Unit, onLogin: ()
         }
         // Surprise me (meofishes): liked + most played + best rated + forgotten, minus the last two days.
         Row(
-            Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(Brush.linearGradient(listOf(c.accent.copy(alpha = 0.55f), Color.Black)))
+            Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(Brush.linearGradient(listOf(c.accent.copy(alpha = 0.55f), Color.Black)))
                 .press { com.ykwim.data.Brain.surprise().takeIf { it.isNotEmpty() }?.let { PlayerConnection.play(it) } ?: android.widget.Toast.makeText(ctx, "Like or play a few songs first", android.widget.Toast.LENGTH_SHORT).show() }
                 .padding(18.dp),
             verticalAlignment = Alignment.CenterVertically,
@@ -130,21 +131,34 @@ fun LibraryScreen(bottomPad: Dp, onOpenList: (SongListKind) -> Unit, onLogin: ()
             }
         }
         Group("Smart lists")
-        Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            SmartList.entries.forEach { k -> Pill(k.title, false) { onSmart(k) } }
+        val tints = listOf(Color(0xFFE55838), Color(0xFF8F6BFF), Color(0xFF5C5C5C), Color(0xFF28A36B), Color(0xFF2F7BD8), Color(0xFFC9731F))
+        SmartList.entries.chunked(2).forEachIndexed { r, pair ->
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                pair.forEachIndexed { k, item ->
+                    Row(
+                        Modifier.weight(1f).height(52.dp).clip(RoundedCornerShape(12.dp)).background(c.card).press(scaleTo = 0.96f) { onSmart(item) }.padding(horizontal = 10.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Box(Modifier.size(30.dp).clip(RoundedCornerShape(8.dp)).background(tints[(r * 2 + k) % tints.size]), contentAlignment = Alignment.Center) { Icon(YkIcons.sparkle, Color.White, size = 16.dp) }
+                        Spacer(Modifier.width(10.dp))
+                        Txt(item.title, size = 13.sp, weight = FontWeight.Bold, maxLines = 2)
+                    }
+                }
+                if (pair.size == 1) Spacer(Modifier.weight(1f))
+            }
         }
         Group("Your playlists")
         PlaylistImport(onLocal)
         var naming by remember { mutableStateOf<String?>(null) }
         if (naming == null) Row(
-            Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(c.surface).press { naming = "" }.padding(16.dp),
+            Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(c.card).press { naming = "" }.padding(14.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Icon(YkIcons.plus, c.accent, size = 22.dp)
             Spacer(Modifier.width(12.dp))
-            Txt("New playlist", size = 15.sp, weight = FontWeight.ExtraBold)
+            Txt("New playlist", size = 15.sp, weight = FontWeight.Bold)
         } else Row(
-            Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(c.surface).padding(start = 16.dp, end = 6.dp),
+            Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(c.card).padding(start = 16.dp, end = 6.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Box(Modifier.weight(1f).padding(vertical = 16.dp)) {
@@ -155,20 +169,22 @@ fun LibraryScreen(bottomPad: Dp, onOpenList: (SongListKind) -> Unit, onLogin: ()
                 )
             }
             Box(Modifier.clip(RoundedCornerShape(14.dp)).background(c.accent).press { val p = com.ykwim.data.Brain.createPlaylist(naming!!); naming = null; onLocal(p.id) }.padding(horizontal = 14.dp, vertical = 10.dp)) {
-                Txt("Create", size = 13.sp, weight = FontWeight.Black, color = c.onAccent)
+                Txt("Create", size = 13.sp, weight = FontWeight.Bold, color = c.onAccent)
             }
         }
-        brain.playlists.forEach { p ->
-            Row(
-                Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(c.surface).press(scaleTo = 0.97f) { onLocal(p.id) }.padding(10.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                com.ykwim.ui.components.Cover(p.songs.firstOrNull()?.thumb.orEmpty(), com.ykwim.ui.theme.Shapes.playlist, 52.dp)
-                Spacer(Modifier.width(12.dp))
-                Column(Modifier.weight(1f)) {
-                    Txt(p.name, size = 15.sp, weight = FontWeight.Normal, family = com.ykwim.ui.theme.Cal)
-                    Txt("${p.songs.size} songs", size = 12.sp, weight = FontWeight.Normal, color = c.muted)
+        // Playlists as square tiles, three per row.
+        brain.playlists.chunked(3).forEach { row ->
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                row.forEach { p ->
+                    Column(Modifier.weight(1f).press(scaleTo = 0.96f) { onLocal(p.id) }) {
+                        androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxWidth()) {
+                            com.ykwim.ui.components.Cover(p.songs.firstOrNull()?.thumb.orEmpty(), RoundedCornerShape(14.dp), maxWidth)
+                        }
+                        Txt(p.name, size = 14.sp, weight = FontWeight.Bold, modifier = Modifier.padding(top = 6.dp))
+                        Txt("Playlist · ${p.songs.size} songs", size = 11.5.sp, weight = FontWeight.Normal, color = c.text.copy(alpha = 0.65f))
+                    }
                 }
+                repeat(3 - row.size) { Spacer(Modifier.weight(1f)) }
             }
         }
     }
@@ -217,21 +233,31 @@ private fun LibrarySearch(query: String, filter: Int, onFilter: (Int) -> Unit, f
 
 @Composable
 private fun Group(text: String) {
-    Txt(text.uppercase(), size = 12.sp, weight = FontWeight.Black, color = Yk.colors.muted, letterSpacing = 1.5.sp, modifier = Modifier.padding(start = 4.dp, top = 8.dp))
+    // Design v2 section heading: lowercase word and the white bar.
+    Row(Modifier.fillMaxWidth().padding(start = 4.dp, end = 4.dp, top = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+        Txt(text.lowercase(), size = 24.sp, weight = FontWeight.Bold, family = com.ykwim.ui.theme.Display)
+        Spacer(Modifier.width(12.dp))
+        Box(Modifier.weight(1f).height(7.dp).clip(RoundedCornerShape(7.dp)).background(Yk.colors.text))
+    }
 }
 
 @Composable
 private fun Tile(icon: ImageVector, title: String, sub: String, enabled: Boolean, modifier: Modifier, accent: Boolean = false, onClick: () -> Unit) {
     val c = Yk.colors
-    val bg = if (accent) Brush.linearGradient(listOf(c.accent.copy(alpha = 0.35f), c.surface)) else Brush.linearGradient(listOf(c.surface, c.surface))
-    Column(
-        modifier.height(110.dp).clip(RoundedCornerShape(24.dp)).background(bg)
-            .press(enabled = enabled, onClick = onClick).padding(16.dp)
+    val bg = if (accent) Brush.linearGradient(listOf(c.accent.copy(alpha = 0.5f), Color.Black)) else Brush.linearGradient(listOf(c.card, c.card))
+    Row(
+        modifier.height(60.dp).clip(RoundedCornerShape(12.dp)).background(bg)
+            .press(enabled = enabled, onClick = onClick).padding(horizontal = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
     ) {
-        Icon(icon, if (enabled) c.accent else c.muted, size = 26.dp)
-        Spacer(Modifier.weight(1f))
-        Txt(title, size = 16.sp, weight = FontWeight.Black, color = if (enabled) c.text else c.muted)
-        Txt(sub, size = 12.sp, weight = FontWeight.SemiBold, color = c.muted)
+        Box(Modifier.size(32.dp).clip(RoundedCornerShape(9.dp)).background(c.accent.copy(alpha = 0.22f)), contentAlignment = Alignment.Center) {
+            Icon(icon, if (enabled) c.accent else c.muted, size = 18.dp)
+        }
+        Spacer(Modifier.width(10.dp))
+        Column(Modifier.weight(1f)) {
+            Txt(title, size = 14.sp, weight = FontWeight.Bold, color = if (enabled) c.text else c.muted)
+            Txt(sub, size = 11.5.sp, weight = FontWeight.Normal, color = c.text.copy(alpha = 0.6f))
+        }
     }
 }
 
@@ -264,12 +290,10 @@ fun SongListScreen(kind: SongListKind, bottomPad: Dp, currentId: String?, onBack
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         item {
-            Row(Modifier.padding(vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-                Box(Modifier.size(44.dp).press(onClick = onBack), contentAlignment = Alignment.Center) { Icon(YkIcons.back, c.text, contentDescription = "Back") }
-                Txt(kind.title, size = 26.sp, weight = FontWeight.Black, modifier = Modifier.weight(1f))
+            Header(kind.title, onBack) {
                 if (songs.isNotEmpty()) {
-                    Box(Modifier.size(48.dp).clip(RoundedCornerShape(24.dp)).background(c.accent).press { PlayerConnection.play(songs.shuffled()) }, contentAlignment = Alignment.Center) {
-                        Icon(YkIcons.play, c.onAccent, size = 24.dp, contentDescription = "Shuffle play")
+                    Box(Modifier.size(48.dp).clip(CircleShape).background(c.accent).press { PlayerConnection.play(songs.shuffled()) }, contentAlignment = Alignment.Center) {
+                        Icon(YkIcons.shuffle, c.onAccent, size = 22.dp, contentDescription = "Shuffle play")
                     }
                 }
             }
@@ -304,10 +328,7 @@ fun PlaylistsScreen(bottomPad: Dp, onBack: () -> Unit, onOpen: (com.ykwim.data.A
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         item {
-            Row(Modifier.padding(vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-                Box(Modifier.size(44.dp).press(onClick = onBack), contentAlignment = Alignment.Center) { Icon(YkIcons.back, c.text, contentDescription = "Back") }
-                Txt("Your playlists", size = 26.sp, weight = FontWeight.Black)
-            }
+            Header("Your playlists", onBack)
         }
         val r = lists
         when {
@@ -315,12 +336,12 @@ fun PlaylistsScreen(bottomPad: Dp, onBack: () -> Unit, onOpen: (com.ykwim.data.A
             r.isFailure -> item { EmptyNote("Couldn't load playlists", r.exceptionOrNull()?.message ?: "") }
             r.getOrThrow().isEmpty() -> item { EmptyNote("No playlists yet", "Make one on YouTube Music and it shows up here.") }
             else -> itemsIndexed(r.getOrThrow()) { _, p ->
-                Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(c.surface).press(scaleTo = 0.97f) { onOpen(p) }.padding(10.dp), verticalAlignment = Alignment.CenterVertically) {
-                    com.ykwim.ui.components.Cover(p.thumb, com.ykwim.ui.theme.Shapes.playlist, 56.dp)
+                Row(Modifier.fillMaxWidth().height(60.dp).clip(RoundedCornerShape(12.dp)).press(scaleTo = 0.97f) { onOpen(p) }.padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                    com.ykwim.ui.components.Cover(p.thumb, RoundedCornerShape(12.dp), 48.dp)
                     Spacer(Modifier.width(12.dp))
                     Column(Modifier.weight(1f)) {
-                        Txt(p.title, size = 15.sp, weight = FontWeight.ExtraBold)
-                        Txt(p.subtitle, size = 12.sp, weight = FontWeight.SemiBold, color = c.muted)
+                        Txt(p.title, size = 15.sp, weight = FontWeight.Normal, family = com.ykwim.ui.theme.Cal)
+                        Txt(p.subtitle, size = 12.sp, weight = FontWeight.Normal, color = c.muted)
                     }
                 }
             }
@@ -363,7 +384,7 @@ private fun PlaylistImport(onLocal: (String) -> Unit) {
     }
     busy?.let { Txt(it, size = 13.sp, weight = FontWeight.Bold, color = c.accent, modifier = Modifier.padding(start = 4.dp)) }
     link?.let { l ->
-        Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(c.surface).padding(start = 16.dp, end = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(c.card).padding(start = 16.dp, end = 6.dp), verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.weight(1f).padding(vertical = 16.dp)) {
                 if (l.isEmpty()) Txt("YouTube / YT Music playlist or album link", size = 14.sp, weight = FontWeight.Bold, color = c.muted)
                 androidx.compose.foundation.text.BasicTextField(
@@ -377,7 +398,7 @@ private fun PlaylistImport(onLocal: (String) -> Unit) {
                     runCatching { com.ykwim.data.Mepw.importLink(l) }.onSuccess { link = null; say("Saved ${it.songs.size} songs"); onLocal(it.id) }.onFailure { say(it.message ?: "Couldn't import") }
                     busy = null
                 }
-            }.padding(horizontal = 14.dp, vertical = 10.dp)) { Txt("Import", size = 13.sp, weight = FontWeight.Black, color = c.onAccent) }
+            }.padding(horizontal = 14.dp, vertical = 10.dp)) { Txt("Import", size = 13.sp, weight = FontWeight.Bold, color = c.onAccent) }
         }
     }
 }

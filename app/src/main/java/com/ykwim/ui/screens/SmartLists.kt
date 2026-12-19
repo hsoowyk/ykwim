@@ -1,5 +1,7 @@
 package com.ykwim.ui.screens
 
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.width
 import android.content.Context
 import android.content.Intent
 import android.graphics.Bitmap
@@ -85,10 +87,11 @@ fun SmartListScreen(kind: SmartList, bottomPad: Dp, currentId: String?, onBack: 
     ) {
         item {
             Row(Modifier.padding(vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-                Box(Modifier.size(44.dp).press(onClick = onBack), contentAlignment = Alignment.Center) { Icon(YkIcons.back, c.text, contentDescription = "Back") }
-                Txt(kind.title, size = 26.sp, weight = FontWeight.Black, modifier = Modifier.weight(1f))
+                com.ykwim.ui.components.CircleButton(YkIcons.back, "Back", onClick = onBack)
+                Spacer(Modifier.width(12.dp))
+                Txt(kind.title.lowercase(), size = 26.sp, weight = FontWeight.Bold, family = com.ykwim.ui.theme.Display, modifier = Modifier.weight(1f))
                 if (songs.isNotEmpty() && kind != SmartList.Hidden) Box(
-                    Modifier.size(48.dp).clip(RoundedCornerShape(24.dp)).background(c.accent).press { PlayerConnection.play(songs) },
+                    Modifier.size(48.dp).clip(RoundedCornerShape(14.dp)).background(c.accent).press { PlayerConnection.play(songs) },
                     contentAlignment = Alignment.Center,
                 ) { Icon(YkIcons.play, c.onAccent, size = 24.dp, contentDescription = "Play") }
             }
@@ -109,8 +112,8 @@ fun SmartListScreen(kind: SmartList, bottomPad: Dp, currentId: String?, onBack: 
         itemsIndexed(songs, key = { _, s -> s.id }) { i, s ->
             SongBanner(s, { PlayerConnection.play(songs, i) }, highlight = s.id == currentId) {
                 when (kind) {
-                    SmartList.BestRated -> Txt("★".repeat(data.ratings[s.id] ?: 0), size = 13.sp, weight = FontWeight.Black, color = c.accent)
-                    SmartList.MostPlayed -> Txt("${data.stats[s.id]?.plays ?: 0}×", size = 13.sp, weight = FontWeight.Black, color = c.accent)
+                    SmartList.BestRated -> Txt("★".repeat(data.ratings[s.id] ?: 0), size = 13.sp, weight = FontWeight.Bold, color = c.accent)
+                    SmartList.MostPlayed -> Txt("${data.stats[s.id]?.plays ?: 0}×", size = 13.sp, weight = FontWeight.Bold, color = c.accent)
                     SmartList.Skipped -> Pill("Hide", false) { Brain.hide(s) }
                     SmartList.Hidden -> Pill("Unhide", false) { Brain.hide(s, false) }
                     else -> {}
@@ -129,7 +132,7 @@ fun Stars(song: Song) {
     Row(verticalAlignment = Alignment.CenterVertically) {
         for (i in 1..5) {
             Box(Modifier.size(40.dp).press { Brain.rate(song, if (r == i) 0 else i) }, contentAlignment = Alignment.Center) {
-                Txt(if (i <= r) "★" else "☆", size = 26.sp, weight = FontWeight.Black, color = if (i <= r) c.accent else c.muted)
+                Txt(if (i <= r) "★" else "☆", size = 26.sp, weight = FontWeight.Bold, family = com.ykwim.ui.theme.Display, color = if (i <= r) c.accent else c.muted)
             }
         }
         if (r > 0) Txt("tap again to clear", size = 11.sp, weight = FontWeight.Bold, color = c.muted, modifier = Modifier.padding(start = 6.dp))

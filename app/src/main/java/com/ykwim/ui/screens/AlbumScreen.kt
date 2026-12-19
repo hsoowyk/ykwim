@@ -93,10 +93,10 @@ fun AlbumScreen(album: Album, bottomPad: Dp, currentId: String?, onBack: () -> U
                             Box(Modifier.size(58.dp).clip(CircleShape).background(c.accent).press { PlayerConnection.play(songs) }, contentAlignment = Alignment.Center) {
                                 Icon(YkIcons.play, c.onAccent, size = 28.dp, contentDescription = "Play")
                             }
-                            Box(Modifier.height(58.dp).clip(CircleShape).background(c.surface).press { PlayerConnection.play(songs.shuffled()) }.padding(horizontal = 22.dp), contentAlignment = Alignment.Center) {
+                            Box(Modifier.height(58.dp).clip(CircleShape).background(androidx.compose.ui.graphics.Color.Black).press { PlayerConnection.play(songs.shuffled()) }.padding(horizontal = 22.dp), contentAlignment = Alignment.Center) {
                                 Txt("Shuffle", size = 15.sp, weight = FontWeight.ExtraBold)
                             }
-                            Box(Modifier.size(58.dp).clip(CircleShape).background(c.surface).press {
+                            Box(Modifier.size(58.dp).clip(CircleShape).background(androidx.compose.ui.graphics.Color.Black).press {
                                 com.ykwim.playback.Downloads.add(songs)
                                 android.widget.Toast.makeText(ctx, "Downloading ${songs.size} songs", android.widget.Toast.LENGTH_SHORT).show()
                             }, contentAlignment = Alignment.Center) { Icon(YkIcons.download, c.text, size = 24.dp, contentDescription = "Download all") }

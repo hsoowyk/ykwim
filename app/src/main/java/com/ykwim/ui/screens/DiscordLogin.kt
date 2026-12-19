@@ -48,7 +48,7 @@ fun DiscordLoginScreen(onDone: () -> Unit) {
     Column(Modifier.fillMaxSize().background(c.bg).windowInsetsPadding(WindowInsets.safeDrawing)) {
         Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.size(44.dp).press(onClick = onDone), contentAlignment = Alignment.Center) { Icon(YkIcons.close, c.text, contentDescription = "Cancel") }
-            Txt(if (progress in 1..99) "Connect Discord · loading…" else "Connect Discord", size = 18.sp, weight = FontWeight.Black)
+            Txt(if (progress in 1..99) "Connect Discord · loading…" else "Connect Discord", size = 18.sp, weight = FontWeight.Normal, family = com.ykwim.ui.theme.Cal)
         }
         Box(Modifier.fillMaxWidth().height(3.dp)) {
             if (progress in 1..99) Box(Modifier.fillMaxWidth(progress / 100f).height(3.dp).background(c.accent))

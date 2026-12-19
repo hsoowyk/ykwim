@@ -1,5 +1,7 @@
 package com.ykwim.ui.screens
 
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.width
 import android.content.Intent
 import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
@@ -82,8 +84,9 @@ fun LogsScreen(bottomPad: Dp, onBack: () -> Unit) {
     ) {
         item {
             Row(Modifier.padding(vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-                Box(Modifier.size(44.dp).press(onClick = onBack), contentAlignment = Alignment.Center) { Icon(YkIcons.back, c.text, contentDescription = "Back") }
-                Txt("Logs", size = 26.sp, weight = FontWeight.Black, modifier = Modifier.weight(1f))
+                com.ykwim.ui.components.CircleButton(YkIcons.back, "Back", onClick = onBack)
+                Spacer(Modifier.width(12.dp))
+                Txt("logs", size = 26.sp, weight = FontWeight.Bold, family = com.ykwim.ui.theme.Display, modifier = Modifier.weight(1f))
                 Pill("Share", false, icon = YkIcons.share) {
                     val text = buildString {
                         crashes.firstOrNull()?.let { append(it.readText().take(20_000)).append("\n\n──── log ────\n") }
@@ -95,8 +98,8 @@ fun LogsScreen(bottomPad: Dp, onBack: () -> Unit) {
             }
         }
         if (crashes.isNotEmpty()) item {
-            Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(c.accent.copy(alpha = 0.15f)).press(scaleTo = 0.98f) { crashOpen = !crashOpen }.padding(14.dp)) {
-                Txt("Last crash · ${crashes.first().name.removePrefix("crash-").removeSuffix(".txt")}", size = 14.sp, weight = FontWeight.Black, color = c.accent)
+            Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(c.accent.copy(alpha = 0.15f)).press(scaleTo = 0.98f) { crashOpen = !crashOpen }.padding(14.dp)) {
+                Txt("Last crash · ${crashes.first().name.removePrefix("crash-").removeSuffix(".txt")}", size = 14.sp, weight = FontWeight.Bold, color = c.accent)
                 val text = remember(crashes) { crashes.first().readText() }
                 BasicText(
                     if (crashOpen) text.take(8000) else text.lineSequence().drop(2).take(4).joinToString("\n"),
@@ -114,7 +117,7 @@ fun LogsScreen(bottomPad: Dp, onBack: () -> Unit) {
             }
         }
         item {
-            Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(c.surface).padding(horizontal = 14.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+            Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(androidx.compose.ui.graphics.Color.Black).padding(horizontal = 14.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
                 Icon(YkIcons.search, c.muted, size = 18.dp)
                 Box(Modifier.weight(1f).padding(start = 10.dp)) {
                     if (query.isEmpty()) Txt("Filter: play, stream, lyrics, net…", size = 14.sp, weight = FontWeight.Bold, color = c.muted)
@@ -129,7 +132,7 @@ fun LogsScreen(bottomPad: Dp, onBack: () -> Unit) {
             Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).background(if (e.level >= Log.Level.W) tint.copy(alpha = 0.08f) else c.bg).padding(horizontal = 8.dp, vertical = 5.dp)) {
                 BasicText(fmt.format(Date(e.time)), style = TextStyle(color = c.muted, fontSize = 11.sp, fontFamily = FontFamily.Monospace), modifier = Modifier.padding(end = 8.dp))
                 Column(Modifier.weight(1f)) {
-                    BasicText(e.tag, style = TextStyle(color = tint, fontSize = 11.sp, fontWeight = FontWeight.Black, fontFamily = Nunito))
+                    BasicText(e.tag, style = TextStyle(color = tint, fontSize = 11.sp, fontWeight = FontWeight.Bold, fontFamily = Nunito))
                     BasicText(e.msg.take(2000), style = TextStyle(color = if (e.level == Log.Level.D) c.textSoft else c.text, fontSize = 12.sp, fontFamily = FontFamily.Monospace))
                 }
             }

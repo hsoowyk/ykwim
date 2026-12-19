@@ -1,5 +1,6 @@
 package com.ykwim.ui.screens
 
+import androidx.compose.foundation.horizontalScroll
 import com.ykwim.ui.components.sheetSurface
 import android.content.Intent
 import android.widget.Toast
@@ -110,11 +111,11 @@ fun SongMenuSheet(onArtist: (Artist) -> Unit) {
 
             // Header: what it is and what the brain knows about it.
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Cover(song.thumb, Shapes.song, 56.dp)
+                Cover(song.thumb, RoundedCornerShape(10.dp), 54.dp)
                 Spacer(Modifier.width(12.dp))
                 Column(Modifier.weight(1f)) {
-                    Txt(song.title, size = 17.sp, weight = FontWeight.Black, maxLines = 2)
-                    Txt(song.artist, size = 13.sp, weight = FontWeight.SemiBold, color = c.textSoft)
+                    Txt(song.title, size = 19.sp, weight = FontWeight.Normal, family = com.ykwim.ui.theme.Cal, maxLines = 2)
+                    Txt(listOf(song.artist, song.album).filter { it.isNotBlank() }.joinToString(" · "), size = 14.sp, weight = FontWeight.Normal, family = com.ykwim.ui.theme.Cal, color = c.text.copy(alpha = 0.75f))
                     val st = brain.stats[song.id]
                     val facts = listOfNotNull(
                         st?.takeIf { it.plays > 0 }?.let { "played ${it.plays}×" },
@@ -122,7 +123,7 @@ fun SongMenuSheet(onArtist: (Artist) -> Unit) {
                         st?.takeIf { it.ms > 60_000 }?.let { "${it.ms / 60000} min total" },
                         if (st == null) "never played" else null,
                     )
-                    Txt(facts.joinToString(" · "), size = 12.sp, weight = FontWeight.Bold, color = c.muted)
+                    Txt(facts.joinToString(" · "), size = 12.sp, weight = FontWeight.Normal, color = c.muted)
                 }
             }
             Brain.why[song.id]?.let { WhyChip(it, Modifier.padding(top = 10.dp)) }
@@ -134,42 +135,64 @@ fun SongMenuSheet(onArtist: (Artist) -> Unit) {
                 return@Column
             }
 
-            FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp), maxItemsInEachRow = 3) {
-                val w = Modifier.weight(1f)
-                Action(YkIcons.playNext, "Play next", w) { PlayerConnection.playNext(song); done("Plays next") }
-                Action(YkIcons.queue, "Add to queue", w) { PlayerConnection.addToQueue(listOf(song)); done("Added to queue") }
-                if (ui.queue.size > 1 && !isCurrent) Action(YkIcons.playlist, "After album", w) { PlayerConnection.playAfterAlbum(listOf(song)); done("Plays after this album") }
-                Action(YkIcons.radio, "Start radio", w) { PlayerConnection.radio(song); done() }
-                Action(YkIcons.playlistAdd, "Playlist", w) { picking = true }
-                Action(if (fav) YkIcons.heartFilled else YkIcons.heart, if (fav) "Unfavorite" else "Favorite", w) {
-                    LocalStore.toggleFavorite(song)
-                    val on = LocalStore.isFavorite(song.id)
-                    com.ykwim.data.Repo.like(song, on)
-                    done(if (on) "Saved to favorites" else "Removed")
-                }
-                Action(YkIcons.download, "Download", w) { com.ykwim.playback.Downloads.add(listOf(song)); done("Downloading") }
-                Action(YkIcons.artist, "Go to artist", w) {
-                    scope.launch {
-                        val a = Repo.findArtist(song.artist)
-                        if (a != null) { SongMenu.close(); onArtist(a) } else toast("Couldn't find ${song.artist}")
-                    }
-                }
-                Action(YkIcons.share, "Share", w) {
-                    ctx.startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain")
-                        .putExtra(Intent.EXTRA_TEXT, "${song.title} — ${song.artist}\nhttps://music.youtube.com/watch?v=${song.id}"), null))
-                    done()
-                }
-                if (com.ykwim.playback.Together.isGuest) Action(YkIcons.people, "Suggest to room", w) { com.ykwim.playback.Together.suggest(song); done("Sent to the host") }
-                Action(YkIcons.youtube, "Copy link", w) {
-                    val cm = ctx.getSystemService(android.content.ClipboardManager::class.java)
-                    cm.setPrimaryClip(android.content.ClipData.newPlainText("link", "https://music.youtube.com/watch?v=${song.id}"))
-                    done("Link copied")
+            // Design v2: options in groups split by thin lines.
+            Divider()
+            OptRow(YkIcons.playNext, "Play next") { PlayerConnection.playNext(song); done("Plays next") }
+            OptRow(YkIcons.queue, "Add to queue") { PlayerConnection.addToQueue(listOf(song)); done("Added to queue") }
+            if (ui.queue.size > 1 && !isCurrent) OptRow(YkIcons.playlist, "Play after this album") { PlayerConnection.playAfterAlbum(listOf(song)); done("Plays after this album") }
+            OptRow(YkIcons.radio, "Start radio") { PlayerConnection.radio(song); done() }
+            Divider()
+            OptRow(YkIcons.artist, "Go to artist", song.artist) {
+                scope.launch {
+                    val a = Repo.findArtist(song.artist)
+                    if (a != null) { SongMenu.close(); onArtist(a) } else toast("Couldn't find ${song.artist}")
                 }
             }
+            OptRow(if (fav) YkIcons.heartFilled else YkIcons.heart, if (fav) "Remove from favorites" else "Add to favorites") {
+                LocalStore.toggleFavorite(song)
+                val on = LocalStore.isFavorite(song.id)
+                com.ykwim.data.Repo.like(song, on)
+                done(if (on) "Saved to favorites" else "Removed")
+            }
+            Divider()
+            val pb by com.ykwim.playback.PlaybackStore.data.collectAsState()
+            val snoozed = (pb.snoozed[song.id]?.until ?: 0) > System.currentTimeMillis()
+            val notTaste = song.id in pb.notTaste
+            OptRow(YkIcons.block, "Don't recommend", "Radio, mixes and autoplay skip it") {}
+            Row(Modifier.padding(start = 40.dp, bottom = 6.dp).horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                com.ykwim.ui.components.Chip(if (hidden) "Song hidden ✓" else "This song", on = hidden) {
+                    Brain.hide(song, !hidden); done(if (hidden) "Back in rotation" else "Won't show up in radio or mixes")
+                }
+                com.ykwim.ui.components.Chip(if (blocked) "Artist blocked ✓" else "This artist", on = blocked) {
+                    Brain.block(song.artist, !blocked); done(if (blocked) "Unblocked" else "No more ${song.artist} in radio")
+                }
+                com.ykwim.ui.components.Chip(if (snoozed) "Snoozed ${com.ykwim.playback.SongRules.snoozedDays(song.id)}d" else "30 days", on = snoozed, icon = YkIcons.moon) {
+                    if (snoozed) com.ykwim.playback.SongRules.unsnooze(song.id) else com.ykwim.playback.SongRules.snooze(song)
+                    done(if (snoozed) "Back in rotation" else "Taking a 30-day break")
+                }
+                com.ykwim.ui.components.Chip(if (notTaste) "Not my taste ✓" else "Not my taste", on = notTaste) {
+                    com.ykwim.playback.SongRules.setCounts(song, notTaste)
+                    done(if (notTaste) "Counts for your taste again" else "Won't shape your mixes")
+                }
+            }
+            Divider()
+            OptRow(YkIcons.playlistAdd, "Add to playlist") { picking = true }
+            OptRow(YkIcons.download, "Download") { com.ykwim.playback.Downloads.add(listOf(song)); done("Downloading") }
+            OptRow(YkIcons.share, "Share") {
+                ctx.startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain")
+                    .putExtra(Intent.EXTRA_TEXT, "${song.title} — ${song.artist}\nhttps://music.youtube.com/watch?v=${song.id}"), null))
+                done()
+            }
+            OptRow(YkIcons.link, "Copy link") {
+                val cm = ctx.getSystemService(android.content.ClipboardManager::class.java)
+                cm.setPrimaryClip(android.content.ClipData.newPlainText("link", "https://music.youtube.com/watch?v=${song.id}"))
+                done("Link copied")
+            }
+            if (com.ykwim.playback.Together.isGuest) OptRow(YkIcons.people, "Suggest to the room") { com.ykwim.playback.Together.suggest(song); done("Sent to the host") }
 
             if (isCurrent) {
                 Spacer(Modifier.height(16.dp))
-                Txt("JUST FOR THIS SONG", size = 11.sp, weight = FontWeight.Black, color = c.muted, letterSpacing = 1.5.sp)
+                Txt("JUST FOR THIS SONG", size = 11.sp, weight = FontWeight.Bold, color = c.text.copy(alpha = 0.55f), letterSpacing = 0.8.sp)
                 Spacer(Modifier.height(8.dp))
                 val mem = brain.memory[song.id]
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -194,31 +217,6 @@ fun SongMenuSheet(onArtist: (Artist) -> Unit) {
                 }
             }
 
-            Spacer(Modifier.height(16.dp))
-            Txt("LESS OF THIS", size = 11.sp, weight = FontWeight.Black, color = c.muted, letterSpacing = 1.5.sp)
-            Spacer(Modifier.height(8.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Pill(if (hidden) "Hidden — tap to undo" else "Hide this song", hidden, Modifier.weight(1f), icon = YkIcons.hide) {
-                    Brain.hide(song, !hidden); done(if (hidden) "Back in rotation" else "Won't show up in radio or mixes")
-                }
-                Pill(if (blocked) "Unblock artist" else "Block ${song.artist.take(18)}", blocked, Modifier.weight(1f), icon = YkIcons.block) {
-                    Brain.block(song.artist, !blocked); done(if (blocked) "Unblocked" else "No more ${song.artist} in radio")
-                }
-            }
-            Spacer(Modifier.height(8.dp))
-            val pb by com.ykwim.playback.PlaybackStore.data.collectAsState()
-            val snoozed = (pb.snoozed[song.id]?.until ?: 0) > System.currentTimeMillis()
-            val notTaste = song.id in pb.notTaste
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Pill(if (snoozed) "Snoozed ${com.ykwim.playback.SongRules.snoozedDays(song.id)}d — wake" else "Snooze 30 days", snoozed, Modifier.weight(1f), icon = YkIcons.moon) {
-                    if (snoozed) com.ykwim.playback.SongRules.unsnooze(song.id) else com.ykwim.playback.SongRules.snooze(song)
-                    done(if (snoozed) "Back in rotation" else "Taking a 30-day break")
-                }
-                Pill(if (notTaste) "Not counted ✓" else "Don't count for my taste", notTaste, Modifier.weight(1f)) {
-                    com.ykwim.playback.SongRules.setCounts(song, notTaste)
-                    done(if (notTaste) "Counts for your taste again" else "Won't shape your mixes")
-                }
-            }
             Spacer(Modifier.height(14.dp))
         }
     }
@@ -228,12 +226,12 @@ fun SongMenuSheet(onArtist: (Artist) -> Unit) {
 fun WhyChip(reason: String, modifier: Modifier = Modifier) {
     val c = Yk.colors
     Row(
-        modifier.clip(RoundedCornerShape(12.dp)).background(c.accent.copy(alpha = 0.14f)).padding(horizontal = 10.dp, vertical = 5.dp),
+        modifier.clip(RoundedCornerShape(50)).background(androidx.compose.ui.graphics.Color.White.copy(alpha = 0.1f)).padding(horizontal = 10.dp, vertical = 5.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Icon(YkIcons.sparkle, c.accent, size = 14.dp)
+        Icon(YkIcons.sparkle, androidx.compose.ui.graphics.Color(0xFFFFCBBD), size = 14.dp)
         Spacer(Modifier.width(6.dp))
-        Txt(reason, size = 12.sp, weight = FontWeight.ExtraBold, color = c.accent)
+        Txt(reason, size = 12.sp, weight = FontWeight.SemiBold, color = androidx.compose.ui.graphics.Color(0xFFFFCBBD))
     }
 }
 
@@ -241,25 +239,26 @@ fun WhyChip(reason: String, modifier: Modifier = Modifier) {
 private fun Action(icon: ImageVector, label: String, modifier: Modifier, onClick: () -> Unit) {
     val c = Yk.colors
     Column(
-        modifier.clip(RoundedCornerShape(20.dp)).background(c.surfaceHigh).press(onClick = onClick).padding(vertical = 14.dp, horizontal = 6.dp),
+        modifier.clip(RoundedCornerShape(14.dp)).background(androidx.compose.ui.graphics.Color.Black.copy(alpha = 0.4f)).press(onClick = onClick).padding(vertical = 14.dp, horizontal = 6.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Icon(icon, c.accent, size = 22.dp)
         Spacer(Modifier.height(6.dp))
-        Txt(label, size = 12.sp, weight = FontWeight.Black)
+        Txt(label, size = 12.sp, weight = FontWeight.Bold)
     }
 }
 
 @Composable
 fun Pill(text: String, on: Boolean, modifier: Modifier = Modifier, icon: ImageVector? = null, onClick: () -> Unit) {
     val c = Yk.colors
+    // Design v2 chip: brand when on, see-through black otherwise.
     Row(
-        modifier.clip(RoundedCornerShape(16.dp)).background(if (on) c.accent.copy(alpha = 0.2f) else c.surfaceHigh).press(onClick = onClick)
-            .padding(horizontal = 12.dp, vertical = 11.dp),
+        modifier.clip(RoundedCornerShape(50)).background(if (on) c.accent else androidx.compose.ui.graphics.Color.Black.copy(alpha = 0.4f)).press(onClick = onClick)
+            .padding(horizontal = 13.dp, vertical = 9.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        if (icon != null) { Icon(icon, if (on) c.accent else c.textSoft, size = 16.dp); Spacer(Modifier.width(6.dp)) }
-        Txt(text, size = 13.sp, weight = FontWeight.Black, color = if (on) c.accent else c.text)
+        if (icon != null) { Icon(icon, c.text, size = 15.dp); Spacer(Modifier.width(6.dp)) }
+        Txt(text, size = 13.sp, weight = FontWeight.Bold, color = if (on) c.onAccent else c.text.copy(alpha = 0.9f))
     }
 }
 
@@ -269,20 +268,20 @@ private fun PlaylistPicker(song: Song, onAdded: (String) -> Unit) {
     val lists = Brain.data.collectAsState().value.playlists
     var name by remember { mutableStateOf("") }
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(c.surfaceHigh).padding(start = 14.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(androidx.compose.ui.graphics.Color.Black.copy(alpha = 0.4f)).padding(start = 14.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.weight(1f).padding(vertical = 14.dp)) {
                 if (name.isEmpty()) Txt("New playlist name", size = 14.sp, weight = FontWeight.Bold, color = c.muted)
                 BasicTextField(name, { name = it.take(60) }, singleLine = true, cursorBrush = SolidColor(c.accent),
                     textStyle = TextStyle(color = c.text, fontSize = 14.sp, fontWeight = FontWeight.Bold, fontFamily = Nunito))
             }
             Box(Modifier.clip(RoundedCornerShape(14.dp)).background(c.accent).press { val p = Brain.createPlaylist(name, listOf(song)); onAdded(p.name) }.padding(horizontal = 14.dp, vertical = 10.dp)) {
-                Txt("Create", size = 13.sp, weight = FontWeight.Black, color = c.onAccent)
+                Txt("Create", size = 13.sp, weight = FontWeight.Bold, color = c.onAccent)
             }
         }
         lists.forEach { p ->
             val has = p.songs.any { it.id == song.id }
             Row(
-                Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(c.surfaceHigh)
+                Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(androidx.compose.ui.graphics.Color.Black.copy(alpha = 0.4f))
                     .press(enabled = !has) { Brain.addToPlaylist(p.id, listOf(song)); onAdded(p.name) }.padding(14.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {

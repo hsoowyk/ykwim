@@ -141,18 +141,18 @@ fun SongBanner(song: Song, onClick: () -> Unit, modifier: Modifier = Modifier, h
 fun Pill(text: String, modifier: Modifier = Modifier, onClick: () -> Unit) {
     val c = Yk.colors
     Box(
-        modifier.clip(RoundedCornerShape(22.dp)).background(c.surface).press(onClick = onClick).padding(horizontal = 16.dp, vertical = 10.dp)
-    ) { Txt(text, size = 14.sp, weight = FontWeight.ExtraBold, color = c.textSoft) }
+        modifier.clip(RoundedCornerShape(50)).background(Color.Black.copy(alpha = 0.4f)).press(onClick = onClick).padding(horizontal = 14.dp, vertical = 9.dp)
+    ) { Txt(text, size = 13.sp, weight = FontWeight.Bold, color = c.text.copy(alpha = 0.9f)) }
 }
 
 @Composable
 fun EmptyNote(title: String, body: String, modifier: Modifier = Modifier) {
     val c = Yk.colors
     Column(
-        modifier.fillMaxWidth().padding(horizontal = 20.dp).clip(RoundedCornerShape(24.dp)).background(c.surface).padding(20.dp)
+        modifier.fillMaxWidth().padding(horizontal = 20.dp).clip(RoundedCornerShape(12.dp)).background(c.card).padding(18.dp)
     ) {
-        Txt(title, size = 17.sp, weight = FontWeight.Black)
+        Txt(title.lowercase(), size = 20.sp, weight = FontWeight.Bold, family = com.ykwim.ui.theme.Display)
         Spacer(Modifier.height(4.dp))
-        Txt(body, size = 14.sp, weight = FontWeight.SemiBold, color = c.muted, maxLines = 4)
+        Txt(body, size = 13.sp, weight = FontWeight.Normal, color = c.text.copy(alpha = 0.72f), maxLines = 4)
     }
 }

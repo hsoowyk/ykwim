@@ -83,7 +83,7 @@ import kotlinx.coroutines.launch
  * and the orange deck with the waves and the controls.
  */
 @Composable
-fun CoverDiscPlayerScreen(ui: PlayerUi, motion: Motion, onClose: () -> Unit, onOpenMore: () -> Unit, onOpenLyrics: () -> Unit, onOpenQueue: () -> Unit) {
+fun CoverDiscPlayerScreen(ui: PlayerUi, motion: Motion, onClose: () -> Unit, onOpenMore: () -> Unit, onOpenLyrics: () -> Unit, onOpenQueue: () -> Unit, onOpenSound: () -> Unit = onOpenMore) {
     val c = Yk.colors
     val song = ui.current ?: return
     val tint by rememberCoverTint(song.thumb)
@@ -113,7 +113,7 @@ fun CoverDiscPlayerScreen(ui: PlayerUi, motion: Motion, onClose: () -> Unit, onO
                 Spacer(Modifier.weight(0.5f))
                 CoverDisc(song, tint.primary, motion, disc, Modifier.align(Alignment.CenterHorizontally), onOpenLyrics)
                 Spacer(Modifier.weight(0.6f))
-                Meta(song, onOpenLyrics, onOpenMore, Modifier.padding(horizontal = 24.dp))
+                Meta(song, onOpenLyrics, onOpenSound, Modifier.padding(horizontal = 24.dp))
                 Spacer(Modifier.weight(0.5f))
                 Deck(ui, motion, onOpenMore, onOpenQueue, Modifier.padding(horizontal = 22.dp))
                 Spacer(Modifier.height(16.dp))

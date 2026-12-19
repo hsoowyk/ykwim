@@ -94,6 +94,13 @@ object Prefs {
 
     fun init(context: Context) {
         sp = context.getSharedPreferences("ykwim_prefs", Context.MODE_PRIVATE)
+        // Design v2 once: drop old look choices so the new defaults show (dark red, cover player).
+        if (!sp.getBoolean("v2Migrated", false)) {
+            sp.edit().apply {
+                listOf("playerStyle", "palette", "accent", "theme", "materialYou", "pureBlack").forEach { remove(it) }
+                putBoolean("v2Migrated", true)
+            }.apply()
+        }
         synchronized(all) { all.toList() }.forEach { load(it) }
     }
 

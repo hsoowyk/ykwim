@@ -148,7 +148,7 @@ fun QueuesScreen(ctx: RouteCtx) {
         if (d.queues.isEmpty()) item { Txt("Nothing saved yet. When you start something new, the old queue lands here.", size = 13.sp, color = c.muted, maxLines = 3, modifier = Modifier.padding(start = 4.dp)) }
         items(d.queues, key = { it.id }) { q ->
             Row(
-                Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(c.surface).press { PlayerConnection.restoreQueue(q.id); Nav.player() }.padding(12.dp),
+                Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(androidx.compose.ui.graphics.Color.Black).press { PlayerConnection.restoreQueue(q.id); Nav.player() }.padding(12.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Cover(q.songs.getOrNull(q.index)?.thumb ?: q.songs.firstOrNull()?.thumb.orEmpty(), Shapes.song, 52.dp)
@@ -206,7 +206,7 @@ fun SnoozedScreen(ctx: RouteCtx) {
             }
         }
         if (d.notTaste.isNotEmpty()) {
-            item { Txt("NOT COUNTED FOR YOUR TASTE", size = 12.sp, weight = FontWeight.Black, color = c.muted, letterSpacing = 1.5.sp, modifier = Modifier.padding(start = 4.dp, top = 10.dp)) }
+            item { Txt("NOT COUNTED FOR YOUR TASTE", size = 12.sp, weight = FontWeight.Bold, color = c.muted, letterSpacing = 1.5.sp, modifier = Modifier.padding(start = 4.dp, top = 10.dp)) }
             items(d.notTaste.values.toList(), key = { "t" + it.id }) { s ->
                 SongBanner(s, {}, menu = false) { Pill("Count again", false) { SongRules.setCounts(s, true) } }
             }

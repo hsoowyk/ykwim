@@ -81,11 +81,11 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.lerp
 
 @Composable
-fun PlayerScreen(ui: PlayerUi, motion: Motion, onClose: () -> Unit, onOpenMore: () -> Unit, onOpenLyrics: () -> Unit, onOpenQueue: () -> Unit = onOpenMore) {
+fun PlayerScreen(ui: PlayerUi, motion: Motion, onClose: () -> Unit, onOpenMore: () -> Unit, onOpenLyrics: () -> Unit, onOpenQueue: () -> Unit = onOpenMore, onOpenSound: () -> Unit = onOpenMore) {
     // Player style: 0 = classic (the original), 1 = vinyl, 2 = cover disc (design v2, the default).
     when (PlayerStyle.pref.state.collectAsState().value) {
         1 -> return DiscPlayerScreen(ui, motion, onClose, onOpenMore, onOpenLyrics, onOpenQueue)
-        2 -> return CoverDiscPlayerScreen(ui, motion, onClose, onOpenMore, onOpenLyrics, onOpenQueue)
+        2 -> return CoverDiscPlayerScreen(ui, motion, onClose, onOpenMore, onOpenLyrics, onOpenQueue, onOpenSound)
     }
     val c = Yk.colors
     val song = ui.current ?: return
@@ -444,7 +444,7 @@ fun DiscPlayerScreen(ui: PlayerUi, motion: Motion, onClose: () -> Unit, onOpenMo
 }
 
 /** Where the queue came from, for the header. */
-private fun playingFrom(song: com.ykwim.data.Song): String {
+internal fun playingFrom(song: com.ykwim.data.Song): String {
     com.ykwim.playback.SongRules.albumOf(song.id)?.title?.let { return it }
     com.ykwim.data.Brain.why[song.id]?.let { return it }
     val src = com.ykwim.plugins.Tracks.parse(song.id)?.first?.let { com.ykwim.plugins.Plugins.find0(it)?.name }

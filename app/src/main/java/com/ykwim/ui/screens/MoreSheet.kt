@@ -1,5 +1,6 @@
 package com.ykwim.ui.screens
 
+import androidx.compose.ui.graphics.Color
 import com.ykwim.ui.components.sheetSurface
 import android.content.Intent
 import androidx.compose.foundation.background
@@ -85,66 +86,71 @@ fun MoreSheet(ui: PlayerUi, onClose: () -> Unit, onQueue: () -> Unit) {
                 contentAlignment = Alignment.Center,
             ) { Box(Modifier.width(40.dp).height(4.dp).clip(CircleShape).background(c.muted.copy(alpha = 0.5f))) }
 
+            // Design v2 "player actions": shuffle and repeat up top, timers in chips, then rows.
+            val left by com.ykwim.playback.RepeatN.left.collectAsState()
+            val shuffleMode by com.ykwim.playback.PlaybackPrefs.shuffleMode.state.collectAsState()
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                ModeCard(YkIcons.shuffle, "Shuffle", if (ui.shuffle) com.ykwim.playback.ShuffleModes.MODES.getOrElse(shuffleMode) { "On" } else "Off", ui.shuffle, Modifier.weight(1f)) {
+                    com.ykwim.playback.PlayerConnection.setShuffle(!ui.shuffle)
+                }
+                val rep = when {
+                    left > 0 -> "×$left more"
+                    ui.repeat == androidx.media3.common.Player.REPEAT_MODE_ALL -> "All"
+                    ui.repeat == androidx.media3.common.Player.REPEAT_MODE_ONE -> "This song"
+                    else -> "Off"
+                }
+                ModeCard(YkIcons.repeat, "Repeat", rep, ui.repeat != androidx.media3.common.Player.REPEAT_MODE_OFF || left > 0, Modifier.weight(1f)) {
+                    com.ykwim.playback.PlayerConnection.cycleRepeat()
+                }
+            }
+            if (ui.shuffle) {
+                Spacer(Modifier.height(8.dp))
+                ChipRow(com.ykwim.playback.ShuffleModes.MODES.mapIndexed { i, m -> m to (shuffleMode == i) }) { com.ykwim.playback.PlaybackPrefs.shuffleMode.set(it) }
+            }
+            Section(YkIcons.repeat, "Play this again") {
+                val times = listOf(1, 2, 3, 5, 10)
+                ChipRow(times.map { "${it}×" to (left == it) } + listOf("∞" to (ui.repeat == androidx.media3.common.Player.REPEAT_MODE_ONE && left == 0))) { i ->
+                    if (i < times.size) com.ykwim.playback.PlayerConnection.repeatTimes(times[i])
+                    else while (com.ykwim.playback.PlayerConnection.ui.value.repeat != androidx.media3.common.Player.REPEAT_MODE_ONE) com.ykwim.playback.PlayerConnection.cycleRepeat()
+                }
+            }
+            Section(YkIcons.moon, "Sleep timer") { SleepRow() }
+            Divider()
+            var alarmOpen by remember { mutableStateOf(false) }
+            var loopOpen by remember { mutableStateOf(false) }
+            val at by Prefs.alarmAt.state.collectAsState()
+            OptRow(YkIcons.clock, "Alarm", if (at >= 0) "Wake up to music · %02d:%02d".format(at / 60, at % 60) else "Wake up to music") { alarmOpen = !alarmOpen }
+            if (alarmOpen) Box(Modifier.padding(start = 36.dp, bottom = 8.dp)) { Column { AlarmRow() } }
+            val a by com.ykwim.playback.AbLoop.a.collectAsState()
+            OptRow(YkIcons.repeat, "Loop a part", if (a >= 0) "On · from ${(a / 1000).formatTime()}" else "Pick where it starts and ends") { loopOpen = !loopOpen }
+            if (loopOpen) Box(Modifier.padding(start = 36.dp, bottom = 8.dp)) { Column { LoopRow() } }
+            OptRow(YkIcons.cast, "Output", "Play on another speaker or headphones") { openOutputSwitcher(ctx) }
+            val priv by Prefs.privateSession.state.collectAsState()
+            OptRow(YkIcons.hide, "Private session", "Don't learn from what I play now", trailing = { com.ykwim.ui.components.Toggle(priv) { Prefs.privateSession.set(it) } }) { Prefs.privateSession.set(!priv) }
+            Divider()
             val dlDone by com.ykwim.playback.Downloads.done.collectAsState()
             val dlProg by com.ykwim.playback.Downloads.progress.collectAsState()
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                BigAction(YkIcons.queue, "Queue", Modifier.weight(1f)) { onQueue() }
-                val id = ui.current?.id
-                val label = when {
-                    id == null -> "Download"
-                    dlDone.any { it.id == id } -> "Offline ✓"
-                    id in dlProg -> "${((dlProg[id] ?: 0f) * 100).toInt()}%"
-                    else -> "Download"
-                }
-                BigAction(YkIcons.download, label, Modifier.weight(1f)) { ui.current?.let { com.ykwim.playback.Downloads.add(listOf(it)) } }
-                BigAction(YkIcons.share, "Share", Modifier.weight(1f)) {
-                    ui.current?.let { s ->
-                        ctx.startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain")
-                            .putExtra(Intent.EXTRA_TEXT, "${s.title} — ${s.artist}\nhttps://music.youtube.com/watch?v=${s.id}"), null))
-                    }
+            OptRow(YkIcons.queue, "Queue", "${ui.queue.size} songs") { onQueue() }
+            val id = ui.current?.id
+            OptRow(YkIcons.download, "Download", when {
+                id == null -> "Keep it offline"
+                dlDone.any { it.id == id } -> "Saved offline ✓"
+                id in dlProg -> "Downloading… ${((dlProg[id] ?: 0f) * 100).toInt()}%"
+                else -> "Keep it offline"
+            }) { ui.current?.let { com.ykwim.playback.Downloads.add(listOf(it)) } }
+            OptRow(YkIcons.share, "Share", "Send a link") {
+                ui.current?.let { s ->
+                    ctx.startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain")
+                        .putExtra(Intent.EXTRA_TEXT, "${s.title} — ${s.artist}\nhttps://music.youtube.com/watch?v=${s.id}"), null))
                 }
             }
-            Section(YkIcons.shuffle, "Play mode") { PlayModeRow(ui) }
-            Section(YkIcons.sparkle, "Mood") { MoodDial() }
-            ui.current?.let { cur ->
-                Box(Modifier.padding(top = 14.dp).fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(c.surfaceHigh).press { onClose(); SongMenu.open(cur) }.padding(14.dp)) {
-                    Txt("More for this song: playlist, radio, artist, remember speed, hide…", size = 13.sp, weight = FontWeight.ExtraBold, color = c.textSoft, maxLines = 2)
-                }
+            val ctx2 = LocalContext.current
+            OptRow(YkIcons.pin, "Bookmark this moment", "Bookmarks and saved queues are in Library") {
+                ui.current?.let { com.ykwim.playback.SongRules.bookmark(it, com.ykwim.playback.PlayerConnection.positionMs)
+                    android.widget.Toast.makeText(ctx2, "Saved at ${(com.ykwim.playback.PlayerConnection.positionMs / 1000).formatTime()}", android.widget.Toast.LENGTH_SHORT).show() }
             }
-            Section(YkIcons.wave, "Sound mode") {
-                val mode by Prefs.soundMode.state.collectAsState()
-                ChipRow(com.ykwim.playback.Effects.MODES.mapIndexed { i, m -> m to (mode == i) }) { Prefs.soundMode.set(it) }
-                Spacer(Modifier.height(8.dp))
-                val amb by Prefs.ambient.state.collectAsState()
-                ChipRow(listOf("Ambient:" to false) + com.ykwim.playback.Effects.AMBIENT.drop(1).mapIndexed { i, m -> m to (amb == i + 1) }) { i ->
-                    if (i > 0) Prefs.ambient.set(if (amb == i) 0 else i)
-                }
-                if (amb > 0) com.ykwim.ui.components.SliderRow("Ambient volume", Prefs.ambientVol.state.collectAsState().value, 0.05f..1f, 0.05f, { "${(it * 100).toInt()}%" }) { Prefs.ambientVol.set(it) }
-            }
-            Section(YkIcons.pin, "Moments & queues") {
-                val ctx2 = LocalContext.current
-                ChipRow(listOf("Bookmark this moment" to false, "Bookmarks" to false, "Saved queues" to false)) { i ->
-                    when (i) {
-                        0 -> ui.current?.let { com.ykwim.playback.SongRules.bookmark(it, com.ykwim.playback.PlayerConnection.positionMs)
-                            android.widget.Toast.makeText(ctx2, "Saved at ${(com.ykwim.playback.PlayerConnection.positionMs / 1000).formatTime()}", android.widget.Toast.LENGTH_SHORT).show() }
-                        1 -> { onClose(); com.ykwim.ui.Nav.open("bookmarks") }
-                        else -> { onClose(); com.ykwim.ui.Nav.open("queues") }
-                    }
-                }
-            }
-            Section(YkIcons.repeat, "Loop a part") { LoopRow() }
-            Section(YkIcons.moon, "Sleep timer") { SleepRow() }
-            Section(YkIcons.clock, "Alarm") { AlarmRow() }
-            Section(YkIcons.speed, "Speed") {
-                val sp by Prefs.speed.state.collectAsState()
-                ChipRow(listOf(0.75f, 0.9f, 1f, 1.1f, 1.25f, 1.5f).map { v -> "%.2fx".format(v).replace(".00", "") to (sp == v) }) { i ->
-                    Prefs.speed.set(listOf(0.75f, 0.9f, 1f, 1.1f, 1.25f, 1.5f)[i])
-                }
-                Spacer(Modifier.height(8.dp))
-                val follows by Prefs.pitchFollows.state.collectAsState()
-                ChipRow(listOf("Pitch follows speed (record player)" to follows)) { Prefs.pitchFollows.set(!follows) }
-            }
-            Section(YkIcons.people, "Listen together") { TogetherPanel() }
+            OptRow(YkIcons.people, "Listen together", "Start or join a room") { onClose(); com.ykwim.ui.Nav.open("together") }
+            ui.current?.let { cur -> OptRow(YkIcons.more, "More for this song", "Playlist, radio, artist, remember speed, hide…") { onClose(); SongMenu.open(cur) } }
             Spacer(Modifier.height(12.dp))
         }
     }
@@ -180,11 +186,11 @@ fun MoodDial() {
     val c = Yk.colors
     val mood by Prefs.mood.state.collectAsState()
     Row(verticalAlignment = Alignment.CenterVertically) {
-        Txt("Comfort", size = 12.sp, weight = FontWeight.Black, color = c.muted)
+        Txt("Comfort", size = 12.sp, weight = FontWeight.Bold, color = c.text.copy(alpha = 0.8f))
         Box(Modifier.weight(1f).padding(horizontal = 10.dp)) {
             com.ykwim.ui.components.SliderRow("", mood, 0f..1f, 0.05f, { com.ykwim.data.Brain.moodLabel(it) }) { Prefs.mood.set(it) }
         }
-        Txt("Adventure", size = 12.sp, weight = FontWeight.Black, color = c.muted)
+        Txt("Adventure", size = 12.sp, weight = FontWeight.Bold, color = c.text.copy(alpha = 0.8f))
     }
     Txt(
         when {
@@ -197,28 +203,43 @@ fun MoodDial() {
 }
 
 @Composable
-private fun BigAction(icon: ImageVector, label: String, modifier: Modifier, onClick: () -> Unit) {
+private fun ModeCard(icon: ImageVector, title: String, sub: String, on: Boolean, modifier: Modifier, onClick: () -> Unit) {
     val c = Yk.colors
-    Column(
-        modifier.clip(RoundedCornerShape(22.dp)).background(c.surfaceHigh).press(onClick = onClick).padding(16.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-    ) {
-        Icon(icon, c.accent, size = 26.dp)
-        Spacer(Modifier.height(6.dp))
-        Txt(label, size = 14.sp, weight = FontWeight.Black)
+    val bg by androidx.compose.animation.animateColorAsState(if (on) c.accent else Color.Black, label = "mode")
+    Row(modifier.clip(RoundedCornerShape(10.dp)).background(bg).press(scaleTo = 0.96f, onClick = onClick).padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
+        Icon(icon, c.text, size = 22.dp)
+        Spacer(Modifier.width(10.dp))
+        Column {
+            Txt(title, size = 15.sp, weight = FontWeight.Bold)
+            Txt(sub, size = 12.sp, weight = FontWeight.Normal, color = c.text.copy(alpha = 0.8f))
+        }
+    }
+}
+
+/** A row in a sheet: icon, title, a short line under it, something on the right. */
+@Composable
+internal fun OptRow(icon: ImageVector, title: String, sub: String? = null, trailing: (@Composable () -> Unit)? = null, onClick: () -> Unit) {
+    val c = Yk.colors
+    Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).press(scaleTo = 0.98f, onClick = onClick).padding(horizontal = 4.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+        Icon(icon, c.text, size = 22.dp)
+        Spacer(Modifier.width(14.dp))
+        Column(Modifier.weight(1f)) {
+            Txt(title, size = 15.sp, weight = FontWeight.SemiBold)
+            if (sub != null) Txt(sub, size = 12.sp, weight = FontWeight.Normal, color = c.text.copy(alpha = 0.6f), maxLines = 2)
+        }
+        trailing?.invoke()
     }
 }
 
 @Composable
+internal fun Divider() { Box(Modifier.padding(vertical = 6.dp).fillMaxWidth().height(1.dp).background(Color(0xFF262626))) }
+
+@Composable
 private fun Section(icon: ImageVector, title: String, content: @Composable () -> Unit) {
     val c = Yk.colors
-    Column(Modifier.padding(top = 18.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Icon(icon, c.accent, size = 20.dp)
-            Spacer(Modifier.width(8.dp))
-            Txt(title, size = 16.sp, weight = FontWeight.Black)
-        }
-        Spacer(Modifier.height(10.dp))
+    Column(Modifier.padding(top = 14.dp)) {
+        Txt(title.uppercase(), size = 11.sp, weight = FontWeight.Bold, color = c.text.copy(alpha = 0.55f), letterSpacing = 0.8.sp)
+        Spacer(Modifier.height(8.dp))
         content()
     }
 }
@@ -226,13 +247,8 @@ private fun Section(icon: ImageVector, title: String, content: @Composable () ->
 @Composable
 internal fun ChipRow(items: List<Pair<String, Boolean>>, onPick: (Int) -> Unit) {
     val c = Yk.colors
-    Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        items.forEachIndexed { i, (label, on) ->
-            Box(
-                Modifier.clip(RoundedCornerShape(16.dp)).background(if (on) c.accent else c.surfaceHigh).press { onPick(i) }
-                    .padding(horizontal = 14.dp, vertical = 9.dp)
-            ) { Txt(label, size = 13.sp, weight = FontWeight.Black, color = if (on) c.onAccent else c.text) }
-        }
+    Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        items.forEachIndexed { i, (label, on) -> com.ykwim.ui.components.Chip(label, on = on) { onPick(i) } }
     }
 }
 
@@ -401,5 +417,62 @@ fun TogetherScreen(ctx: com.ykwim.ui.RouteCtx) {
         Header("together", ctx.back)
         Txt("Listen with friends in real time. Works with Metrolist, SimpMusic and meofishes rooms.", size = 13.sp, weight = FontWeight.Normal, color = Yk.colors.textSoft, maxLines = 3)
         TogetherPanel()
+    }
+}
+
+
+/** The Sound panel (tune icon next to the title): the basics; the full set lives in Settings → Sound. */
+@Composable
+fun SoundSheet(onClose: () -> Unit) {
+    val c = Yk.colors
+    var drag by remember { mutableFloatStateOf(0f) }
+    Box(Modifier.fillMaxSize().background(com.ykwim.ui.components.Scrim).press(scaleTo = 1f, onClick = onClose)) {
+        Column(
+            Modifier.align(Alignment.BottomCenter).fillMaxWidth()
+                .graphicsLayer { translationY = drag }
+                .sheetSurface()
+                .press(scaleTo = 1f) {}
+                .windowInsetsPadding(WindowInsets.navigationBars)
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = 14.dp, vertical = 10.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            Row(
+                Modifier.fillMaxWidth().pointerInput(Unit) {
+                    detectVerticalDragGestures(onDragEnd = { if (drag > 120) onClose(); drag = 0f }) { _, d -> drag = (drag + d).coerceAtLeast(0f) }
+                },
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Box(Modifier.size(40.dp).press(onClick = onClose), contentAlignment = Alignment.Center) { Icon(YkIcons.down, c.text, size = 24.dp, contentDescription = "Close") }
+                Spacer(Modifier.weight(1f))
+                Txt("Sound", size = 30.sp, weight = FontWeight.Normal, family = com.ykwim.ui.theme.Expanded)
+            }
+            com.ykwim.ui.components.CardRow("Configuration", "This menu only has the basics. Everything is in Settings → Sound.", onClick = {
+                onClose(); SettingsNav.cat = SettingsCat.Sound.ordinal; com.ykwim.ui.Nav.open(com.ykwim.ui.Page.Settings)
+            }, right = { Icon(YkIcons.next, c.text, size = 20.dp) })
+            val mono by Prefs.mono.state.collectAsState()
+            com.ykwim.ui.components.CardRow("Mono", "Makes your sound \u201Csideless\u201D.", onClick = { Prefs.mono.set(!mono) }, right = { com.ykwim.ui.components.Toggle(mono) { Prefs.mono.set(it) } })
+            val sp by Prefs.speed.state.collectAsState()
+            val pitch by Prefs.pitch.state.collectAsState()
+            val mode by Prefs.soundMode.state.collectAsState()
+            val amb by Prefs.ambient.state.collectAsState()
+            com.ykwim.ui.components.CardRow("Modifiers", "Changes how you hear this song.", below = {
+                Column {
+                    com.ykwim.ui.components.SliderRow("Speed", sp, 0.5f..2f, 0.05f, { "%.2f×".format(it) }) { Prefs.speed.set(it) }
+                    val st = (12 * kotlin.math.ln(pitch.toDouble()) / kotlin.math.ln(2.0)).toFloat()
+                    com.ykwim.ui.components.SliderRow("Tone", st, -6f..6f, 1f, { v -> if (v == 0f) "0" else "%+d".format(v.toInt()) }) { Prefs.pitch.set(Math.pow(2.0, it / 12.0).toFloat()) }
+                    Spacer(Modifier.height(6.dp))
+                    val presets = com.ykwim.playback.Effects.MODES.drop(1)
+                    ChipRow(presets.mapIndexed { i, m -> m to (mode == i + 1) } + listOf("Rain" to (amb == 1))) { i ->
+                        if (i < presets.size) Prefs.soundMode.set(if (mode == i + 1) 0 else i + 1) else Prefs.ambient.set(if (amb == 1) 0 else 1)
+                    }
+                }
+            })
+            val norm by Prefs.normalize.state.collectAsState()
+            com.ykwim.ui.components.CardRow("Same volume for every song", "Evens out loud and quiet tracks.", onClick = { Prefs.normalize.set(!norm) }, right = { com.ykwim.ui.components.Toggle(norm) { Prefs.normalize.set(it) } })
+            com.ykwim.ui.components.SectionTitle("Recommendation", Modifier.padding(top = 8.dp))
+            Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).background(Color.Black).padding(12.dp)) { MoodDial() }
+            Spacer(Modifier.height(10.dp))
+        }
     }
 }

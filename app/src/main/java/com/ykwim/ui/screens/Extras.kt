@@ -79,7 +79,7 @@ internal fun Header(title: String, onBack: () -> Unit, trailing: @Composable () 
 @Composable
 private fun RoundAction(icon: androidx.compose.ui.graphics.vector.ImageVector, label: String, accent: Boolean = false, onClick: () -> Unit) {
     val c = Yk.colors
-    Box(Modifier.padding(start = 6.dp).size(46.dp).clip(RoundedCornerShape(23.dp)).background(if (accent) c.accent else c.surface).press(onClick = onClick), contentAlignment = Alignment.Center) {
+    Box(Modifier.padding(start = 6.dp).size(46.dp).clip(RoundedCornerShape(23.dp)).background(if (accent) c.accent else androidx.compose.ui.graphics.Color.Black).press(onClick = onClick), contentAlignment = Alignment.Center) {
         Icon(icon, if (accent) c.onAccent else c.text, size = 22.dp, contentDescription = label)
     }
 }
@@ -130,20 +130,20 @@ fun LocalPlaylistScreen(id: String, bottomPad: Dp, currentId: String?, onBack: (
         }
         if (renaming) item {
             var name by remember { mutableStateOf(p.name) }
-            Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(c.surface).padding(start = 14.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+            Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(androidx.compose.ui.graphics.Color.Black).padding(start = 14.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                 Box(Modifier.weight(1f).padding(vertical = 14.dp)) {
                     BasicTextField(name, { name = it.take(60) }, singleLine = true, cursorBrush = SolidColor(c.accent),
                         textStyle = TextStyle(color = c.text, fontSize = 15.sp, fontWeight = FontWeight.Bold, fontFamily = Nunito))
                 }
                 Box(Modifier.clip(RoundedCornerShape(14.dp)).background(c.accent).press { Brain.renamePlaylist(id, name.ifBlank { p.name }); renaming = false }.padding(horizontal = 14.dp, vertical = 10.dp)) {
-                    Txt("Save", size = 13.sp, weight = FontWeight.Black, color = c.onAccent)
+                    Txt("Save", size = 13.sp, weight = FontWeight.Bold, color = c.onAccent)
                 }
             }
         }
         if (tools) item {
             // meofishes playlist tools.
             var merging by remember { mutableStateOf(false) }
-            Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(c.surface).padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(androidx.compose.ui.graphics.Color.Black).padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Pill("Remove repeats", false) { val n = Brain.dedupePlaylist(id); toast(ctx, if (n == 0) "No repeats" else "Removed $n repeated") }
                     Pill("Merge with…", merging) { merging = !merging }
@@ -160,7 +160,7 @@ fun LocalPlaylistScreen(id: String, bottomPad: Dp, currentId: String?, onBack: (
                     Pill("Reverse", false) { Brain.reorderPlaylist(id, p.songs.reversed()) }
                 }
                 if (merging) data.playlists.filter { it.id != id }.forEach { other ->
-                    Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(c.surfaceHigh).press {
+                    Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(androidx.compose.ui.graphics.Color.Black.copy(alpha = 0.4f)).press {
                         val m = Brain.mergePlaylists("${p.name} + ${other.name}", listOf(id, other.id)); toast(ctx, "Made \"${m.name}\" · ${m.songs.size} songs"); merging = false
                     }.padding(12.dp)) { Txt("${other.name} · ${other.songs.size}", size = 14.sp, weight = FontWeight.ExtraBold) }
                 }
@@ -199,13 +199,13 @@ fun StatsScreen(bottomPad: Dp, onBack: () -> Unit) {
         item { com.ykwim.ui.components.Segmented(listOf("Today", "Week", "Month", "All"), range) { range = it } }
         item { ReceiptCard(r) }
         if (top.isNotEmpty()) {
-            item { Txt("ALL-TIME TOP", size = 12.sp, weight = FontWeight.Black, color = c.muted, letterSpacing = 1.5.sp, modifier = Modifier.padding(start = 4.dp, top = 8.dp)) }
+            item { Txt("ALL-TIME TOP", size = 12.sp, weight = FontWeight.Bold, color = c.muted, letterSpacing = 1.5.sp, modifier = Modifier.padding(start = 4.dp, top = 8.dp)) }
             itemsIndexed(top, key = { _, s -> "t" + s.id }) { i, s ->
-                SongBanner(s, { PlayerConnection.play(top, i) }) { Txt("${data.stats[s.id]?.plays ?: 0}×", size = 13.sp, weight = FontWeight.Black, color = c.accent) }
+                SongBanner(s, { PlayerConnection.play(top, i) }) { Txt("${data.stats[s.id]?.plays ?: 0}×", size = 13.sp, weight = FontWeight.Bold, color = c.accent) }
             }
         }
         if (forgotten.isNotEmpty()) {
-            item { Txt("YOU USED TO LOVE THESE", size = 12.sp, weight = FontWeight.Black, color = c.muted, letterSpacing = 1.5.sp, modifier = Modifier.padding(start = 4.dp, top = 8.dp)) }
+            item { Txt("YOU USED TO LOVE THESE", size = 12.sp, weight = FontWeight.Bold, color = c.muted, letterSpacing = 1.5.sp, modifier = Modifier.padding(start = 4.dp, top = 8.dp)) }
             itemsIndexed(forgotten, key = { _, s -> "f" + s.id }) { i, s -> SongBanner(s, { PlayerConnection.play(forgotten, i) }) }
         }
         if (data.log.isEmpty()) item { EmptyNote("Nothing yet", "Play some music — ykwim keeps the stats on your phone only.") }
@@ -217,25 +217,25 @@ private fun ReceiptCard(r: Receipt) {
     val c = Yk.colors
     Column(
         Modifier.fillMaxWidth().clip(RoundedCornerShape(28.dp))
-            .background(Brush.linearGradient(listOf(c.accent.copy(alpha = 0.45f), c.surface, c.accent2.copy(alpha = 0.3f))))
+            .background(Brush.linearGradient(listOf(c.accent.copy(alpha = 0.45f), androidx.compose.ui.graphics.Color.Black, c.accent2.copy(alpha = 0.3f))))
             .padding(20.dp),
     ) {
-        Txt(r.label.uppercase() + " · " + r.mood.uppercase(), size = 12.sp, weight = FontWeight.Black, color = c.textSoft, letterSpacing = 1.5.sp)
+        Txt(r.label.uppercase() + " · " + r.mood.uppercase(), size = 12.sp, weight = FontWeight.Bold, color = c.textSoft, letterSpacing = 1.5.sp)
         Row(verticalAlignment = Alignment.Bottom) {
-            Txt("${r.minutes}", size = 54.sp, weight = FontWeight.Black, color = c.accent)
-            Txt(" min", size = 18.sp, weight = FontWeight.Black, modifier = Modifier.padding(bottom = 10.dp))
+            Txt("${r.minutes}", size = 54.sp, weight = FontWeight.Bold, family = com.ykwim.ui.theme.Display, color = c.accent)
+            Txt(" min", size = 18.sp, weight = FontWeight.Normal, family = com.ykwim.ui.theme.Cal, modifier = Modifier.padding(bottom = 10.dp))
         }
         Txt("${r.plays} plays · ${r.skips} skips · ${r.newSongs} new to you", size = 13.sp, weight = FontWeight.Bold, color = c.textSoft)
         if (r.topSongs.isNotEmpty()) {
             Spacer(Modifier.height(14.dp))
             r.topSongs.forEachIndexed { i, (s, n) ->
                 Row(Modifier.padding(vertical = 3.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Txt("${i + 1}", size = 16.sp, weight = FontWeight.Black, color = c.accent, modifier = Modifier.width(24.dp))
+                    Txt("${i + 1}", size = 16.sp, weight = FontWeight.Normal, family = com.ykwim.ui.theme.Cal, color = c.accent, modifier = Modifier.width(24.dp))
                     Column(Modifier.weight(1f)) {
                         Txt(s.title, size = 14.sp, weight = FontWeight.ExtraBold)
                         Txt(s.artist, size = 12.sp, weight = FontWeight.SemiBold, color = c.muted)
                     }
-                    Txt("$n×", size = 13.sp, weight = FontWeight.Black, color = c.textSoft)
+                    Txt("$n×", size = 13.sp, weight = FontWeight.Bold, color = c.textSoft)
                 }
             }
         }
@@ -290,15 +290,15 @@ fun BlockedScreen(bottomPad: Dp, onBack: () -> Unit) {
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         item { Header("Hidden & blocked", onBack) }
-        item { Txt("BLOCKED ARTISTS", size = 12.sp, weight = FontWeight.Black, color = c.muted, letterSpacing = 1.5.sp, modifier = Modifier.padding(start = 4.dp)) }
+        item { Txt("BLOCKED ARTISTS", size = 12.sp, weight = FontWeight.Bold, color = c.muted, letterSpacing = 1.5.sp, modifier = Modifier.padding(start = 4.dp)) }
         if (data.blocked.isEmpty()) item { Txt("None. Block one from any song's ⋮ menu.", size = 13.sp, color = c.muted, modifier = Modifier.padding(start = 4.dp)) }
         items(data.blocked.toList()) { a ->
-            Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(c.surface).padding(start = 16.dp, end = 6.dp, top = 6.dp, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+            Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(androidx.compose.ui.graphics.Color.Black).padding(start = 16.dp, end = 6.dp, top = 6.dp, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
                 Txt(a.replaceFirstChar { it.uppercase() }, size = 15.sp, weight = FontWeight.ExtraBold, modifier = Modifier.weight(1f))
                 Pill("Unblock", false) { Brain.block(a, false) }
             }
         }
-        item { Txt("HIDDEN SONGS", size = 12.sp, weight = FontWeight.Black, color = c.muted, letterSpacing = 1.5.sp, modifier = Modifier.padding(start = 4.dp, top = 10.dp)) }
+        item { Txt("HIDDEN SONGS", size = 12.sp, weight = FontWeight.Bold, color = c.muted, letterSpacing = 1.5.sp, modifier = Modifier.padding(start = 4.dp, top = 10.dp)) }
         if (hidden.isEmpty()) item { Txt("None. Hidden songs never show up in radio, shuffle or mixes.", size = 13.sp, color = c.muted, maxLines = 2, modifier = Modifier.padding(start = 4.dp)) }
         items(hidden, key = { it.id }) { s ->
             SongBanner(s, {}, menu = false) { Pill("Unhide", false) { Brain.hide(s, false) } }

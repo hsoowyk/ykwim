@@ -55,6 +55,10 @@ import com.ykwim.ui.components.EmptyNote
 import com.ykwim.ui.components.Icon
 import com.ykwim.ui.components.SectionTitle
 import com.ykwim.ui.components.SongBanner
+import com.ykwim.ui.components.SongRow
+import com.ykwim.ui.components.BigSongCard
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.ui.graphics.Color
 import com.ykwim.ui.components.Txt
 import com.ykwim.ui.components.YkIcons
 import com.ykwim.ui.components.press
@@ -197,7 +201,7 @@ fun SearchScreen(bottomPad: Dp, currentId: String?, onOpenAlbum: (Album) -> Unit
                         item {
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 SectionTitle("Recent", Modifier.weight(1f))
-                                Box(Modifier.padding(end = 16.dp).press { com.ykwim.data.Brain.clearSearches() }) { Txt("Clear", size = 13.sp, weight = FontWeight.Black, color = c.muted) }
+                                Box(Modifier.padding(end = 16.dp).press { com.ykwim.data.Brain.clearSearches() }) { Txt("Clear", size = 13.sp, weight = FontWeight.Bold, color = c.muted) }
                             }
                         }
                         items(history) { q -> TextRow(q, YkIcons.note) { submit(q) } }
@@ -208,9 +212,7 @@ fun SearchScreen(bottomPad: Dp, currentId: String?, onOpenAlbum: (Album) -> Unit
                 r != null && r.isEmpty -> item { EmptyNote("Nothing found", "Try different words?") }
                 r != null -> {
                     item {
-                        androidx.compose.foundation.lazy.LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            itemsIndexed(FILTERS) { i, (label, _) -> Pill(label, s.filter == i) { s.filter = i } }
-                        }
+                        UnderTabs(FILTERS.map { it.first }, s.filter) { s.filter = it }
                     }
                     if (s.filter == 0) {
                         results(r, currentId, onOpenAlbum, onOpenArtist)
@@ -219,7 +221,7 @@ fun SearchScreen(bottomPad: Dp, currentId: String?, onOpenAlbum: (Album) -> Unit
                             if (sec.songs.isNotEmpty()) {
                                 item { SectionTitle(sec.title) }
                                 itemsIndexed(sec.songs.take(8), key = { i, x -> "p${sec.pluginId}$i" + x.id }) { i, x ->
-                                    SongBanner(x, { PlayerConnection.play(sec.songs, i) }, Modifier.padding(horizontal = 16.dp), highlight = x.id == currentId)
+                                    SongRow(x, { PlayerConnection.play(sec.songs, i) }, highlight = x.id == currentId)
                                 }
                             }
                             albumRow(if (sec.songs.isEmpty()) sec.title else "${sec.title} · albums", sec.albums, Shapes.playlist, onOpenAlbum)
@@ -232,9 +234,9 @@ fun SearchScreen(bottomPad: Dp, currentId: String?, onOpenAlbum: (Album) -> Unit
                             l == null -> item { Txt("Reading lyrics…", size = 15.sp, color = c.muted, modifier = Modifier.padding(20.dp)) }
                             l.isEmpty() -> item { EmptyNote("No song has that line", "Try a few more words, as you remember them.") }
                             else -> itemsIndexed(l, key = { i, x -> "ly$i" + x.second.id }) { i, (hit, song) ->
-                                Column(Modifier.padding(horizontal = 16.dp)) {
-                                    SongBanner(song, { PlayerConnection.play(l.map { it.second }, i) }, highlight = song.id == currentId)
-                                    if (hit.snippet.isNotBlank()) Txt("“" + hit.snippet.replace('\n', ' ').take(120) + "”", size = 12.sp, weight = FontWeight.Bold, color = c.textSoft, maxLines = 2, modifier = Modifier.padding(start = 12.dp, top = 4.dp))
+                                Column {
+                                    SongRow(song, { PlayerConnection.play(l.map { it.second }, i) }, highlight = song.id == currentId)
+                                    if (hit.snippet.isNotBlank()) Txt("“" + hit.snippet.replace('\n', ' ').take(120) + "”", size = 13.sp, weight = FontWeight.Normal, family = com.ykwim.ui.theme.Cal, color = Color(0xFFFFCBBD), maxLines = 2, modifier = Modifier.padding(start = 76.dp, end = 20.dp, bottom = 6.dp))
                                 }
                             }
                         }
@@ -245,17 +247,18 @@ fun SearchScreen(bottomPad: Dp, currentId: String?, onOpenAlbum: (Album) -> Unit
                         else {
                             if (p.songs.isEmpty() && p.albums.isEmpty() && p.artists.isEmpty()) item { EmptyNote("Nothing here", "Try another filter.") }
                             itemsIndexed(p.songs, key = { i, x -> "fs$i" + x.id }) { i, x ->
-                                SongBanner(x, { PlayerConnection.play(p.songs, i) }, Modifier.padding(horizontal = 16.dp), highlight = x.id == currentId)
+                                SongRow(x, { PlayerConnection.play(p.songs, i) }, highlight = x.id == currentId)
                             }
                             itemsIndexed(p.artists, key = { i, a -> "fa$i" + a.url }) { _, a ->
-                                Row(Modifier.padding(horizontal = 16.dp).fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(c.surface).press(scaleTo = 0.97f) { onOpenArtist(a) }.padding(10.dp), verticalAlignment = Alignment.CenterVertically) {
-                                    Cover(a.thumb, Shapes.artist, 52.dp); Spacer(Modifier.width(12.dp)); Txt(a.name, size = 15.sp, weight = FontWeight.ExtraBold)
+                                Row(Modifier.fillMaxWidth().height(64.dp).press(scaleTo = 0.97f) { onOpenArtist(a) }.padding(horizontal = 20.dp), verticalAlignment = Alignment.CenterVertically) {
+                                    Cover(a.thumb, CircleShape, 48.dp); Spacer(Modifier.width(12.dp))
+                                    Column(Modifier.weight(1f)) { Txt(a.name, size = 16.sp, weight = FontWeight.Normal, family = com.ykwim.ui.theme.Cal); Txt("Artist", size = 12.sp, weight = FontWeight.Normal, color = c.muted) }
                                 }
                             }
                             itemsIndexed(p.albums, key = { i, a -> "fl$i" + a.url }) { _, a ->
-                                Row(Modifier.padding(horizontal = 16.dp).fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(c.surface).press(scaleTo = 0.97f) { onOpenAlbum(a) }.padding(10.dp), verticalAlignment = Alignment.CenterVertically) {
-                                    Cover(a.thumb, if (a.isAlbum) Shapes.album else Shapes.playlist, 56.dp); Spacer(Modifier.width(12.dp))
-                                    Column(Modifier.weight(1f)) { Txt(a.title, size = 15.sp, weight = FontWeight.ExtraBold); Txt(a.subtitle, size = 12.sp, weight = FontWeight.SemiBold, color = c.muted) }
+                                Row(Modifier.fillMaxWidth().height(68.dp).press(scaleTo = 0.97f) { onOpenAlbum(a) }.padding(horizontal = 20.dp), verticalAlignment = Alignment.CenterVertically) {
+                                    Cover(a.thumb, RoundedCornerShape(12.dp), 52.dp); Spacer(Modifier.width(12.dp))
+                                    Column(Modifier.weight(1f)) { Txt(a.title, size = 16.sp, weight = FontWeight.Normal, family = com.ykwim.ui.theme.Cal); Txt(a.subtitle, size = 12.sp, weight = FontWeight.Normal, color = c.muted) }
                                 }
                             }
                             if (p.next != null) item {
@@ -271,24 +274,29 @@ fun SearchScreen(bottomPad: Dp, currentId: String?, onOpenAlbum: (Album) -> Unit
 }
 
 private fun androidx.compose.foundation.lazy.LazyListScope.results(r: SearchResults, currentId: String?, onOpenAlbum: (Album) -> Unit, onArtist: (com.ykwim.data.Artist) -> Unit) {
+    val top = r.songs.firstOrNull()
+    if (top != null) {
+        item { SectionTitle("Top result") }
+        item { BigSongCard(top, { PlayerConnection.play(r.songs, 0) }, Modifier.padding(horizontal = 20.dp), highlight = top.id == currentId) }
+    }
     if (r.artists.isNotEmpty()) {
         item { SectionTitle("Artists") }
         item {
             LazyRow(contentPadding = PaddingValues(horizontal = 20.dp), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
                 items(r.artists) { a ->
                     Column(Modifier.width(96.dp).press { onArtist(a) }, horizontalAlignment = Alignment.CenterHorizontally) {
-                        Cover(a.thumb, Shapes.artist, 96.dp)
+                        Cover(a.thumb, CircleShape, 96.dp)
                         Spacer(Modifier.height(6.dp))
-                        Txt(a.name, size = 13.sp, weight = FontWeight.ExtraBold)
+                        Txt(a.name, size = 14.sp, weight = FontWeight.Normal, family = com.ykwim.ui.theme.Cal)
                     }
                 }
             }
         }
     }
-    if (r.songs.isNotEmpty()) {
+    if (r.songs.size > 1) {
         item { SectionTitle("Songs") }
-        itemsIndexed(r.songs.take(8), key = { _, s -> "s" + s.id }) { i, s ->
-            SongBanner(s, { PlayerConnection.play(listOf(s)) }, Modifier.padding(horizontal = 16.dp), highlight = s.id == currentId)
+        itemsIndexed(r.songs.drop(1).take(8), key = { _, s -> "s" + s.id }) { i, s ->
+            SongRow(s, { PlayerConnection.play(r.songs, i + 1) }, highlight = s.id == currentId)
         }
     }
     albumRow("Albums", r.albums, Shapes.album, onOpenAlbum)
@@ -311,10 +319,10 @@ private fun androidx.compose.foundation.lazy.LazyListScope.albumRow(title: Strin
             items(list) { a ->
                 val c = Yk.colors
                 Column(Modifier.width(132.dp).press { onOpen(a) }) {
-                    Cover(a.thumb, shape, 132.dp)
+                    Cover(a.thumb, RoundedCornerShape(14.dp), 132.dp)
                     Spacer(Modifier.height(6.dp))
-                    Txt(a.title, size = 13.sp, weight = FontWeight.ExtraBold)
-                    Txt(a.subtitle, size = 12.sp, weight = FontWeight.SemiBold, color = c.muted)
+                    Txt(a.title, size = 14.sp, weight = FontWeight.Normal, family = com.ykwim.ui.theme.Cal)
+                    Txt(a.subtitle, size = 12.sp, weight = FontWeight.Normal, color = c.muted)
                 }
             }
         }
@@ -325,12 +333,12 @@ private fun androidx.compose.foundation.lazy.LazyListScope.albumRow(title: Strin
 private fun VideoCard(v: Song, onClick: () -> Unit) {
     val c = Yk.colors
     Column(Modifier.width(200.dp).press(onClick = onClick)) {
-        Box(Modifier.width(200.dp).height(112.dp).clip(Shapes.video).background(c.surfaceHigh)) {
+        Box(Modifier.width(200.dp).height(112.dp).clip(RoundedCornerShape(14.dp)).background(Color.Black)) {
             if (v.thumb.isNotBlank()) coil3.compose.AsyncImage(v.thumb, null, contentScale = androidx.compose.ui.layout.ContentScale.Crop, modifier = Modifier.fillMaxSize())
         }
         Spacer(Modifier.height(6.dp))
-        Txt(v.title, size = 13.sp, weight = FontWeight.ExtraBold)
-        Txt(v.artist, size = 12.sp, weight = FontWeight.SemiBold, color = c.muted)
+        Txt(v.title, size = 14.sp, weight = FontWeight.Normal, family = com.ykwim.ui.theme.Cal)
+        Txt(v.artist, size = 12.sp, weight = FontWeight.Normal, color = c.muted)
     }
 }
 
@@ -341,5 +349,21 @@ private fun TextRow(text: String, icon: androidx.compose.ui.graphics.vector.Imag
         Icon(icon, c.muted, size = 18.dp)
         Spacer(Modifier.width(14.dp))
         Txt(text, size = 16.sp, weight = FontWeight.Bold, color = c.textSoft)
+    }
+}
+
+/** Text tabs with a short brand underline under the chosen one. */
+@Composable
+private fun UnderTabs(labels: List<String>, selected: Int, onSelect: (Int) -> Unit) {
+    val c = Yk.colors
+    LazyRow(contentPadding = PaddingValues(horizontal = 20.dp), horizontalArrangement = Arrangement.spacedBy(18.dp)) {
+        items(labels.size) { i ->
+            val on = i == selected
+            Column(Modifier.press { onSelect(i) }.padding(vertical = 6.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                Txt(labels[i], size = 15.sp, weight = FontWeight.Normal, family = com.ykwim.ui.theme.Cal, color = if (on) c.text else c.muted)
+                Spacer(Modifier.height(5.dp))
+                Box(Modifier.width(18.dp).height(3.dp).clip(CircleShape).background(if (on) com.ykwim.ui.theme.Brand else Color.Transparent))
+            }
+        }
     }
 }

@@ -97,76 +97,67 @@ fun LyricsScreen(ui: PlayerUi, motion: Motion, onClose: () -> Unit) {
     var dragY by remember { mutableFloatStateOf(0f) }
     val settle by animateFloatAsState(dragY, label = "drag")
 
+    val ctx = androidx.compose.ui.platform.LocalContext.current
+    val tOn = Prefs.translate.state.collectAsState().value
+    LaunchedEffect(state, tOn) {
+        val d = (state as? LyricsState.Ready)?.doc
+        if (tOn && d != null) com.ykwim.lyrics.Translate.load(song.id, d.lines.map { it.text }) else com.ykwim.lyrics.Translate.clear()
+    }
+    // Design v2: the player's plain dark page, words big and white, the song's name at the bottom.
     Box(
-        Modifier.fillMaxSize().graphicsLayer { translationY = settle.coerceAtLeast(0f) }.background(c.bg)
+        Modifier.fillMaxSize().graphicsLayer { translationY = settle.coerceAtLeast(0f) }.background(c.playerBg)
     ) {
-        ReactiveBackground(tint, motion, Modifier.fillMaxSize())
         Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing)) {
-            Row(
-                Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp)
+            Box(
+                Modifier.fillMaxWidth().height(48.dp)
                     .pointerInput(Unit) {
                         detectVerticalDragGestures(onDragEnd = { if (dragY > 160) onClose(); dragY = 0f }) { _, d -> dragY = (dragY + d).coerceAtLeast(0f) }
                     },
-                verticalAlignment = Alignment.CenterVertically,
             ) {
-                Cover(song.thumb, Shapes.song, 44.dp, Modifier.graphicsLayer { rotationZ = motion.rotation })
-                Spacer(Modifier.width(12.dp))
-                Column(Modifier.weight(1f)) {
-                    Txt(song.title, size = 15.sp, weight = FontWeight.Black)
-                    val src = (state as? LyricsState.Ready)?.doc?.source
-                    Txt(listOfNotNull(song.artist, src?.let { "via $it" }).joinToString(" · "), size = 12.sp, weight = FontWeight.SemiBold, color = c.textSoft)
-                }
-                val ctx = androidx.compose.ui.platform.LocalContext.current
-                val tOn = Prefs.translate.state.collectAsState().value
-                LaunchedEffect(state, tOn) {
-                    val d = (state as? LyricsState.Ready)?.doc
-                    if (tOn && d != null) com.ykwim.lyrics.Translate.load(song.id, d.lines.map { it.text }) else com.ykwim.lyrics.Translate.clear()
-                }
-                Box(Modifier.size(44.dp).press { Prefs.translate.set(!tOn) }, contentAlignment = Alignment.Center) {
-                    Icon(YkIcons.translate, if (tOn) c.accent else c.text, size = 22.dp, contentDescription = "Translate lyrics")
-                }
-                Box(Modifier.size(44.dp).press {
-                    val doc = (state as? LyricsState.Ready)?.doc
-                    val line = doc?.let { d -> d.lines.getOrNull(d.lineAt(clock.ms + offset).coerceAtLeast(0))?.text } ?: song.title
-                    scope.launch { runCatching { shareLyricCard(ctx, line, song, c.accent.toArgb(), c.accent2.toArgb()) } }
-                }, contentAlignment = Alignment.Center) {
-                    Icon(YkIcons.share, c.text, size = 22.dp, contentDescription = "Share as a card")
-                }
-                Box(Modifier.size(44.dp).press(onClick = onClose), contentAlignment = Alignment.Center) {
-                    Icon(YkIcons.down, c.text, size = 26.dp, contentDescription = "Close lyrics")
+                Box(Modifier.align(Alignment.Center).size(72.dp, 5.dp).clip(CircleShape).background(c.text.copy(alpha = 0.75f)).press(scaleTo = 1f, onClick = onClose))
+                Row(Modifier.align(Alignment.CenterEnd).padding(end = 8.dp)) {
+                    Box(Modifier.size(40.dp).press { Prefs.translate.set(!tOn) }, contentAlignment = Alignment.Center) {
+                        Icon(YkIcons.translate, if (tOn) c.accent else c.text.copy(alpha = 0.8f), size = 20.dp, contentDescription = "Translate lyrics")
+                    }
+                    Box(Modifier.size(40.dp).press {
+                        val doc = (state as? LyricsState.Ready)?.doc
+                        val line = doc?.let { d -> d.lines.getOrNull(d.lineAt(clock.ms + offset).coerceAtLeast(0))?.text } ?: song.title
+                        scope.launch { runCatching { shareLyricCard(ctx, line, song, c.accent.toArgb(), c.accent2.toArgb()) } }
+                    }, contentAlignment = Alignment.Center) {
+                        Icon(YkIcons.share, c.text.copy(alpha = 0.8f), size = 20.dp, contentDescription = "Share as a card")
+                    }
                 }
             }
             Box(Modifier.weight(1f).fillMaxWidth()) {
                 when (val s = state) {
-                    LyricsState.Idle, LyricsState.Loading -> Txt("Finding the words…", size = 18.sp, weight = FontWeight.Black, color = c.textSoft, modifier = Modifier.align(Alignment.Center))
+                    LyricsState.Idle, LyricsState.Loading -> Txt("Finding the words…", size = 20.sp, weight = FontWeight.Bold, color = c.text.copy(alpha = 0.6f), modifier = Modifier.align(Alignment.Center))
                     LyricsState.NotFound -> Column(Modifier.align(Alignment.Center), horizontalAlignment = Alignment.CenterHorizontally) {
-                        Txt("No lyrics found", size = 20.sp, weight = FontWeight.Black)
-                        Txt("Instrumental? Or the internet is shy.", size = 14.sp, color = c.textSoft)
+                        Txt("no lyrics found", size = 26.sp, weight = FontWeight.Bold, family = com.ykwim.ui.theme.Display)
+                        Txt("Instrumental? Or the internet is shy.", size = 14.sp, weight = FontWeight.Normal, color = c.textSoft)
                         Spacer(Modifier.height(14.dp))
-                        Box(Modifier.clip(CircleShape).background(c.surface).press { scope.launch { Lyrics.refetch(song) } }.padding(horizontal = 18.dp, vertical = 10.dp)) {
-                            Txt("Try again", size = 14.sp, weight = FontWeight.ExtraBold)
-                        }
+                        com.ykwim.ui.components.Chip("Try again", on = true) { scope.launch { Lyrics.refetch(song) } }
                     }
                     is LyricsState.Ready -> LyricsBody(s.doc) { clock.ms + offset }
                 }
             }
-            // Offset nudges and refetch.
-            Row(Modifier.fillMaxWidth().padding(16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                Chip("−0.5s") { Lyrics.nudge(-500) }
-                Txt(if (offset == 0L) "in sync" else "%+.1fs".format(offset / 1000f), size = 13.sp, weight = FontWeight.Black, color = c.textSoft, modifier = Modifier.padding(horizontal = 4.dp))
-                Chip("+0.5s") { Lyrics.nudge(500) }
+            // Where the words came from, then the song, then sync nudges.
+            Column(Modifier.fillMaxWidth().padding(horizontal = 24.dp)) {
+                val src = (state as? LyricsState.Ready)?.doc?.source
+                if (src != null) Txt("Fetched from $src", size = 11.5.sp, weight = FontWeight.Normal, color = c.text.copy(alpha = 0.7f), modifier = Modifier.padding(bottom = 6.dp))
+                com.ykwim.ui.components.MarqueeText(song.title, 26.sp, Modifier.fillMaxWidth(), weight = FontWeight.Bold, family = com.ykwim.ui.theme.Display)
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Txt(song.artist, size = 17.sp, weight = FontWeight.Normal, modifier = Modifier.weight(1f))
+                    if (song.album.isNotBlank()) Txt(song.album, size = 15.sp, weight = FontWeight.Normal, color = c.text.copy(alpha = 0.8f), modifier = Modifier.weight(0.8f, fill = false))
+                }
+            }
+            Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 12.dp), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                com.ykwim.ui.components.Chip("−0.5s") { Lyrics.nudge(-500) }
+                Txt(if (offset == 0L) "in sync" else "%+.1fs".format(offset / 1000f), size = 12.sp, weight = FontWeight.SemiBold, color = c.textSoft, modifier = Modifier.padding(horizontal = 4.dp))
+                com.ykwim.ui.components.Chip("+0.5s") { Lyrics.nudge(500) }
                 Spacer(Modifier.weight(1f))
-                Chip("Search again") { scope.launch { Lyrics.refetch(song) } }
+                com.ykwim.ui.components.Chip("Search again") { scope.launch { Lyrics.refetch(song) } }
             }
         }
-    }
-}
-
-@Composable
-private fun Chip(text: String, onClick: () -> Unit) {
-    val c = Yk.colors
-    Box(Modifier.clip(RoundedCornerShape(16.dp)).background(c.surface.copy(alpha = 0.7f)).press(onClick = onClick).padding(horizontal = 12.dp, vertical = 8.dp)) {
-        Txt(text, size = 13.sp, weight = FontWeight.ExtraBold)
     }
 }
 
@@ -207,23 +198,29 @@ private fun Line(line: LyricLine, active: Boolean, past: Boolean, synced: Boolea
     val latin = remember(line.text, roman) { if (roman > 0 && com.ykwim.lyrics.Romanize.needed(line.text)) com.ykwim.lyrics.Romanize.of(line.text) else null }
     val scale = animateFloatAsState(if (active) 1f else 0.94f, tween(350), label = "scale")
     val color = animateColorAsState(
-        when { !synced -> c.text; active -> c.text; past -> c.text.copy(alpha = 0.35f); else -> c.text.copy(alpha = 0.5f) },
+        when { !synced -> c.text; active -> c.text; past -> c.text.copy(alpha = 0.28f); else -> c.text.copy(alpha = 0.42f) },
         tween(350), label = "color",
     )
+    // The lines around the sung one go soft (Android 12+ blurs them on the GPU).
+    val soft = animateFloatAsState(if (synced && !active) 1f else 0f, tween(350), label = "soft")
     val mod = Modifier.fillMaxWidth()
-        .graphicsLayer { val v = scale.value; scaleX = v; scaleY = v; transformOrigin = androidx.compose.ui.graphics.TransformOrigin(if (center) 0.5f else 0f, 0.5f) }
+        .graphicsLayer {
+            val v = scale.value; scaleX = v; scaleY = v; transformOrigin = androidx.compose.ui.graphics.TransformOrigin(if (center) 0.5f else 0f, 0.5f)
+            val r = soft.value * (if (past) 3.5f else 1.5f) * density
+            renderEffect = if (android.os.Build.VERSION.SDK_INT >= 31 && r > 0.5f) androidx.compose.ui.graphics.BlurEffect(r, r, androidx.compose.ui.graphics.TileMode.Decal) else null
+        }
         .let { if (synced) it.press(scaleTo = 0.97f) { PlayerConnection.seekTo((line.start).coerceAtLeast(0)) } else it }
-    val base = TextStyle(fontFamily = Nunito, fontWeight = FontWeight.Black, fontSize = size.sp, lineHeight = (size * 1.2f).sp,
+    val base = TextStyle(fontFamily = Nunito, fontWeight = FontWeight.Bold, fontSize = size.sp, lineHeight = (size * 1.3f).sp, letterSpacing = (-0.015f * size).sp,
         textAlign = if (center) androidx.compose.ui.text.style.TextAlign.Center else androidx.compose.ui.text.style.TextAlign.Start)
     Column(mod, horizontalAlignment = if (center) Alignment.CenterHorizontally else Alignment.Start) {
         if (roman == 2 && latin != null) {
-            BasicText(latin, style = base, color = { if (active && synced) c.accent else color.value })
+            BasicText(latin, style = base, color = { color.value })
         } else if (active && line.words.isNotEmpty()) {
             FlowRow(horizontalArrangement = if (center) Arrangement.Center else Arrangement.Start) {
                 line.words.forEach { w -> Word(w, base, stretch, pos) }
             }
         } else if (active && synced) {
-            BasicText(line.text, style = base, color = { c.accent })
+            BasicText(line.text, style = base, color = { c.text })
         } else {
             // Color animates in the draw phase: no recomposition while fading.
             BasicText(line.text, style = base, color = { color.value })
@@ -255,7 +252,7 @@ private fun Word(w: com.ykwim.lyrics.LyricWord, base: TextStyle, stretch: Boolea
     ) {
         BasicText(w.text, style = base, color = { if (progress() >= 1f) c.text else c.text.copy(alpha = 0.45f) })
         BasicText(
-            w.text, style = base, color = { c.accent },
+            w.text, style = base, color = { c.text },
             modifier = Modifier.drawWithContent {
                 val p = progress()
                 if (p > 0f && p < 1f) clipRect(right = size.width * p) { this@drawWithContent.drawContent() }

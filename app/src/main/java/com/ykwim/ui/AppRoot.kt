@@ -109,11 +109,12 @@ fun AppRoot() {
     // The music clock only ticks while a screen that draws with it is open.
     val motion = rememberMotion(ui.playing, visible = playerOpen || lyricsOpen)
     var moreOpen by rememberSaveable { mutableStateOf(false) }
+    var soundOpen by rememberSaveable { mutableStateOf(false) }
     LaunchedEffect(ui.current?.id) { com.ykwim.lyrics.Lyrics.load(ui.current) }
     val ctx = LocalContext.current
 
     LaunchedEffect(ui.error) { ui.error?.let { Toast.makeText(ctx, it, Toast.LENGTH_SHORT).show() } }
-    LaunchedEffect(ui.current == null) { if (ui.current == null) { playerOpen = false; queueOpen = false; lyricsOpen = false; moreOpen = false } }
+    LaunchedEffect(ui.current == null) { if (ui.current == null) { playerOpen = false; queueOpen = false; lyricsOpen = false; moreOpen = false; soundOpen = false } }
 
     // Shared / opened links.
     val link by Links.pending.collectAsState()
@@ -143,7 +144,7 @@ fun AppRoot() {
     // Navigation requests from outside the composition (song menu, deep links, plugins).
     LaunchedEffect(Unit) {
         for (cmd in Nav.cmds) when (cmd) {
-            is Nav.Cmd.Open -> { playerOpen = false; lyricsOpen = false; queueOpen = false; moreOpen = false; com.ykwim.ui.screens.SongMenu.close(); stack.add(cmd.page) }
+            is Nav.Cmd.Open -> { playerOpen = false; lyricsOpen = false; queueOpen = false; moreOpen = false; soundOpen = false; com.ykwim.ui.screens.SongMenu.close(); stack.add(cmd.page) }
             Nav.Cmd.Back -> if (stack.isNotEmpty()) stack.removeAt(stack.lastIndex)
             Nav.Cmd.Player -> if (ui.current != null) playerOpen = true
             Nav.Cmd.Lyrics -> if (ui.current != null) { playerOpen = true; lyricsOpen = true }
@@ -152,10 +153,11 @@ fun AppRoot() {
     var crashed by remember { mutableStateOf(com.ykwim.util.Log.crashes().isNotEmpty()) }
     val menuSong = com.ykwim.ui.screens.SongMenu.song
 
-    BackHandler(menuSong != null || queueOpen || moreOpen || lyricsOpen || playerOpen || stack.isNotEmpty() || tab != Tab.Home) {
+    BackHandler(menuSong != null || queueOpen || moreOpen || soundOpen || lyricsOpen || playerOpen || stack.isNotEmpty() || tab != Tab.Home) {
         when {
             menuSong != null -> com.ykwim.ui.screens.SongMenu.close()
             queueOpen -> queueOpen = false
+            soundOpen -> soundOpen = false
             moreOpen -> moreOpen = false
             lyricsOpen -> lyricsOpen = false
             playerOpen -> playerOpen = false
@@ -216,7 +218,7 @@ fun AppRoot() {
             enter = slideInVertically(spring(dampingRatio = 0.85f, stiffness = 380f)) { it },
             exit = slideOutVertically(tween(260)) { it },
         ) {
-            PlayerScreen(ui, motion, onClose = { playerOpen = false }, onOpenMore = { moreOpen = true }, onOpenLyrics = { lyricsOpen = true }, onOpenQueue = { queueOpen = true })
+            PlayerScreen(ui, motion, onClose = { playerOpen = false }, onOpenMore = { moreOpen = true }, onOpenLyrics = { lyricsOpen = true }, onOpenQueue = { queueOpen = true }, onOpenSound = { soundOpen = true })
         }
         AnimatedVisibility(
             lyricsOpen,
@@ -227,6 +229,9 @@ fun AppRoot() {
         }
         AnimatedVisibility(moreOpen, enter = fadeIn(tween(160)) + slideInVertically { it / 3 }, exit = fadeOut(tween(160)) + slideOutVertically { it / 3 }) {
             com.ykwim.ui.screens.MoreSheet(ui, onClose = { moreOpen = false }, onQueue = { moreOpen = false; queueOpen = true })
+        }
+        AnimatedVisibility(soundOpen, enter = fadeIn(tween(160)) + slideInVertically { it / 3 }, exit = fadeOut(tween(160)) + slideOutVertically { it / 3 }) {
+            com.ykwim.ui.screens.SoundSheet { soundOpen = false }
         }
         AnimatedVisibility(
             queueOpen,

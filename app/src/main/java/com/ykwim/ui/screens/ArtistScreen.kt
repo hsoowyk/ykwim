@@ -81,14 +81,14 @@ fun ArtistScreen(artist: Artist, bottomPad: Dp, onBack: () -> Unit, onOpenAlbum:
         item {
             Row(Modifier.padding(horizontal = 20.dp), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
                 val top = p?.top.orEmpty()
-                Box(Modifier.size(54.dp).clip(CircleShape).background(if (top.isEmpty()) c.surface else c.accent).press(enabled = top.isNotEmpty()) { PlayerConnection.play(top) }, contentAlignment = Alignment.Center) {
+                Box(Modifier.size(54.dp).clip(CircleShape).background(if (top.isEmpty()) androidx.compose.ui.graphics.Color.Black else c.accent).press(enabled = top.isNotEmpty()) { PlayerConnection.play(top) }, contentAlignment = Alignment.Center) {
                     Icon(YkIcons.play, c.onAccent, size = 26.dp, contentDescription = "Play")
                 }
-                Box(Modifier.height(54.dp).clip(CircleShape).background(c.surface).press(enabled = top.isNotEmpty()) { PlayerConnection.play(top.shuffled()) }.padding(horizontal = 20.dp), contentAlignment = Alignment.Center) {
+                Box(Modifier.height(54.dp).clip(CircleShape).background(androidx.compose.ui.graphics.Color.Black).press(enabled = top.isNotEmpty()) { PlayerConnection.play(top.shuffled()) }.padding(horizontal = 20.dp), contentAlignment = Alignment.Center) {
                     Txt("Shuffle", size = 15.sp, weight = FontWeight.ExtraBold)
                 }
                 Spacer(Modifier.weight(1f))
-                if (!p?.description.isNullOrBlank()) Box(Modifier.size(46.dp).clip(CircleShape).background(c.surface).press { bio = !bio }, contentAlignment = Alignment.Center) {
+                if (!p?.description.isNullOrBlank()) Box(Modifier.size(46.dp).clip(CircleShape).background(androidx.compose.ui.graphics.Color.Black).press { bio = !bio }, contentAlignment = Alignment.Center) {
                     Column(Modifier.rotate(if (bio) 180f else 0f), horizontalAlignment = Alignment.CenterHorizontally) {
                         Icon(YkIcons.down, c.text, size = 18.dp, contentDescription = "About")
                         Icon(YkIcons.down, c.text, size = 18.dp, modifier = Modifier.offset(y = (-10).dp))

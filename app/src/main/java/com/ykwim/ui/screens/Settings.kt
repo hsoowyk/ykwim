@@ -244,19 +244,19 @@ private fun LookSettings() {
     val c = Yk.colors
     // Live preview: a tiny player that reflects every change instantly.
     val motion = rememberMotion(true)
-    Box(Modifier.fillMaxWidth().height(150.dp).clip(RoundedCornerShape(24.dp)).background(Brush.linearGradient(listOf(c.accent.copy(alpha = 0.45f), c.bg, c.accent2.copy(alpha = 0.3f))))) {
+    Box(Modifier.fillMaxWidth().height(150.dp).clip(RoundedCornerShape(14.dp)).background(Brush.linearGradient(listOf(c.accent.copy(alpha = 0.45f), c.bg, c.accent2.copy(alpha = 0.3f))))) {
         Row(Modifier.padding(20.dp), verticalAlignment = Alignment.CenterVertically) {
             Box(
                 Modifier.size(104.dp).graphicsLayer { rotationZ = motion.rotation }.clip(CircleShape)
-                    .background(Brush.sweepGradient(listOf(c.accent, c.surfaceHigh, c.accent2, c.accent)))
+                    .background(Brush.sweepGradient(listOf(c.accent, androidx.compose.ui.graphics.Color.Black.copy(alpha = 0.4f), c.accent2, c.accent)))
             ) { Box(Modifier.align(Alignment.Center).size(18.dp).clip(CircleShape).background(c.bg)) }
             Spacer(Modifier.width(18.dp))
             Column {
-                Txt("Preview", size = 22.sp, weight = FontWeight.Black)
+                Txt("Preview", size = 22.sp, weight = FontWeight.Bold, family = com.ykwim.ui.theme.Display)
                 Txt("ykwim", size = 14.sp, weight = FontWeight.SemiBold, color = c.textSoft)
                 Spacer(Modifier.height(10.dp))
                 Box(Modifier.clip(CircleShape).background(c.accent).padding(horizontal = 16.dp, vertical = 6.dp)) {
-                    Txt("Play", size = 13.sp, weight = FontWeight.Black, color = c.onAccent)
+                    Txt("Play", size = 13.sp, weight = FontWeight.Bold, color = c.onAccent)
                 }
             }
         }
@@ -268,17 +268,17 @@ private fun LookSettings() {
             com.ykwim.ui.theme.Palettes.forEachIndexed { i, (name, p) ->
                 Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.press { Prefs.palette.set(i); com.ykwim.plugins.Plugins.emit("theme.change", mapOf("theme" to name)) }) {
                     Box(
-                        Modifier.size(52.dp).clip(RoundedCornerShape(18.dp)).background(p?.bg ?: c.bg).border(3.dp, if (i == sel) c.accent else c.surfaceHigh, RoundedCornerShape(18.dp)),
+                        Modifier.size(52.dp).clip(RoundedCornerShape(14.dp)).background(p?.bg ?: c.bg).border(3.dp, if (i == sel) c.accent else androidx.compose.ui.graphics.Color.Black.copy(alpha = 0.4f), RoundedCornerShape(14.dp)),
                         contentAlignment = Alignment.Center,
                     ) { Box(Modifier.size(20.dp).clip(CircleShape).background(p?.accent ?: c.accent)) }
-                    Txt(name, size = 11.sp, weight = FontWeight.Black, color = if (i == sel) c.accent else c.muted, modifier = Modifier.padding(top = 4.dp))
+                    Txt(name, size = 11.sp, weight = FontWeight.Bold, color = if (i == sel) c.accent else c.muted, modifier = Modifier.padding(top = 4.dp))
                 }
             }
         }
     }
     SettingCard("Your name") {
         var n by remember { mutableStateOf(Prefs.name.value) }
-        Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(c.surfaceHigh).padding(horizontal = 14.dp, vertical = 14.dp)) {
+        Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(androidx.compose.ui.graphics.Color.Black.copy(alpha = 0.4f)).padding(horizontal = 14.dp, vertical = 14.dp)) {
             if (n.isEmpty()) Txt("For the greeting on Home", size = 14.sp, weight = FontWeight.Bold, color = c.muted)
             androidx.compose.foundation.text.BasicTextField(n, { n = it.take(30); Prefs.name.set(n.trim()) }, singleLine = true, cursorBrush = androidx.compose.ui.graphics.SolidColor(c.accent),
                 textStyle = androidx.compose.ui.text.TextStyle(color = c.text, fontSize = 14.sp, fontWeight = FontWeight.Bold, fontFamily = com.ykwim.ui.theme.Nunito), modifier = Modifier.fillMaxWidth())
@@ -309,7 +309,7 @@ private fun LookSettings() {
             Accents.forEachIndexed { i, (d, l, _) ->
                 Box(
                     Modifier.size(40.dp).clip(CircleShape).background(if (c.dark) d else l)
-                        .border(3.dp, if (i == sel) c.text else c.surface, CircleShape).press { Prefs.accent.set(i) },
+                        .border(3.dp, if (i == sel) c.text else androidx.compose.ui.graphics.Color.Black, CircleShape).press { Prefs.accent.set(i) },
                     contentAlignment = Alignment.Center,
                 ) { if (i == sel) Icon(YkIcons.check, c.onAccent, size = 18.dp) }
             }
@@ -374,8 +374,8 @@ private fun LyricsSettings() {
         Row(Modifier.horizontalScroll(rememberScrollState()).padding(top = 6.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             langs.forEach { (code, label) ->
                 val sel = Prefs.translateTo.v() == code
-                Box(Modifier.clip(CircleShape).background(if (sel) c.accent else c.surfaceHigh).press { Prefs.translateTo.set(code) }.padding(horizontal = 14.dp, vertical = 8.dp)) {
-                    Txt(label, size = 13.sp, weight = FontWeight.Black, color = if (sel) c.onAccent else c.textSoft)
+                Box(Modifier.clip(CircleShape).background(if (sel) c.accent else androidx.compose.ui.graphics.Color.Black.copy(alpha = 0.4f)).press { Prefs.translateTo.set(code) }.padding(horizontal = 14.dp, vertical = 8.dp)) {
+                    Txt(label, size = 13.sp, weight = FontWeight.Bold, color = if (sel) c.onAccent else c.textSoft)
                 }
             }
         }
