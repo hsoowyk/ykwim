@@ -67,9 +67,11 @@ import java.io.File
 @Composable
 internal fun Header(title: String, onBack: () -> Unit, trailing: @Composable () -> Unit = {}) {
     val c = Yk.colors
-    Row(Modifier.padding(vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-        Box(Modifier.size(44.dp).press(onClick = onBack), contentAlignment = Alignment.Center) { Icon(YkIcons.back, c.text, contentDescription = "Back") }
-        Txt(title, size = 26.sp, weight = FontWeight.Black, modifier = Modifier.weight(1f))
+    // Design v2: round see-through back button, lowercase heading.
+    Row(Modifier.padding(vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+        com.ykwim.ui.components.CircleButton(YkIcons.back, "Back", onClick = onBack)
+        androidx.compose.foundation.layout.Spacer(Modifier.size(12.dp))
+        Txt(title.lowercase(), size = 26.sp, weight = FontWeight.Bold, family = com.ykwim.ui.theme.Display, modifier = Modifier.weight(1f))
         trailing()
     }
 }

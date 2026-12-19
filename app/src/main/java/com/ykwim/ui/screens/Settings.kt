@@ -179,7 +179,7 @@ private fun LookSettings() {
     }
     SettingCard("Layout") {
         Txt("Start on", size = 13.sp, weight = FontWeight.Bold, color = c.muted)
-        Segmented(listOf("Home", "Library", "Search", "Explore"), Prefs.startTab.v()) { Prefs.startTab.set(it) }
+        Segmented(com.ykwim.ui.Tab.entries.map { it.label }, com.ykwim.ui.Tab.fromSaved(Prefs.startTab.v()).ordinal) { Prefs.startTab.set(com.ykwim.ui.Tab.entries[it].saved) }
         SwitchRow("Square covers", "Song covers as rounded squares instead of discs", Prefs.squareCovers.v()) { Prefs.squareCovers.set(it) }
         Txt("Home shelves", size = 13.sp, weight = FontWeight.Bold, color = c.muted, modifier = Modifier.padding(top = 8.dp))
         val hidden = Prefs.homeHidden.v().split(',').filter { it.isNotBlank() }.toSet()

@@ -53,7 +53,7 @@ val HomeShelves = listOf(
 )
 
 @Composable
-fun HomeScreen(bottomPad: androidx.compose.ui.unit.Dp, currentId: String?, onSettings: () -> Unit, onOpenAlbum: (com.ykwim.data.Album) -> Unit, onOpenArtist: (com.ykwim.data.Artist) -> Unit) {
+fun HomeScreen(bottomPad: androidx.compose.ui.unit.Dp, currentId: String?, onSettings: () -> Unit, onOpenAlbum: (com.ykwim.data.Album) -> Unit, onOpenArtist: (com.ykwim.data.Artist) -> Unit, onSearch: () -> Unit = {}) {
     val c = Yk.colors
     val hiddenCsv by com.ykwim.data.Prefs.homeHidden.state.collectAsState()
     val hidden = remember(hiddenCsv) { hiddenCsv.split(',').filter { it.isNotBlank() }.toSet() }
@@ -65,13 +65,6 @@ fun HomeScreen(bottomPad: androidx.compose.ui.unit.Dp, currentId: String?, onSet
     val plugs by com.ykwim.plugins.Plugins.plugins.collectAsState()
     val hasSource = remember(plugs) { com.ykwim.plugins.Plugins.hasSource() }
     androidx.compose.runtime.LaunchedEffect(cookie, plugs) { com.ykwim.data.Feed.refresh() }
-    val greeting = remember {
-        when (Calendar.getInstance().get(Calendar.HOUR_OF_DAY)) {
-            in 5..11 -> "Good morning"
-            in 12..17 -> "Good afternoon"
-            else -> "Good evening"
-        }
-    }
     val brain by com.ykwim.data.Brain.data.collectAsState()
     val capsule = remember(brain.log.size / 20) { com.ykwim.data.Brain.timeCapsule() }
     val onRepeat = remember(brain.stats.size, brain.log.size / 10) { com.ykwim.data.Brain.mostPlayed(12) }
@@ -82,21 +75,39 @@ fun HomeScreen(bottomPad: androidx.compose.ui.unit.Dp, currentId: String?, onSet
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         item {
-            Row(Modifier.padding(start = 20.dp, end = 12.dp, top = 18.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                Column(Modifier.weight(1f)) {
-                    Txt(greeting + (com.ykwim.data.Prefs.name.state.collectAsState().value.ifBlank { me?.name?.substringBefore(' ').orEmpty() }.takeIf { it.isNotBlank() }?.let { ",\n$it" } ?: ""), size = 30.sp, weight = FontWeight.Black, color = c.accent, maxLines = 2)
-                    Txt("what are we feeling today?", size = 15.sp, weight = FontWeight.SemiBold, color = c.muted)
-                }
-                Box(
-                    Modifier.padding(end = 8.dp).height(46.dp).clip(CircleShape).background(c.accent.copy(alpha = 0.16f)).press {
-                        // Surprise me: a random seed from what you love, radio does the rest (mood dial applies).
+            com.ykwim.ui.components.TopBar("Search songs, artists, lyrics…", onSearch) {
+                com.ykwim.ui.components.CircleButton(com.ykwim.ui.components.YkIcons.people, "Listen together") { com.ykwim.ui.Nav.open("together") }
+                com.ykwim.ui.components.CircleButton(com.ykwim.ui.components.YkIcons.settings, "Settings", onClick = onSettings)
+            }
+        }
+        item {
+            val name = com.ykwim.data.Prefs.name.state.collectAsState().value.ifBlank { me?.name?.substringBefore(' ').orEmpty() }
+            val (line, rest) = Greeting.text
+            Column(Modifier.fillMaxWidth().padding(start = 20.dp, end = 22.dp, top = 6.dp, bottom = 4.dp), horizontalAlignment = Alignment.End) {
+                Txt(if (name.isBlank()) rest.trimEnd(',', ' ') else line, size = 24.sp, weight = FontWeight.Normal, family = com.ykwim.ui.theme.Display)
+                if (name.isNotBlank()) Txt(name.lowercase() + rest, size = 28.sp, weight = FontWeight.Normal, family = com.ykwim.ui.theme.Expanded)
+            }
+        }
+        item {
+            LazyRow(contentPadding = PaddingValues(horizontal = 20.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                item {
+                    com.ykwim.ui.components.Chip("Surprise me", on = true, icon = com.ykwim.ui.components.YkIcons.sparkle) {
+                        // A random seed from what you love, radio does the rest (mood dial applies).
                         val pool = (LocalStore.favorites.value + com.ykwim.data.Brain.mostPlayed(30) + history).filter(com.ykwim.data.Brain::allowed)
                         pool.randomOrNull()?.let { PlayerConnection.radio(it) }
-                    }.padding(horizontal = 14.dp),
-                    contentAlignment = Alignment.Center,
-                ) { com.ykwim.ui.components.Icon(com.ykwim.ui.components.YkIcons.sparkle, c.accent, size = 22.dp, contentDescription = "Surprise me") }
-                Box(Modifier.size(46.dp).clip(CircleShape).background(c.surface).press(onClick = onSettings), contentAlignment = Alignment.Center) {
-                    com.ykwim.ui.components.Icon(com.ykwim.ui.components.YkIcons.settings, c.textSoft, size = 22.dp, contentDescription = "Settings")
+                    }
+                }
+                items(Moods) { m -> com.ykwim.ui.components.Chip(m) { SearchState.pending = "$m music".lowercase(); onSearch() } }
+            }
+        }
+        val jump = history.distinctBy { it.id }.take(6)
+        if (jump.size >= 2) item {
+            Column(Modifier.padding(horizontal = 20.dp, vertical = 4.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                jump.chunked(2).forEach { pair ->
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        pair.forEach { s -> JumpTile(s, Modifier.weight(1f)) { PlayerConnection.play(jump, jump.indexOf(s)) } }
+                        if (pair.size == 1) Spacer(Modifier.weight(1f))
+                    }
                 }
             }
         }
@@ -111,7 +122,6 @@ fun HomeScreen(bottomPad: androidx.compose.ui.unit.Dp, currentId: String?, onSet
                     modifier = Modifier.clip(CircleShape).background(c.accent).press { com.ykwim.data.Prefs.setupDone.set(false) }.padding(horizontal = 16.dp, vertical = 10.dp))
             }
         }
-        if (shown("explore")) item { ExploreEntry(Modifier.padding(horizontal = 16.dp, vertical = 4.dp)) }
         val quick = feed.justLikeYou.ifEmpty { history.take(12) }
         if (shown("quick") && quick.isNotEmpty()) {
             item { SectionTitle("Just like you") }
@@ -124,8 +134,8 @@ fun HomeScreen(bottomPad: androidx.compose.ui.unit.Dp, currentId: String?, onSet
         val again = feed.oneMoreTime.filterIsInstance<com.ykwim.data.FeedItem.S>().map { it.song }.ifEmpty { history.take(8) }
         if (shown("again") && again.isNotEmpty()) {
             item { Spacer(Modifier.height(6.dp)); SectionTitle("One more time") }
-            itemsIndexed(again.take(6), key = { _, s -> "h" + s.id }) { i, s ->
-                SongBanner(s, { PlayerConnection.play(again, i) }, Modifier.padding(horizontal = 16.dp), highlight = s.id == currentId)
+            itemsIndexed(again.take(3), key = { _, s -> "h" + s.id }) { i, s ->
+                com.ykwim.ui.components.BigSongCard(s, { PlayerConnection.play(again, i) }, Modifier.padding(horizontal = 20.dp), highlight = s.id == currentId)
             }
         }
         // On-device shelves from the listening brain.
@@ -148,7 +158,7 @@ fun HomeScreen(bottomPad: androidx.compose.ui.unit.Dp, currentId: String?, onSet
         if (shown("forgotten") && forgotten.isNotEmpty()) {
             item { Spacer(Modifier.height(6.dp)); SectionTitle("You used to love these") }
             itemsIndexed(forgotten, key = { _, s -> "f" + s.id }) { i, s ->
-                SongBanner(s, { PlayerConnection.play(forgotten, i) }, Modifier.padding(horizontal = 16.dp), highlight = s.id == currentId)
+                com.ykwim.ui.components.SongRow(s, { PlayerConnection.play(forgotten, i) }, highlight = s.id == currentId)
             }
         }
         val againOther = feed.oneMoreTime.filter { it !is com.ykwim.data.FeedItem.S }
@@ -160,7 +170,7 @@ fun HomeScreen(bottomPad: androidx.compose.ui.unit.Dp, currentId: String?, onSet
         if (shown("refine") && feed.refine.isNotEmpty()) {
             item { Spacer(Modifier.height(6.dp)); SectionTitle("Refine your taste") }
             feed.refine.take(6).forEach { shelf ->
-                item { Txt(shelf.title, size = 14.sp, weight = FontWeight.ExtraBold, color = c.muted, modifier = Modifier.padding(horizontal = 20.dp)) }
+                item { Txt(shelf.title, size = 14.sp, weight = FontWeight.SemiBold, color = c.muted, modifier = Modifier.padding(horizontal = 20.dp)) }
                 item { FeedRow(shelf.items, onOpenAlbum, onOpenArtist) }
             }
         }
@@ -201,10 +211,37 @@ fun FeedRow(items: List<com.ykwim.data.FeedItem>, onOpenAlbum: (com.ykwim.data.A
 @Composable
 private fun SmallCard(s: Song, onClick: () -> Unit) {
     val c = Yk.colors
-    Column(Modifier.width(112.dp).press(onClick = onClick)) {
-        Cover(s.thumb, Shapes.song, 112.dp)
-        Spacer(Modifier.height(6.dp))
-        Txt(s.title, size = 13.sp, weight = FontWeight.ExtraBold)
-        Txt(s.artist, size = 12.sp, weight = FontWeight.SemiBold, color = c.muted)
+    Column(Modifier.width(120.dp).press(onLongClick = { SongMenu.open(s) }, onClick = onClick)) {
+        Cover(s.thumb, RoundedCornerShape(14.dp), 120.dp)
+        Spacer(Modifier.height(7.dp))
+        Txt(s.title, size = 14.sp, weight = FontWeight.Bold)
+        Txt(s.artist, size = 12.sp, weight = FontWeight.Normal, color = c.muted)
+    }
+}
+
+/** "Jump back in": half-width dark tile, square cover flush left, title beside it. */
+@Composable
+private fun JumpTile(s: Song, modifier: Modifier, onClick: () -> Unit) {
+    Row(
+        modifier.height(48.dp).clip(RoundedCornerShape(12.dp)).background(androidx.compose.ui.graphics.Color.Black.copy(alpha = 0.4f))
+            .press(scaleTo = 0.96f, onLongClick = { SongMenu.open(s) }, onClick = onClick),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Cover(s.thumb, androidx.compose.ui.graphics.RectangleShape, 48.dp)
+        Spacer(Modifier.width(10.dp))
+        Txt(s.title, size = 13.sp, weight = FontWeight.Bold, maxLines = 2, modifier = Modifier.padding(end = 8.dp))
+    }
+}
+
+private val Moods = listOf("Relax", "Energize", "Focus", "Workout", "Party", "Sleep")
+
+/** The greeting, picked once per app start (the user's own list, plus a rare one). */
+private object Greeting {
+    /** First line, then what follows the name. */
+    val text: Pair<String, String> by lazy {
+        val r = kotlin.random.Random
+        if (r.nextInt(40) == 0) return@lazy "you again?" to " good."
+        val part = when (Calendar.getInstance().get(Calendar.HOUR_OF_DAY)) { in 5..11 -> "morning"; in 12..17 -> "afternoon"; in 18..22 -> "evening"; else -> "night" }
+        listOf("welcome back," to "", "just vibing," to "?", "good $part," to "", "raving," to "?", "cooling off," to "?", "relaxing," to "?").random(r)
     }
 }

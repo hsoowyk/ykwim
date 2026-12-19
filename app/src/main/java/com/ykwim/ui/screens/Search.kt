@@ -79,6 +79,8 @@ object SearchState {
     var page by mutableStateOf<Repo.Page?>(null)
     var pageKey by mutableStateOf("")
     var more by mutableStateOf(false)
+    /** A search to run as soon as the screen opens (mood chips on Home). */
+    var pending: String? = null
 }
 
 private val FILTERS = listOf(
@@ -93,7 +95,7 @@ private val FILTERS = listOf(
 private const val LYRICS = "lyrics"
 
 @Composable
-fun SearchScreen(bottomPad: Dp, currentId: String?, onOpenAlbum: (Album) -> Unit, onOpenArtist: (com.ykwim.data.Artist) -> Unit) {
+fun SearchScreen(bottomPad: Dp, currentId: String?, onOpenAlbum: (Album) -> Unit, onOpenArtist: (com.ykwim.data.Artist) -> Unit, onBack: () -> Unit) {
     val c = Yk.colors
     val s = SearchState
     val scope = rememberCoroutineScope()
@@ -125,7 +127,8 @@ fun SearchScreen(bottomPad: Dp, currentId: String?, onOpenAlbum: (Album) -> Unit
         delay(220)
         suggestions = runCatching { Repo.suggestions(s.query) }.getOrDefault(emptyList()).take(6)
     }
-    LaunchedEffect(Unit) { if (s.results == null) requester.requestFocus() }
+    // Opened from the top pill: straight to typing (or run what Home asked for).
+    LaunchedEffect(Unit) { val p = s.pending; s.pending = null; if (p != null) submit(p) else runCatching { requester.requestFocus() } }
     // Category view: full, paged results for one filter.
     LaunchedEffect(s.submitted, s.filter) {
         val key = s.submitted + "|" + s.filter
@@ -155,17 +158,20 @@ fun SearchScreen(bottomPad: Dp, currentId: String?, onOpenAlbum: (Album) -> Unit
     }
 
     Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.statusBars)) {
+        Row(Modifier.padding(start = 12.dp, end = 20.dp, top = 10.dp, bottom = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+        com.ykwim.ui.components.CircleButton(YkIcons.back, "Back", onClick = onBack)
+        Spacer(Modifier.width(8.dp))
         Row(
-            Modifier.padding(16.dp).fillMaxWidth().height(52.dp).clip(RoundedCornerShape(26.dp)).background(c.surface).padding(horizontal = 16.dp),
+            Modifier.weight(1f).height(44.dp).clip(RoundedCornerShape(50)).background(androidx.compose.ui.graphics.Color.Black.copy(alpha = 0.5f)).padding(horizontal = 16.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Icon(YkIcons.search, c.accent, size = 22.dp)
+            Icon(YkIcons.search, c.text.copy(alpha = 0.7f), size = 20.dp)
             Spacer(Modifier.width(10.dp))
             Box(Modifier.weight(1f)) {
-                if (s.query.isEmpty()) Txt("Songs, artists, albums…", size = 16.sp, weight = FontWeight.SemiBold, color = c.muted)
+                if (s.query.isEmpty()) Txt("Songs, artists, albums, a lyric…", size = 14.sp, weight = FontWeight.Medium, color = c.text.copy(alpha = 0.5f))
                 BasicTextField(
                     value = s.query, onValueChange = { s.query = it }, singleLine = true,
-                    textStyle = TextStyle(color = c.text, fontSize = 16.sp, fontWeight = FontWeight.Bold, fontFamily = Nunito),
+                    textStyle = TextStyle(color = c.text, fontSize = 14.sp, fontWeight = FontWeight.Medium, fontFamily = Nunito),
                     cursorBrush = SolidColor(c.accent),
                     keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
                     keyboardActions = KeyboardActions(onSearch = { submit(s.query) }),
@@ -177,6 +183,7 @@ fun SearchScreen(bottomPad: Dp, currentId: String?, onOpenAlbum: (Album) -> Unit
                     Icon(YkIcons.close, c.muted, size = 18.dp, contentDescription = "Clear")
                 }
             }
+        }
         }
         val r = s.results
         LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = bottomPad), verticalArrangement = Arrangement.spacedBy(10.dp)) {

@@ -31,18 +31,31 @@ data class YkColors(
     val accent2: Color,
     val onAccent: Color,
     val dark: Boolean,
+    /** Top of the page gradient (pages fade from this into [bg]). */
+    val bgTop: Color = bg,
+    /** Solid card behind rows, settings and chips. */
+    val card: Color = surface,
+    /** The full player's backdrop. */
+    val playerBg: Color = bg,
 )
 
+/** Brand orange and its pressed tone (design v2). */
+val Brand = Color(0xFFE55838)
+val BrandDeep = Color(0xFFE03E1A)
+
+/** Design v2: deep red pages, black cards, orange brand. */
 val DarkColors = YkColors(
-    bg = Color(0xFF121014), surface = Color(0xFF1C191F), surfaceHigh = Color(0xFF26222A),
-    text = Color(0xFFF4EEF0), textSoft = Color(0xFFD8CFD5), muted = Color(0xFFADA4AB),
-    accent = Color(0xFFFF8F8F), accent2 = Color(0xFFFFB38A), onAccent = Color(0xFF1A0F10), dark = true,
+    bg = Color(0xFF310001), surface = Color(0xFF1A0000), surfaceHigh = Color(0xFF45191A),
+    text = Color(0xFFFFFFFF), textSoft = Color(0xFFE8D7D5), muted = Color(0xFFB59C9A),
+    accent = Brand, accent2 = BrandDeep, onAccent = Color(0xFFFFFFFF), dark = true,
+    bgTop = Color(0xFF450002), card = Color(0xFF000000), playerBg = Color(0xFF310001),
 )
 
 val LightColors = YkColors(
     bg = Color(0xFFFFF7F7), surface = Color(0xFFFFFFFF), surfaceHigh = Color(0xFFF6E6E8),
     text = Color(0xFF2A2124), textSoft = Color(0xFF4A3D41), muted = Color(0xFF75666B),
-    accent = Color(0xFFD9566A), accent2 = Color(0xFFE88A70), onAccent = Color(0xFFFFFFFF), dark = false,
+    accent = Color(0xFFD9461F), accent2 = Color(0xFFE88A70), onAccent = Color(0xFFFFFFFF), dark = false,
+    bgTop = Color(0xFFFFE9E4), card = Color(0xFFFFFFFF),
 )
 
 val LocalColors = staticCompositionLocalOf { DarkColors }
@@ -72,6 +85,10 @@ val Display = FontFamily(
 /** Old name, kept so every screen picks up the new body face. */
 val Nunito = Body
 val Condensed = FontFamily(Font(R.font.barlow_condensed_semibold, FontWeight.SemiBold))
+/** Rows, nav labels, small titles: Cal Sans (one weight). */
+val Cal = FontFamily(Font(R.font.cal_sans, FontWeight.Normal))
+/** Wide display words (the name in the greeting, big labels): Special Gothic Expanded One. */
+val Expanded = FontFamily(Font(R.font.special_gothic, FontWeight.Normal))
 
 /** The shape language: every kind of thing has its own silhouette. */
 object Shapes {
@@ -85,6 +102,7 @@ object Shapes {
 
 /** Accent swatches: (dark-theme tone, light-theme tone, secondary). */
 val Accents = listOf(
+    Triple(Brand, Color(0xFFD9461F), BrandDeep), // ykwim orange
     Triple(Color(0xFFFF8F8F), Color(0xFFD9566A), Color(0xFFFFB38A)), // pastel red
     Triple(Color(0xFFFFB38A), Color(0xFFD06A2E), Color(0xFFFFD6A5)), // peach
     Triple(Color(0xFFC9A7FF), Color(0xFF7D4FD0), Color(0xFFFFB3E6)), // lilac
@@ -119,7 +137,7 @@ fun YkTheme(content: @Composable () -> Unit) {
         val (ad, al, a2) = Accents[accentIx.coerceIn(0, Accents.lastIndex)]
         var c = dyn ?: (if (dark) DarkColors else LightColors).copy(accent = if (dark) ad else al, accent2 = a2)
         // AMOLED: true black behind everything, surfaces just lifted off it.
-        if (dark && pure) c = c.copy(bg = Color.Black, surface = lerp(Color.Black, c.surface, 0.55f), surfaceHigh = lerp(Color.Black, c.surfaceHigh, 0.7f))
+        if (dark && pure) c = c.copy(bg = Color.Black, bgTop = lerp(Color.Black, c.bgTop, 0.35f), playerBg = Color.Black, surface = lerp(Color.Black, c.surface, 0.55f), surfaceHigh = lerp(Color.Black, c.surfaceHigh, 0.7f))
         c
     }
     val density = androidx.compose.ui.platform.LocalDensity.current

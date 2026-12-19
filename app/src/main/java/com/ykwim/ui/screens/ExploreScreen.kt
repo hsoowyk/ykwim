@@ -50,7 +50,7 @@ import com.ykwim.ui.theme.Yk
 
 /** Explore: moods & genres, charts by country, new releases. [ctx]'s arg is an explore id ("" = top). */
 @Composable
-fun ExploreScreen(id: String, ctx: RouteCtx, root: Boolean = false) {
+fun ExploreScreen(id: String, ctx: RouteCtx, root: Boolean = false, onSearch: () -> Unit = {}) {
     val c = Yk.colors
     var country by rememberSaveable(id) { mutableStateOf("") }
     var page by remember(id) { mutableStateOf<ExplorePage?>(null) }
@@ -61,13 +61,27 @@ fun ExploreScreen(id: String, ctx: RouteCtx, root: Boolean = false) {
         if (p == null) failed = true else page = p
     }
     val p = page
+    // Root Explore: pill tabs over the same page (for you = everything).
+    var tab by rememberSaveable { mutableStateOf(0) }
+    val shown = remember(p, tab) {
+        val all = p?.sections.orEmpty()
+        when (tab) {
+            1 -> all.filter { it.chart }
+            2 -> all.filter { !it.chart && it.moods.isEmpty() && (it.title.contains("new", true) || it.title.contains("release", true) || it.title.contains("lançamento", true)) }
+            3 -> all.filter { it.moods.isNotEmpty() }
+            else -> all
+        }.ifEmpty { all }
+    }
     LazyColumn(
         Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.statusBars),
         contentPadding = PaddingValues(bottom = ctx.bottomPad),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         item {
-            if (root) Txt("Explore", size = 26.sp, weight = FontWeight.Bold, modifier = Modifier.padding(start = 20.dp, top = 20.dp, bottom = 8.dp))
+            if (root) androidx.compose.foundation.layout.Column {
+                com.ykwim.ui.components.TopBar("Search songs, artists, lyrics…", onSearch)
+                com.ykwim.ui.components.PillTabs(listOf("for you", "charts", "new", "moods"), tab, Modifier.padding(top = 2.dp, bottom = 6.dp)) { tab = it }
+            }
             else Box(Modifier.padding(horizontal = 16.dp)) { Header(p?.title ?: if (id.isEmpty()) "Explore" else "…", ctx.back) }
         }
         if (p == null) {
@@ -85,7 +99,7 @@ fun ExploreScreen(id: String, ctx: RouteCtx, root: Boolean = false) {
                 }
             }
         }
-        p.sections.forEach { s -> section(s, ctx) }
+        (if (root && id.isEmpty()) shown else p.sections).forEach { s -> section(s, ctx) }
     }
 }
 
@@ -102,13 +116,14 @@ private fun androidx.compose.foundation.lazy.LazyListScope.section(s: ExploreSec
         s.songs.isNotEmpty() && (s.chart || s.kind == "tracks") -> {
             val shown = if (s.more.isNotEmpty()) s.songs.take(5) else s.songs
             itemsIndexed(shown, key = { i, x -> s.title + i + x.id }) { i, song ->
-                Row(Modifier.padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
-                    if (s.chart) {
-                        Txt("${i + 1}", size = 16.sp, weight = FontWeight.Black, color = Yk.colors.muted, modifier = Modifier.width(30.dp))
-                        Txt(when (s.trend[song.id]) { "up" -> "▲"; "down" -> "▼"; "new" -> "•"; else -> " " }, size = 11.sp, weight = FontWeight.Black,
-                            color = when (s.trend[song.id]) { "up" -> Color(0xFF43AA8B); "down" -> Color(0xFFE8505B); else -> Yk.colors.accent }, modifier = Modifier.width(16.dp))
+                Row(Modifier.padding(start = if (s.chart) 12.dp else 0.dp), verticalAlignment = Alignment.CenterVertically) {
+                    if (s.chart) androidx.compose.foundation.layout.Column(Modifier.width(30.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                        Txt("${i + 1}", size = 18.sp, weight = FontWeight.ExtraBold, family = com.ykwim.ui.theme.Display)
+                        val t = s.trend[song.id]
+                        if (t != null) Txt(when (t) { "up" -> "▲"; "down" -> "▼"; "new" -> "NEW"; else -> "—" }, size = 8.sp, weight = FontWeight.Bold,
+                            color = when (t) { "up" -> Color(0xFF7DFFB0); "down" -> Color(0xFFFF8F8F); "new" -> Color(0xFFFFD36B); else -> Yk.colors.muted })
                     }
-                    SongBanner(song, { PlayerConnection.play(s.songs, i) }, Modifier.weight(1f), highlight = song.id == ctx.currentId)
+                    com.ykwim.ui.components.SongRow(song, { PlayerConnection.play(s.songs, i) }, Modifier.weight(1f), highlight = song.id == ctx.currentId)
                 }
             }
         }

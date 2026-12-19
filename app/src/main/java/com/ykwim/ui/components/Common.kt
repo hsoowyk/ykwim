@@ -109,11 +109,6 @@ fun Cover(url: String, shape: Shape, size: Dp, modifier: Modifier = Modifier) {
     }
 }
 
-@Composable
-fun SectionTitle(text: String, modifier: Modifier = Modifier) {
-    Txt(text, size = 19.sp, weight = FontWeight.Black, modifier = modifier.padding(horizontal = 20.dp))
-}
-
 /**
  * Blurred cover. Android 12+: a small decode (128 px) through a real GPU blur, smooth at any
  * size. Older phones: a tiny decode stretched with bilinear filtering (no offscreen pass).

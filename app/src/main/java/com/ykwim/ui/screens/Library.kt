@@ -32,6 +32,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
@@ -57,18 +58,49 @@ import androidx.compose.foundation.horizontalScroll
 enum class SongListKind(val title: String) { Favorites("Favorites"), Cached("Cached"), Downloads("Downloads"), Liked("Liked songs") }
 
 @Composable
-fun LibraryScreen(bottomPad: Dp, onOpenList: (SongListKind) -> Unit, onLogin: () -> Unit, onPlaylists: () -> Unit, onLocal: (String) -> Unit = {}, onStats: () -> Unit = {}, onSmart: (SmartList) -> Unit = {}) {
+fun LibraryScreen(bottomPad: Dp, onOpenList: (SongListKind) -> Unit, onLogin: () -> Unit, onPlaylists: () -> Unit, onLocal: (String) -> Unit = {}, onStats: () -> Unit = {}, onSmart: (SmartList) -> Unit = {}, onSettings: () -> Unit = {}) {
     val signed = com.ykwim.data.Account.cookie.collectAsState().value != null
     val c = Yk.colors
     val favorites by LocalStore.favorites.collectAsState()
     val cached = rememberCached()
     val ctx = LocalContext.current
+    var query by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf("") }
+    var filter by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(0) }
+    val brain by com.ykwim.data.Brain.data.collectAsState()
+    val dl by com.ykwim.playback.Downloads.done.collectAsState()
+    val history by LocalStore.history.collectAsState()
+    Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.statusBars)) {
+    // The library's own search: filters what you already have, as you type.
+    Row(Modifier.padding(horizontal = 20.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Row(
+            Modifier.weight(1f).height(44.dp).clip(RoundedCornerShape(50)).background(Color.Black.copy(alpha = 0.5f)).padding(horizontal = 16.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Icon(YkIcons.search, c.text.copy(alpha = 0.7f), size = 20.dp)
+            Spacer(Modifier.width(10.dp))
+            Box(Modifier.weight(1f)) {
+                if (query.isEmpty()) Txt("Search your library…", size = 13.sp, weight = FontWeight.Medium, color = c.text.copy(alpha = 0.5f))
+                androidx.compose.foundation.text.BasicTextField(
+                    query, { query = it.take(80) }, singleLine = true, cursorBrush = androidx.compose.ui.graphics.SolidColor(c.accent),
+                    textStyle = androidx.compose.ui.text.TextStyle(color = c.text, fontSize = 13.sp, fontWeight = FontWeight.Medium, fontFamily = com.ykwim.ui.theme.Body),
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            }
+            if (query.isNotEmpty()) Box(Modifier.size(32.dp).press { query = "" }, contentAlignment = Alignment.Center) { Icon(YkIcons.close, c.muted, size = 16.dp, contentDescription = "Clear") }
+        }
+        com.ykwim.ui.components.CircleButton(YkIcons.settings, "Settings", onClick = onSettings)
+    }
+    if (query.isNotBlank()) { LibrarySearch(query, filter, { filter = it }, favorites, dl, history, brain.playlists, bottomPad, onLocal); return@Column }
     Column(
-        Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.statusBars).verticalScroll(rememberScrollState())
-            .padding(start = 16.dp, end = 16.dp, top = 18.dp, bottom = bottomPad),
+        Modifier.fillMaxSize().verticalScroll(rememberScrollState())
+            .padding(start = 16.dp, end = 16.dp, top = 4.dp, bottom = bottomPad),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        Txt("Library", size = 30.sp, weight = FontWeight.Black, modifier = Modifier.padding(start = 4.dp))
+        // Pinned: the two lists people open most.
+        Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.padding(horizontal = 4.dp)) {
+            PinCard(YkIcons.heartFilled, "Favorites", "${favorites.size}", Brush.linearGradient(listOf(Color(0xFFFF7A5C), Color(0xFF7A0B0B))), Modifier.weight(1f)) { onOpenList(SongListKind.Favorites) }
+            PinCard(YkIcons.download, "Downloads", "${dl.size}", Brush.linearGradient(listOf(Color(0xFF3A3A3A), Color(0xFF0D0D0D))), Modifier.weight(1f)) { onOpenList(SongListKind.Downloads) }
+        }
         Group("YouTube")
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             Tile(YkIcons.thumbUp, "Liked songs", if (signed) "From YouTube Music" else "Tap to sign in", true, Modifier.weight(1f)) { if (signed) onOpenList(SongListKind.Liked) else onLogin() }
@@ -76,12 +108,6 @@ fun LibraryScreen(bottomPad: Dp, onOpenList: (SongListKind) -> Unit, onLogin: ()
         }
         Tile(YkIcons.cache, "Cached", "${cached.size} songs ready offline-ish", true, Modifier.fillMaxWidth()) { onOpenList(SongListKind.Cached) }
         Group("ykwim")
-        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            Tile(YkIcons.heartFilled, "Favorites", "${favorites.size} songs", true, Modifier.weight(1f), accent = true) { onOpenList(SongListKind.Favorites) }
-            val dl by com.ykwim.playback.Downloads.done.collectAsState()
-            Tile(YkIcons.download, "Downloads", "${dl.size} songs offline", true, Modifier.weight(1f)) { onOpenList(SongListKind.Downloads) }
-        }
-        val brain by com.ykwim.data.Brain.data.collectAsState()
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             val today = remember(brain.log.size) { com.ykwim.data.Brain.receipt(1) }
             Tile(YkIcons.receipt, "Your listening", if (today.minutes > 0) "${today.minutes} min today · ${today.mood}" else "Stats & receipts", true, Modifier.weight(1f)) { onStats() }
@@ -91,16 +117,16 @@ fun LibraryScreen(bottomPad: Dp, onOpenList: (SongListKind) -> Unit, onLogin: ()
         }
         // Surprise me (meofishes): liked + most played + best rated + forgotten, minus the last two days.
         Row(
-            Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp)).background(Brush.linearGradient(listOf(c.accent.copy(alpha = 0.4f), c.accent2.copy(alpha = 0.25f))))
+            Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(Brush.linearGradient(listOf(c.accent.copy(alpha = 0.55f), Color.Black)))
                 .press { com.ykwim.data.Brain.surprise().takeIf { it.isNotEmpty() }?.let { PlayerConnection.play(it) } ?: android.widget.Toast.makeText(ctx, "Like or play a few songs first", android.widget.Toast.LENGTH_SHORT).show() }
                 .padding(18.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Icon(YkIcons.sparkle, c.accent, size = 28.dp)
+            Icon(YkIcons.sparkle, c.text, size = 26.dp)
             Spacer(Modifier.width(14.dp))
             Column(Modifier.weight(1f)) {
-                Txt("Surprise me", size = 17.sp, weight = FontWeight.Black)
-                Txt("Favorites, top songs, best rated and forgotten gems — nothing you played lately", size = 12.sp, weight = FontWeight.SemiBold, color = c.textSoft, maxLines = 2)
+                Txt("Surprise me", size = 17.sp, weight = FontWeight.Normal, family = com.ykwim.ui.theme.Cal)
+                Txt("Favorites, top songs, best rated and forgotten gems — nothing you played lately", size = 12.sp, weight = FontWeight.Normal, color = c.textSoft, maxLines = 2)
             }
         }
         Group("Smart lists")
@@ -140,11 +166,52 @@ fun LibraryScreen(bottomPad: Dp, onOpenList: (SongListKind) -> Unit, onLogin: ()
                 com.ykwim.ui.components.Cover(p.songs.firstOrNull()?.thumb.orEmpty(), com.ykwim.ui.theme.Shapes.playlist, 52.dp)
                 Spacer(Modifier.width(12.dp))
                 Column(Modifier.weight(1f)) {
-                    Txt(p.name, size = 15.sp, weight = FontWeight.ExtraBold)
-                    Txt("${p.songs.size} songs", size = 12.sp, weight = FontWeight.SemiBold, color = c.muted)
+                    Txt(p.name, size = 15.sp, weight = FontWeight.Normal, family = com.ykwim.ui.theme.Cal)
+                    Txt("${p.songs.size} songs", size = 12.sp, weight = FontWeight.Normal, color = c.muted)
                 }
             }
         }
+    }
+    }
+}
+
+/** Wide pinned card at the top of Library (Favorites, Downloads). */
+@Composable
+private fun PinCard(icon: ImageVector, title: String, count: String, bg: Brush, modifier: Modifier, onClick: () -> Unit) {
+    Box(modifier.height(72.dp).clip(RoundedCornerShape(16.dp)).background(bg).press(scaleTo = 0.96f, onClick = onClick).padding(horizontal = 14.dp, vertical = 12.dp)) {
+        Icon(icon, Color.White, size = 22.dp, modifier = Modifier.align(Alignment.TopStart))
+        Txt(count, size = 12.sp, weight = FontWeight.SemiBold, color = Color.White.copy(alpha = 0.8f), modifier = Modifier.align(Alignment.TopEnd))
+        Txt(title, size = 15.sp, weight = FontWeight.Bold, color = Color.White, modifier = Modifier.align(Alignment.BottomStart))
+    }
+}
+
+/** What matches the library search: songs you keep or played, and your playlists. */
+@Composable
+private fun LibrarySearch(query: String, filter: Int, onFilter: (Int) -> Unit, favorites: List<Song>, downloads: List<Song>, history: List<Song>, playlists: List<com.ykwim.data.LocalPlaylist>, bottomPad: Dp, onLocal: (String) -> Unit) {
+    val q = remember(query) { com.ykwim.library.Values.norm(query) }
+    val songs = remember(q, favorites, downloads, history, playlists) {
+        (favorites + downloads + playlists.flatMap { it.songs } + history).distinctBy { it.id }
+            .filter { com.ykwim.library.Values.norm(it.title + " " + it.artist + " " + it.album).contains(q) }.take(200)
+    }
+    val lists = remember(q, playlists) { playlists.filter { com.ykwim.library.Values.norm(it.name).contains(q) || it.songs.any { s -> com.ykwim.library.Values.norm(s.title + " " + s.artist).contains(q) } } }
+    val currentId = com.ykwim.playback.PlayerConnection.ui.collectAsState().value.current?.id
+    androidx.compose.foundation.lazy.LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = bottomPad)) {
+        item { com.ykwim.ui.components.PillTabs(listOf("All", "Songs", "Playlists"), filter, Modifier.padding(bottom = 8.dp), onFilter) }
+        if (filter != 1 && lists.isNotEmpty()) items(lists.size) { i ->
+            val p = lists[i]
+            Row(Modifier.fillMaxWidth().height(60.dp).press(scaleTo = 0.97f) { onLocal(p.id) }.padding(horizontal = 20.dp), verticalAlignment = Alignment.CenterVertically) {
+                com.ykwim.ui.components.Cover(p.songs.firstOrNull()?.thumb.orEmpty(), RoundedCornerShape(12.dp), 44.dp)
+                Spacer(Modifier.width(12.dp))
+                Column(Modifier.weight(1f)) {
+                    Txt(p.name, size = 15.sp, weight = FontWeight.Normal, family = com.ykwim.ui.theme.Cal)
+                    Txt("Playlist · ${p.songs.size} songs", size = 12.sp, weight = FontWeight.Normal, color = Yk.colors.muted)
+                }
+            }
+        }
+        if (filter != 2) items(songs.size) { i ->
+            com.ykwim.ui.components.SongRow(songs[i], { PlayerConnection.play(songs, i) }, highlight = songs[i].id == currentId)
+        }
+        if (songs.isEmpty() && lists.isEmpty()) item { EmptyNote("Nothing here", "No song or playlist in your library matches \"$query\".") }
     }
 }
 

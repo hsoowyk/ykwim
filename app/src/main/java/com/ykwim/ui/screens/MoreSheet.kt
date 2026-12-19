@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -302,7 +303,7 @@ private fun SleepRow() {
 }
 
 @Composable
-private fun TogetherPanel() {
+internal fun TogetherPanel() {
     val c = Yk.colors
     val ctx = LocalContext.current
     val room by Together.room.collectAsState()
@@ -385,5 +386,19 @@ private fun TogetherPanel() {
                 Txt("Leave", size = 13.sp, weight = FontWeight.Black)
             }
         }
+    }
+}
+
+/** Listen Together on its own page (the people button on Home). */
+@Composable
+fun TogetherScreen(ctx: com.ykwim.ui.RouteCtx) {
+    androidx.compose.foundation.layout.Column(
+        Modifier.fillMaxSize().windowInsetsPadding(androidx.compose.foundation.layout.WindowInsets.statusBars)
+            .verticalScroll(androidx.compose.foundation.rememberScrollState()).padding(start = 16.dp, end = 16.dp, bottom = ctx.bottomPad),
+        verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(12.dp),
+    ) {
+        Header("together", ctx.back)
+        Txt("Listen with friends in real time. Works with Metrolist, SimpMusic and meofishes rooms.", size = 13.sp, weight = FontWeight.Normal, color = Yk.colors.textSoft, maxLines = 3)
+        TogetherPanel()
     }
 }

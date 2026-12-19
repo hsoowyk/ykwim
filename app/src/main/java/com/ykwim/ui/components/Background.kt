@@ -38,8 +38,9 @@ fun rememberCoverTint(url: String?): State<CoverTint> {
     val c = Yk.colors
     val fallback = CoverTint(c.accent, c.accent2, Color(0xFF6B2D5C))
     val context = LocalContext.current
-    return produceState(fallback, url) {
+    return produceState(url?.let { TintCache[it] } ?: fallback, url) {
         if (url.isNullOrBlank()) { value = fallback; return@produceState }
+        TintCache[url]?.let { value = it; return@produceState }
         val result = SingletonImageLoader.get(context).execute(
             ImageRequest.Builder(context).data(url).allowHardware(false).size(96).build()
         )
@@ -51,8 +52,17 @@ fun rememberCoverTint(url: String?): State<CoverTint> {
             primary = primary,
             secondary = sw(p.lightVibrantSwatch, p.vibrantSwatch, p.lightMutedSwatch) ?: fallback.secondary,
             tertiary = sw(p.darkVibrantSwatch, p.darkMutedSwatch, p.mutedSwatch) ?: fallback.tertiary,
-        )
+        ).also { TintCache[url] = it }
     }
+}
+
+/** Cover colours already worked out, by cover URL (lists reuse them instead of decoding again). */
+private object TintCache {
+    private val map = object : LinkedHashMap<String, CoverTint>(64, 0.75f, true) {
+        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, CoverTint>?) = size > 160
+    }
+    @Synchronized operator fun get(url: String): CoverTint? = map[url]
+    @Synchronized operator fun set(url: String, t: CoverTint) { map[url] = t }
 }
 
 /**

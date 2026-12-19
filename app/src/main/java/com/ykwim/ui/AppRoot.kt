@@ -50,6 +50,8 @@ import com.ykwim.ui.components.Txt
 import com.ykwim.ui.components.YkIcons
 import com.ykwim.ui.components.press
 import com.ykwim.ui.components.rememberMotion
+import com.ykwim.ui.components.pageBackground
+import androidx.compose.animation.animateContentSize
 import com.ykwim.ui.screens.AlbumScreen
 import com.ykwim.ui.screens.HomeScreen
 import com.ykwim.ui.screens.LibraryScreen
@@ -61,10 +63,14 @@ import com.ykwim.ui.screens.SongListKind
 import com.ykwim.ui.screens.SongListScreen
 import com.ykwim.ui.theme.Yk
 
-enum class Tab(val label: String, val icon: ImageVector) { Home("Home", YkIcons.home), Library("Library", YkIcons.library), Search("Search", YkIcons.search), Explore("Explore", YkIcons.explore) }
-
-/** Bottom bar order (the design: Home, Explore, Search, Library). Tab ordinals stay as saved in settings. */
-private val TabOrder = listOf(Tab.Home, Tab.Explore, Tab.Search, Tab.Library)
+/**
+ * The three tabs (design v2). Search is no tab any more: the pill at the top of every tab opens it.
+ * [saved] is the number kept in settings (older versions stored 0 Home, 1 Library, 2 Search, 3 Explore).
+ */
+enum class Tab(val label: String, val icon: ImageVector, val saved: Int) {
+    Home("Home", YkIcons.home, 0), Explore("Explore", YkIcons.explore, 3), Library("Library", YkIcons.library, 1);
+    companion object { fun fromSaved(n: Int) = entries.firstOrNull { it.saved == n } ?: Home }
+}
 
 /** A pushed page on top of a tab. Tiny hand-rolled back stack: no navigation library needed. */
 sealed interface Page {
@@ -81,6 +87,7 @@ sealed interface Page {
     data object Blocked : Page
     data class Smart(val kind: com.ykwim.ui.screens.SmartList) : Page
     data object Plugins : Page
+    data object Search : Page
     /** A feature screen from [RouteScreen] (ui/Routes.kt). */
     data class Route(val name: String, val arg: String = "") : Page
 }
@@ -94,7 +101,7 @@ fun AppRoot() {
     if (!setupDone) { com.ykwim.ui.screens.SetupScreen { }; return }
     val c = Yk.colors
     val ui by PlayerConnection.ui.collectAsState()
-    var tab by rememberSaveable { mutableStateOf(Tab.entries.getOrElse(com.ykwim.data.Prefs.startTab.value) { Tab.Home }) }
+    var tab by rememberSaveable { mutableStateOf(Tab.fromSaved(com.ykwim.data.Prefs.startTab.value)) }
     val stack = remember { mutableStateListOf<Page>() }
     var playerOpen by rememberSaveable { mutableStateOf(false) }
     var queueOpen by rememberSaveable { mutableStateOf(false) }
@@ -160,19 +167,20 @@ fun AppRoot() {
     val bottomPad = if (ui.current != null) 170.dp else 96.dp
     val currentId = ui.current?.id
 
-    Box(Modifier.fillMaxSize().background(c.bg)) {
+    Box(Modifier.fillMaxSize().background(c.bg).pageBackground()) {
         val top = stack.lastOrNull()
         AnimatedContent(
             targetState = top ?: tab,
-            transitionSpec = { pageTransition(com.ykwim.plugins.Looks.ani) },
+            // Tabs cross-fade; pushed pages use the look's transition.
+            transitionSpec = { if (initialState is Tab && targetState is Tab) fadeIn(tween(180)) togetherWith fadeOut(tween(120)) else pageTransition(com.ykwim.plugins.Looks.ani) },
             label = "page",
         ) { target ->
             when (target) {
-                Tab.Home -> HomeScreen(bottomPad, currentId, { stack.add(Page.Settings) }, { stack.add(Page.AlbumPage(it)) }, { stack.add(Page.ArtistP(it)) })
+                Tab.Home -> HomeScreen(bottomPad, currentId, { stack.add(Page.Settings) }, { stack.add(Page.AlbumPage(it)) }, { stack.add(Page.ArtistP(it)) }, onSearch = { stack.add(Page.Search) })
                 Tab.Library -> LibraryScreen(bottomPad, { stack.add(Page.List(it)) }, onLogin = { stack.add(Page.Login) }, onPlaylists = { stack.add(Page.Playlists) },
-                    onLocal = { stack.add(Page.LocalList(it)) }, onStats = { stack.add(Page.Stats) }, onSmart = { stack.add(Page.Smart(it)) })
-                Tab.Search -> SearchScreen(bottomPad, currentId, { stack.add(Page.AlbumPage(it)) }, { stack.add(Page.ArtistP(it)) })
-                Tab.Explore -> com.ykwim.ui.screens.ExploreScreen("", RouteCtx(bottomPad, currentId, { tab = Tab.Home }, { stack.add(it) }), root = true)
+                    onLocal = { stack.add(Page.LocalList(it)) }, onStats = { stack.add(Page.Stats) }, onSmart = { stack.add(Page.Smart(it)) }, onSettings = { stack.add(Page.Settings) })
+                Page.Search -> SearchScreen(bottomPad, currentId, { stack.add(Page.AlbumPage(it)) }, { stack.add(Page.ArtistP(it)) }) { stack.removeAt(stack.lastIndex) }
+                Tab.Explore -> com.ykwim.ui.screens.ExploreScreen("", RouteCtx(bottomPad, currentId, { tab = Tab.Home }, { stack.add(it) }), root = true, onSearch = { stack.add(Page.Search) })
                 is Page.AlbumPage -> AlbumScreen(target.album, bottomPad, currentId) { stack.removeAt(stack.lastIndex) }
                 is Page.List -> SongListScreen(target.kind, bottomPad, currentId) { stack.removeAt(stack.lastIndex) }
                 is Page.ArtistP -> com.ykwim.ui.screens.ArtistScreen(target.artist, bottomPad, { stack.removeAt(stack.lastIndex) }) { stack.add(Page.AlbumPage(it)) }
@@ -192,12 +200,12 @@ fun AppRoot() {
         }
 
         // Soft fade so content melts under the floating mini player and nav bar.
-        if (top !is Page.Login && top !is Page.DiscordLogin) Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(bottomPad).background(Brush.verticalGradient(listOf(c.bg.copy(alpha = 0f), c.bg.copy(alpha = 0.92f)))))
+        if (top !is Page.Login && top !is Page.DiscordLogin) Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(bottomPad).background(Brush.verticalGradient(listOf(c.bg.copy(alpha = 0f), c.bg.copy(alpha = 0.9f)))))
 
         val immersive = top is Page.Login || top is Page.DiscordLogin
         if (!immersive) Column(Modifier.align(Alignment.BottomCenter).windowInsetsPadding(WindowInsets.navigationBars).padding(bottom = 4.dp)) {
-            AnimatedVisibility(ui.current != null, enter = slideInVertically { it } + fadeIn(), exit = slideOutVertically { it } + fadeOut()) {
-                MiniPlayer(ui, onOpen = { playerOpen = true }, modifier = Modifier.padding(bottom = 2.dp))
+            AnimatedVisibility(ui.current != null && !playerOpen, enter = slideInVertically { it } + fadeIn(), exit = slideOutVertically { it } + fadeOut()) {
+                MiniPlayer(ui, onOpen = { playerOpen = true }, modifier = Modifier.padding(bottom = 8.dp))
             }
             NavBar(tab) { t -> if (t == tab) stack.clear() else { stack.clear(); tab = t } }
         }
@@ -244,19 +252,31 @@ fun AppRoot() {
     }
 }
 
+/**
+ * Bottom bar (design v2): a dark pill; the open tab is a lighter pill with its icon and name,
+ * the others are icons only. Tapping the open tab again goes back to its top.
+ */
 @Composable
 private fun NavBar(selected: Tab, onSelect: (Tab) -> Unit) {
     val c = Yk.colors
-    Row(Modifier.fillMaxWidth().padding(top = 6.dp, bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-        TabOrder.forEach { t ->
+    Row(
+        Modifier.padding(horizontal = 20.dp, vertical = 6.dp).fillMaxWidth().height(56.dp).clip(RoundedCornerShape(50))
+            .background(androidx.compose.ui.graphics.Color.Black.copy(alpha = 0.55f)).padding(horizontal = 5.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(4.dp),
+    ) {
+        Tab.entries.forEach { t ->
             val on = t == selected
-            val col by androidx.compose.animation.animateColorAsState(if (on) c.accent else c.muted, label = "tab")
-            androidx.compose.foundation.layout.Column(
-                Modifier.weight(1f).height(52.dp).press(scaleTo = 0.9f) { onSelect(t) },
-                horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = androidx.compose.foundation.layout.Arrangement.Center,
+            if (on) Row(
+                Modifier.height(46.dp).clip(RoundedCornerShape(50)).background(c.text.copy(alpha = 0.18f)).press(scaleTo = 0.94f) { onSelect(t) }
+                    .padding(start = 12.dp, end = 18.dp).animateContentSize(),
+                verticalAlignment = Alignment.CenterVertically,
             ) {
-                Icon(t.icon, col, size = 22.dp, contentDescription = t.label)
-                Txt(t.label, size = 11.sp, weight = if (on) FontWeight.ExtraBold else FontWeight.Normal, color = col, modifier = Modifier.padding(top = 4.dp))
+                Icon(t.icon, c.text, size = 24.dp, contentDescription = t.label)
+                androidx.compose.foundation.layout.Spacer(Modifier.size(8.dp))
+                Txt(t.label, size = 16.sp, weight = FontWeight.Normal, family = com.ykwim.ui.theme.Cal)
+            } else Box(Modifier.weight(1f).height(46.dp).clip(RoundedCornerShape(50)).press(scaleTo = 0.88f) { onSelect(t) }, contentAlignment = Alignment.Center) {
+                Icon(t.icon, c.text.copy(alpha = 0.8f), size = 24.dp, contentDescription = t.label)
             }
         }
     }

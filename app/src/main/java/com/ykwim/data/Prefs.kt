@@ -37,7 +37,8 @@ object Prefs {
     val pureBlack = pref("pureBlack", false)
     val materialYou = pref("materialYou", false)  // wallpaper colors (Android 12+)
     val uiScale = pref("uiScale", 1f)             // 0.8 … 1.2: sizes and margins
-    val startTab = pref("startTab", 0)            // 0 Home, 1 Library, 2 Search
+    val startTab = pref("startTab", 0)            // stored as the old tab numbers: 0 Home, 1 Library, (2 Search → Home), 3 Explore
+    val marquee = pref("marquee", true)           // long titles scroll by themselves
     val homeHidden = pref("homeHidden", "")       // comma-separated HomeShelf keys
     val squareCovers = pref("squareCovers", false) // song covers as rounded squares instead of discs
     val palette = pref("palette", 0)              // Palettes (0 = ykwim)
