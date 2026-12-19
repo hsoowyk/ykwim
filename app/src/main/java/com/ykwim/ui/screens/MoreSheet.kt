@@ -145,38 +145,16 @@ fun MoreSheet(ui: PlayerUi, onClose: () -> Unit, onQueue: () -> Unit) {
                 }
             }
             val ctx2 = LocalContext.current
-            OptRow(YkIcons.pin, "Bookmark this moment", "Bookmarks and saved queues are in Library") {
+            OptRow(YkIcons.pin, "Bookmark this moment", "Save where you are in this song") {
                 ui.current?.let { com.ykwim.playback.SongRules.bookmark(it, com.ykwim.playback.PlayerConnection.positionMs)
                     android.widget.Toast.makeText(ctx2, "Saved at ${(com.ykwim.playback.PlayerConnection.positionMs / 1000).formatTime()}", android.widget.Toast.LENGTH_SHORT).show() }
             }
+            OptRow(YkIcons.pin, "Bookmarks", "Jump back to saved moments") { onClose(); com.ykwim.ui.Nav.open("bookmarks") }
+            OptRow(YkIcons.queue, "Saved queues", "Bring back an old queue") { onClose(); com.ykwim.ui.Nav.open("queues") }
             OptRow(YkIcons.people, "Listen together", "Start or join a room") { onClose(); com.ykwim.ui.Nav.open("together") }
             ui.current?.let { cur -> OptRow(YkIcons.more, "More for this song", "Playlist, radio, artist, remember speed, hide…") { onClose(); SongMenu.open(cur) } }
             Spacer(Modifier.height(12.dp))
         }
-    }
-}
-
-@Composable
-private fun PlayModeRow(ui: PlayerUi) {
-    val left by com.ykwim.playback.RepeatN.left.collectAsState()
-    val repeatLabel = when {
-        left > 0 -> "Repeat ×$left more"
-        ui.repeat == androidx.media3.common.Player.REPEAT_MODE_ALL -> "Repeat all"
-        ui.repeat == androidx.media3.common.Player.REPEAT_MODE_ONE -> "Repeat one"
-        else -> "Repeat off"
-    }
-    ChipRow(listOf("Shuffle" to ui.shuffle, repeatLabel to (ui.repeat != androidx.media3.common.Player.REPEAT_MODE_OFF))) { i ->
-        if (i == 0) com.ykwim.playback.PlayerConnection.setShuffle(!ui.shuffle) else com.ykwim.playback.PlayerConnection.cycleRepeat()
-    }
-    if (ui.shuffle) {
-        Spacer(Modifier.height(8.dp))
-        val mode by com.ykwim.playback.PlaybackPrefs.shuffleMode.state.collectAsState()
-        ChipRow(com.ykwim.playback.ShuffleModes.MODES.mapIndexed { i, m -> m to (mode == i) }) { com.ykwim.playback.PlaybackPrefs.shuffleMode.set(it) }
-    }
-    Spacer(Modifier.height(8.dp))
-    val times = listOf(1, 2, 3, 5, 10)
-    ChipRow(listOf("Play again:" to false) + times.map { "${it}×" to (left == it) }) { i ->
-        if (i > 0) com.ykwim.playback.PlayerConnection.repeatTimes(times[i - 1])
     }
 }
 
@@ -463,9 +441,16 @@ fun SoundSheet(onClose: () -> Unit) {
                     com.ykwim.ui.components.SliderRow("Tone", st, -6f..6f, 1f, { v -> if (v == 0f) "0" else "%+d".format(v.toInt()) }) { Prefs.pitch.set(Math.pow(2.0, it / 12.0).toFloat()) }
                     Spacer(Modifier.height(6.dp))
                     val presets = com.ykwim.playback.Effects.MODES.drop(1)
-                    ChipRow(presets.mapIndexed { i, m -> m to (mode == i + 1) } + listOf("Rain" to (amb == 1))) { i ->
-                        if (i < presets.size) Prefs.soundMode.set(if (mode == i + 1) 0 else i + 1) else Prefs.ambient.set(if (amb == 1) 0 else 1)
-                    }
+                    ChipRow(presets.mapIndexed { i, m -> m to (mode == i + 1) }) { i -> Prefs.soundMode.set(if (mode == i + 1) 0 else i + 1) }
+                    val follows by Prefs.pitchFollows.state.collectAsState()
+                    Spacer(Modifier.height(6.dp))
+                    ChipRow(listOf("Pitch follows speed" to follows)) { Prefs.pitchFollows.set(!follows) }
+                    Spacer(Modifier.height(10.dp))
+                    Txt("AMBIENT", size = 11.sp, weight = FontWeight.Bold, color = c.muted, letterSpacing = 1.2.sp)
+                    Spacer(Modifier.height(6.dp))
+                    val ambient = com.ykwim.playback.Effects.AMBIENT.drop(1)
+                    ChipRow(ambient.mapIndexed { i, m -> m to (amb == i + 1) }) { i -> Prefs.ambient.set(if (amb == i + 1) 0 else i + 1) }
+                    if (amb > 0) com.ykwim.ui.components.SliderRow("Ambient volume", Prefs.ambientVol.state.collectAsState().value, 0.05f..1f, 0.05f, { "${(it * 100).toInt()}%" }) { Prefs.ambientVol.set(it) }
                 }
             })
             val norm by Prefs.normalize.state.collectAsState()

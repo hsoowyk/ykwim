@@ -174,11 +174,3 @@ private fun Label(text: String) {
     Txt(text.uppercase(), size = 11.sp, weight = FontWeight.Bold, color = Yk.colors.text.copy(alpha = 0.55f), letterSpacing = 0.8.sp, modifier = Modifier.padding(start = 8.dp, top = 12.dp, bottom = 4.dp))
 }
 
-@Composable
-private fun ModeButton(icon: androidx.compose.ui.graphics.vector.ImageVector, on: Boolean, label: String, onClick: () -> Unit) {
-    val c = Yk.colors
-    Box(
-        Modifier.size(44.dp).clip(RoundedCornerShape(22.dp)).background(if (on) c.accent.copy(alpha = 0.18f) else androidx.compose.ui.graphics.Color.Transparent).press(onClick = onClick),
-        contentAlignment = Alignment.Center,
-    ) { Icon(icon, if (on) c.accent else c.muted, size = 22.dp, contentDescription = label) }
-}

@@ -236,19 +236,6 @@ fun WhyChip(reason: String, modifier: Modifier = Modifier) {
 }
 
 @Composable
-private fun Action(icon: ImageVector, label: String, modifier: Modifier, onClick: () -> Unit) {
-    val c = Yk.colors
-    Column(
-        modifier.clip(RoundedCornerShape(14.dp)).background(androidx.compose.ui.graphics.Color.Black.copy(alpha = 0.4f)).press(onClick = onClick).padding(vertical = 14.dp, horizontal = 6.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-    ) {
-        Icon(icon, c.accent, size = 22.dp)
-        Spacer(Modifier.height(6.dp))
-        Txt(label, size = 12.sp, weight = FontWeight.Bold)
-    }
-}
-
-@Composable
 fun Pill(text: String, on: Boolean, modifier: Modifier = Modifier, icon: ImageVector? = null, onClick: () -> Unit) {
     val c = Yk.colors
     // Design v2 chip: brand when on, see-through black otherwise.
