@@ -18,14 +18,14 @@ to the new address on its next start.
 
 | Package | What it does |
 |---|---|
-| `youtube_music.yk.src` ★ | YouTube Music: search, home, explore, radio, artists, albums, streams, sign-in |
-| `ykwim_lyrics.yk.fnt` ★ | Word-synced lyrics (Better Lyrics, Unison, lrc.red, Kugou, NetEase), LRCLIB, Genius |
-| `spotify_links.yk.src` | Opens Spotify playlist, album and track links (played through YouTube Music) |
-| `lastfm.yk.evt` | Scrobbles to Last.fm (your own API key) |
-| `deezer.yk.src` | Deezer search and charts (played through YouTube Music) |
-| `radio_browser.yk.src` | Thousands of internet radios |
-| `listenbrainz.yk.evt` | Scrobbles to ListenBrainz |
-| `subsonic.yk.src` | Your own Navidrome / Subsonic server |
+| `youtube_music.ykp` ★ | YouTube Music: search, home, explore, radio, artists, albums, streams, sign-in; also opens Spotify links |
+| `ykwim_lyrics.ykp` ★ | Word-synced lyrics (Better Lyrics, Unison, lrc.red, Kugou, NetEase), LRCLIB, Genius |
+| `scrobble.ykp` | Scrobbles to Last.fm and/or ListenBrainz |
+| `discover.ykp` | Deezer charts and search (played through YouTube Music) + thousands of internet radios |
+| `subsonic.ykp` | Your own Navidrome / Subsonic server |
+
+One plugin does several things: a plugin lists what it can do in `capabilities`, and `replaces`
+names the old plugins it takes over (ykwim moves their settings over and removes them).
 
 ★ = pre-selected in the first-run setup.
 

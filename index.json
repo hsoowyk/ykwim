@@ -7,17 +7,35 @@
       "kind": "plugin",
       "id": "youtube-music",
       "name": "YouTube Music",
-      "version": "1.0.0",
+      "version": "1.2.0",
       "author": "ykwim",
-      "description": "Songs, albums, artists, home feed and radio from YouTube Music, with NewPipe Extractor. Plays through fast YouTube clients (Android VR, iOS, NewPipe, YT Music, TV) and moves to the next one when a stream breaks. Sign in to sync likes and see your playlists.",
+      "description": "Songs, albums, artists, home feed, radio and Explore (moods & genres, charts, new releases) from YouTube Music, with NewPipe Extractor. Plays through fast YouTube clients (Android VR, iOS, NewPipe, YT Music, TV) and moves to the next one when a stream breaks. Also opens Spotify playlist, album and track links (share them to ykwim or paste them in search). Sign in to sync likes and see your playlists.",
       "types": [
         "src",
         "fnt",
         "evt"
       ],
+      "capabilities": [
+        "search",
+        "suggest",
+        "home",
+        "recommend",
+        "open",
+        "artist",
+        "link",
+        "track",
+        "stream",
+        "playlists",
+        "account",
+        "events",
+        "explore"
+      ],
       "runtime": "dex",
-      "url": "default/youtube_music.yk.src",
-      "recommended": true
+      "url": "default/youtube_music.ykp",
+      "recommended": true,
+      "replaces": [
+        "spotify-links"
+      ]
     },
     {
       "kind": "plugin",
@@ -29,80 +47,56 @@
       "types": [
         "fnt"
       ],
+      "capabilities": [
+        "lyrics"
+      ],
       "runtime": "dex",
-      "url": "default/ykwim_lyrics.yk.fnt",
+      "url": "default/ykwim_lyrics.ykp",
       "recommended": true
     },
     {
       "kind": "plugin",
-      "id": "spotify-links",
-      "name": "Spotify links",
-      "version": "1.0.0",
+      "id": "scrobble",
+      "name": "Scrobble",
+      "version": "2.0.0",
       "author": "ykwim",
-      "description": "Open Spotify playlist, album and track links in ykwim (share them to ykwim or paste them in search). Songs play through your YouTube source plugin.",
-      "types": [
-        "src"
-      ],
-      "runtime": "script",
-      "url": "default/spotify_links.yk.src",
-      "recommended": false
-    },
-    {
-      "kind": "plugin",
-      "id": "lastfm",
-      "name": "Last.fm",
-      "version": "1.0.0",
-      "author": "ykwim",
-      "description": "Scrobbles what you listen to on Last.fm and shows it as \"now playing\". Needs your own API key and secret (free at last.fm/api/account/create) and your Last.fm login.",
+      "description": "Sends what you listen to to Last.fm and ListenBrainz (\"now playing\" and scrobbles). Fill in the service you use; the other stays off. Last.fm needs your own API key and secret (free at last.fm/api/account/create) and your login; ListenBrainz needs your user token from listenbrainz.org/settings.",
       "types": [
         "evt"
       ],
+      "capabilities": [
+        "events"
+      ],
       "runtime": "script",
-      "url": "default/lastfm.yk.evt",
-      "recommended": false
+      "url": "default/scrobble.ykp",
+      "recommended": false,
+      "replaces": [
+        "lastfm",
+        "listenbrainz"
+      ]
     },
     {
       "kind": "plugin",
-      "id": "deezer",
-      "name": "Deezer (search & charts)",
-      "version": "1.0.0",
-      "author": "meofishes (via meofishes)",
-      "description": "Search, charts and artist radios from the public Deezer API, with real album covers. Metadata only: tracks are played through an fnt plugin with \"match\" (e.g. yt-dlp). 100% declarative.",
+      "id": "discover",
+      "name": "Discover",
+      "version": "2.0.0",
+      "author": "ykwim",
+      "description": "Deezer charts, search and artist radios (with real album covers), plus thousands of internet radios from radio-browser.info. Deezer songs play through YouTube Music, matched by artist and title; radios play straight from the station.",
       "types": [
         "src"
       ],
-      "runtime": "declarative",
-      "url": "default/deezer.yk.src",
-      "recommended": false
-    },
-    {
-      "kind": "plugin",
-      "id": "radio-browser",
-      "name": "Radio Browser",
-      "version": "1.1.0",
-      "author": "meofishes (via meofishes)",
-      "description": "Thousands of online radios from radio-browser.info. 100% declarative: only endpoints and field mapping, no code.",
-      "types": [
-        "fnt",
-        "src"
-      ],
-      "runtime": "declarative",
-      "url": "default/radio_browser.yk.src",
-      "recommended": false
-    },
-    {
-      "kind": "plugin",
-      "id": "listenbrainz",
-      "name": "ListenBrainz",
-      "version": "1.0.0",
-      "author": "meofishes (via meofishes)",
-      "description": "Scrobbles what you listen to on ListenBrainz. Example evt (events) plugin.",
-      "types": [
-        "evt"
+      "capabilities": [
+        "search",
+        "home",
+        "recommend"
       ],
       "runtime": "script",
-      "url": "default/listenbrainz.yk.evt",
-      "recommended": false
+      "url": "default/discover.ykp",
+      "recommended": false,
+      "replaces": [
+        "deezer",
+        "radio-browser"
+      ]
     },
     {
       "kind": "plugin",
@@ -116,8 +110,9 @@
         "fnt",
         "evt"
       ],
+      "capabilities": [],
       "runtime": "script",
-      "url": "default/subsonic.yk.src",
+      "url": "default/subsonic.ykp",
       "recommended": false
     }
   ]
