@@ -129,7 +129,6 @@ internal class ScriptRuntime(p: Plugin) : Runtime(p) {
         try {
             p.manifest.requires.forEach { dep ->
                 val d = Plugins.find(dep) ?: error("needs the dep plugin \"$dep\", which is not installed")
-                require(Manifest.T_DEP in d.manifest.kinds) { "\"$dep\" is not a dep plugin" }
                 require(Plugins.isEnabled(dep)) { "needs \"$dep\", which is disabled" }
             }
             val sc = cx.initSafeStandardObjects()

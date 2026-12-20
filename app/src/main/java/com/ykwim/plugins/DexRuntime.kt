@@ -46,7 +46,6 @@ internal class DexRuntime(p: Plugin) : Runtime(p) {
         fun loader(p: Plugin): ClassLoader = loaders.getOrPut(p.id) {
             val parent = p.manifest.requires.firstNotNullOfOrNull { dep ->
                 val d = Plugins.find(dep) ?: error("needs the dep plugin \"$dep\", which is not installed")
-                require(Manifest.T_DEP in d.manifest.kinds) { "\"$dep\" is not a dep plugin" }
                 require(Plugins.isEnabled(dep)) { "needs \"$dep\", which is disabled" }
                 if (d.manifest.isDex) loader(d) else null
             } ?: ClassLoader.getSystemClassLoader()

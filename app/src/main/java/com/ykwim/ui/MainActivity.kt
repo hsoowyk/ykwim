@@ -28,7 +28,7 @@ class MainActivity : ComponentActivity() {
 
     /** VIEW links and shared text both end up as a URL for AppRoot to open. */
     private fun handle(i: Intent?) {
-        // A plugin file (NAME.yk.TYPE, .zip) opened from a file manager or browser download: install it.
+        // A plugin file (NAME.ykp, an older NAME.yk.TYPE, a .zip) opened from a file manager or browser download: install it.
         val data = i?.data
         if (i?.action == Intent.ACTION_VIEW && data != null && (data.scheme == "content" || data.scheme == "file")) {
             val ctx = applicationContext

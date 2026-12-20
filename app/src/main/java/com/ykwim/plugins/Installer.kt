@@ -15,15 +15,21 @@ data class CatalogEntry(
     val types: List<String>, val runtime: String, val url: String, val catalog: String,
     /** Pre-selected in the first-run setup. */
     val recommended: Boolean = false,
+    /** Plugin ids this one takes over (see [Manifest.replaces]). */
+    val replaces: List<String> = emptyList(),
+    /** What it can do, for the plugin list. */
+    val capabilities: List<String> = emptyList(),
 )
+
+/** What a catalog entry does, in plugin-list words (old catalogs only list types). */
+val CatalogEntry.labels: List<String> get() = capabilities.mapNotNull(Cap::of).groups().ifEmpty { types }
 
 /**
  * Installs plugins from .yk packages, zips, plugin.json URLs, single .js files and repositories.
  * Nothing ships inside the app: the first-run setup installs from a repository.
  *
- * A `.yk` package is ykwim's own plugin file: `NAME_SEPARATED_BY_UNDERSCORES.yk.TYPE`
- * (e.g. `youtube_music.yk.src`, `lrclib_lyrics.yk.fnt`), a zip with plugin.json at the root,
- * where TYPE is one of the plugin's types.
+ * A `.ykp` package is ykwim's own plugin file (e.g. `youtube_music.ykp`): a zip with plugin.json
+ * at the root. Older `.yk.TYPE` names (`.yk.src`, `.yk.fnt`…) are the same thing and still install.
  */
 object Installer {
     /**
@@ -37,10 +43,10 @@ object Installer {
         "https://raw.githubusercontent.com/hsoowyk/ykwim/HEAD/index.json",
     )
     private const val MAX_BYTES = 40L shl 20
-    private val ykName = Regex("""^([A-Za-z0-9]+(?:_[A-Za-z0-9]+)*)\.yk\.(fnt|src|ani|dep|xtm|evt)$""")
+    private val ykName = Regex("""^[A-Za-z0-9]+(?:_[A-Za-z0-9]+)*\.(?:ykp|yk\.[a-z]+)$""")
 
-    /** Is this a .yk package name? Returns its type. */
-    fun ykType(name: String): String? = ykName.find(name.substringAfterLast('/').substringBefore('?'))?.groupValues?.get(2)
+    /** Is this a ykwim plugin package name (.ykp, or an old .yk.TYPE)? */
+    fun isPackage(name: String): Boolean = ykName.matches(name.substringAfterLast('/').substringBefore('?'))
 
     /** Turns what the user typed into a repository index URL (GitHub repo links work too). */
     fun repoUrl(input: String): String {
@@ -125,7 +131,7 @@ object Installer {
                 }
                 root = tmp
             }
-            val m = place(root, ykType(name))
+            val m = place(root)
             return m
         } finally {
             tmp.deleteRecursively()
@@ -163,10 +169,9 @@ object Installer {
     }
 
     /** Validate and move a plugin folder into place (replacing an older copy). */
-    private fun place(root: File, ykType: String? = null): Manifest {
+    private fun place(root: File): Manifest {
         val m = Manifest.parse(File(root, "plugin.json").readText())
         m.validate()?.let { error(it) }
-        if (ykType != null) require(ykType in m.kinds) { "the file says .yk.$ykType but the plugin's types are ${m.kinds.joinToString()}" }
         if (m.isScript) require(File(root, m.entry).isFile) { "entry file \"${m.entry}\" is missing" }
         if (m.isDex) require(File(root, m.entry.substringBefore(' ')).isFile) { "code file \"${m.entry}\" is missing" }
         val target = File(Plugins.dir, m.id)
@@ -199,6 +204,8 @@ object Installer {
                 id, e["name"].text().ifEmpty { id }, e["version"].text(), e["author"].text(), e["description"].text(),
                 e["types"].arr()?.map { it.text() }.orEmpty(), e["runtime"].text(), link, url,
                 recommended = e["recommended"].text() == "true",
+                replaces = e["replaces"].arr()?.map { it.text() }.orEmpty(),
+                capabilities = e["capabilities"].arr()?.map { it.text() }.orEmpty(),
             )
         }
         return doc["name"].text().ifEmpty { url.substringAfter("://").substringBefore('/') } to entries

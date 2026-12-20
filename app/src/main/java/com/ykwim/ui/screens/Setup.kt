@@ -1,5 +1,6 @@
 package com.ykwim.ui.screens
 
+import com.ykwim.plugins.labels
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -144,7 +145,7 @@ fun SetupScreen(onDone: () -> Unit) {
                                 Column(Modifier.weight(1f)) {
                                     Txt(e.name + (if (e.recommended) "  ★" else ""), size = 15.sp, weight = FontWeight.Normal, family = com.ykwim.ui.theme.Cal, maxLines = 1)
                                     if (e.description.isNotEmpty()) Txt(e.description, size = 12.sp, weight = FontWeight.SemiBold, color = c.muted, maxLines = 3)
-                                    Txt((e.types.joinToString(" · ") + " · v" + e.version).trim(' ', '·'), size = 11.sp, weight = FontWeight.Bold, color = c.muted, maxLines = 1)
+                                    Txt((e.labels.joinToString(" · ") + " · v" + e.version).trim(' ', '·'), size = 11.sp, weight = FontWeight.Bold, color = c.muted, maxLines = 1)
                                 }
                             }
                         }

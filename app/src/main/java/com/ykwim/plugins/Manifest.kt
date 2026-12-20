@@ -20,6 +20,7 @@ data class Manifest(
     val author: String = "",
     val description: String = "",
     val homepage: String = "",
+    /** Old (pre-capabilities) plugin types. Read so old packages parse; ykwim ignores them. */
     val types: List<String> = emptyList(),
     val runtime: String = "",
     val entry: String = "",
@@ -36,8 +37,6 @@ data class Manifest(
     val easings: Map<String, List<Float>> = emptyMap(),
     val icons: String = "",
     val iconsTint: Boolean = true,
-    val player: Boolean = false,
-    val bin: String = "",
     // ── ykwim extensions ──
     /** dex runtime: the class to load (it has a constructor taking a Map and a call(String, String) method). */
     @kotlinx.serialization.SerialName("class") val className: String = "",
@@ -51,16 +50,9 @@ data class Manifest(
     val login: LoginDef? = null,
     /** Minimum ykwim plugin API this needs. */
     val api: Int = 1,
+    /** Plugin ids this one takes over: installing it moves their settings here and removes them. */
+    val replaces: List<String> = emptyList(),
 ) {
-    /** Types with the pre-0.2 names converted (source → fnt+src, lyrics → fnt, hook → evt). */
-    val kinds: Set<String> by lazy {
-        types.flatMap {
-            when (it.lowercase()) {
-                "source" -> listOf(T_FNT, T_SRC); "lyrics" -> listOf(T_FNT); "hook" -> listOf(T_EVT)
-                else -> listOf(it.lowercase())
-            }
-        }.toSet()
-    }
 
     val isDeclarative get() = runtime == "declarative" || (runtime.isEmpty() && (source != null || lyrics != null || artwork != null))
     val isScript get() = runtime == "script"
@@ -74,8 +66,6 @@ data class Manifest(
     val unsupported: String? get() = when {
         api > API -> "Needs a newer ykwim (plugin API $api)"
         runtime == "process" && !dexEntry -> "Desktop program — Android plugins use the dex runtime (.yk packages)"
-        player -> "Player replacement is desktop only (ykwim's player is built in)"
-        isAsset && kinds.none { it == T_ANI || it == T_XTM || it == T_DEP || it == T_THM || it == T_VIS } -> "Nothing to run (no runtime)"
         !isDeclarative && !isScript && !isDex && !isAsset -> "Unknown runtime \"$runtime\""
         else -> null
     }
@@ -89,11 +79,6 @@ data class Manifest(
     }
 
     companion object {
-        const val T_FNT = "fnt"; const val T_SRC = "src"; const val T_EVT = "evt"
-        const val T_DEP = "dep"; const val T_ANI = "ani"; const val T_XTM = "xtm"
-        /** ykwim types (plugin API 3): theme, visualizer, audio effect, other devices, AI, podcasts. */
-        const val T_THM = "thm"; const val T_VIS = "vis"; const val T_DSP = "dsp"; const val T_OUT = "out"; const val T_BRN = "brn"; const val T_POD = "pod"
-
         /** The plugin API this ykwim speaks (meofishes' + the ykwim extensions). */
         const val API = 3
         val json = Json { ignoreUnknownKeys = true; isLenient = true; coerceInputValues = true }
@@ -215,32 +200,32 @@ data class DeclArtwork(
     val replace: List<String> = emptyList(),
 )
 
-/** A capability and the type that grants it. */
-enum class Cap(val key: String, val type: String, val label: String) {
-    SEARCH("search", Manifest.T_SRC, "Search"),
-    HOME("home", Manifest.T_SRC, "Home"),
-    RECOMMEND("recommend", Manifest.T_SRC, "Recommendations"),
-    PLAYLISTS("playlists", Manifest.T_SRC, "Playlists"),
-    OPEN("open", Manifest.T_SRC, "Open collections"),
-    STREAM("resolve", Manifest.T_FNT, "Streams"),
-    LYRICS("lyrics", Manifest.T_FNT, "Lyrics"),
-    ARTWORK("artwork", Manifest.T_FNT, "Covers"),
-    EVENTS("onEvent", Manifest.T_EVT, "Events"),
+/** Something a plugin can do. A plugin lists all of its own in "capabilities". */
+enum class Cap(val key: String, val label: String) {
+    SEARCH("search", "Search"),
+    HOME("home", "Home"),
+    RECOMMEND("recommend", "Recommendations"),
+    PLAYLISTS("playlists", "Playlists"),
+    OPEN("open", "Open collections"),
+    STREAM("resolve", "Streams"),
+    LYRICS("lyrics", "Lyrics"),
+    ARTWORK("artwork", "Covers"),
+    EVENTS("onEvent", "Events"),
     // ykwim extensions
-    SUGGEST("suggest", Manifest.T_SRC, "Search suggestions"),
-    ARTIST("artist", Manifest.T_SRC, "Artist pages"),
-    LINK("link", Manifest.T_SRC, "Open links"),
-    TRACK("track", Manifest.T_SRC, "Track info"),
-    ACCOUNT("account", Manifest.T_SRC, "Account"),
+    SUGGEST("suggest", "Search suggestions"),
+    ARTIST("artist", "Artist pages"),
+    LINK("link", "Open links"),
+    TRACK("track", "Track info"),
+    ACCOUNT("account", "Account"),
     // plugin API 3 (docs/PLUGIN_API_V3.md)
-    EXPLORE("explore", Manifest.T_SRC, "Explore"),
-    CONCERTS("concerts", Manifest.T_SRC, "Concerts"),
-    METADATA("metadata", Manifest.T_FNT, "Song & artist info"),
-    RECOGNIZE("recognize", Manifest.T_FNT, "Recognize music"),
-    TRANSLATE("translate", Manifest.T_FNT, "Translation"),
-    CHAT("chat", Manifest.T_BRN, "AI"),
-    PODCASTS("podcasts", Manifest.T_POD, "Podcasts"),
-    DEVICES("devices", Manifest.T_OUT, "Other devices"),
+    EXPLORE("explore", "Explore"),
+    CONCERTS("concerts", "Concerts"),
+    METADATA("metadata", "Song & artist info"),
+    RECOGNIZE("recognize", "Recognize music"),
+    TRANSLATE("translate", "Translation"),
+    CHAT("chat", "AI"),
+    PODCASTS("podcasts", "Podcasts"),
+    DEVICES("devices", "Other devices"),
     ;
     companion object {
         /** Names from the process protocol's capability list (resolve = stream, events = onEvent). */
@@ -328,3 +313,21 @@ fun toJson(v: Any?): JsonElement = when (v) {
     is Array<*> -> JsonArray(v.map { toJson(it) })
     else -> JsonPrimitive(v.toString())
 }
+
+/** The few words the plugin list shows for what a plugin does (Music, Lyrics, Plays, Scrobbles…). */
+val Cap.group: String get() = when (this) {
+    Cap.STREAM -> "Plays"
+    Cap.LYRICS, Cap.TRANSLATE -> "Lyrics"
+    Cap.EVENTS -> "Scrobbles & sync"
+    Cap.ARTWORK, Cap.METADATA -> "Covers & info"
+    Cap.LINK -> "Opens links"
+    Cap.RECOGNIZE -> "Recognizes songs"
+    Cap.CHAT -> "AI"
+    Cap.PODCASTS -> "Podcasts"
+    Cap.DEVICES -> "Other devices"
+    Cap.ACCOUNT -> "Account"
+    else -> "Music"
+}
+
+/** [Cap.group]s of these capabilities, in a steady order. */
+fun Iterable<Cap>.groups(): List<String> = sortedBy { it.ordinal }.map { it.group }.distinct()

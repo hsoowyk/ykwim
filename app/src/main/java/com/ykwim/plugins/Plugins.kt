@@ -90,7 +90,7 @@ object Plugins {
         val keep = found.associateBy { it.id }
         byId.keys.filter { it !in keep }.forEach { byId.remove(it)?.close() }
         keep.forEach { (id, p) -> if (byId[id]?.manifest != p.manifest) { byId.remove(id)?.close(); byId[id] = p } }
-        byId.values.forEach { it.allowed } // scan script exports here, off the main thread
+        byId.values.forEach { it.implemented } // scan script exports here, off the main thread
         publish()
     }
 
@@ -422,8 +422,25 @@ object Plugins {
         return runCatching {
             runInterruptible(Dispatchers.IO) {
                 how().also { m ->
-                    stateFile.update { s -> s.copy(enabled = s.enabled + (m.id to (m.unsupported == null && (s.enabled[m.id] ?: true)))) }
+                    val old = m.replaces.filter { it != m.id && File(dir, it).exists() }
+                    stateFile.update { s ->
+                        // A plugin that takes over others inherits their settings (its own win) and their on/off.
+                        val inherited = old.fold(emptyMap<String, String>()) { acc, o -> s.settings[o].orEmpty() + acc }
+                        val on = s.enabled[m.id] ?: if (old.isEmpty()) true else old.any { s.enabled[it] == true }
+                        s.copy(
+                            enabled = s.enabled - old.toSet() + (m.id to (m.unsupported == null && on)),
+                            settings = s.settings - old.toSet() + (m.id to (inherited + s.settings[m.id].orEmpty())),
+                            order = s.order.map { if (it in old) m.id else it }.distinct(),
+                        )
+                    }
+                    old.forEach { o ->
+                        unload(o)
+                        val data = File(dataDir, "$o.json"); val mine = File(dataDir, "${m.id}.json")
+                        if (data.isFile && !mine.exists()) data.renameTo(mine) else data.delete()
+                        File(dir, o).deleteRecursively()
+                    }
                     reload(); changed(m.id)
+                    if (old.isNotEmpty()) byId[m.id]?.log?.add('I', "Took over ${old.joinToString()}")
                     byId[m.id]?.log?.add('I', "Installed ${m.name} ${m.version}")
                 }
             }

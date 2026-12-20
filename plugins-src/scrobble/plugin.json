@@ -1,0 +1,23 @@
+{
+  "id": "scrobble",
+  "name": "Scrobble",
+  "version": "2.0.0",
+  "author": "ykwim",
+  "description": "Sends what you listen to to Last.fm and ListenBrainz (\"now playing\" and scrobbles). Fill in the service you use; the other stays off. Last.fm needs your own API key and secret (free at last.fm/api/account/create) and your login; ListenBrainz needs your user token from listenbrainz.org/settings.",
+  "homepage": "https://www.last.fm/api",
+  "types": ["evt"],
+  "capabilities": ["events"],
+  "runtime": "script",
+  "entry": "main.js",
+  "modules": ["http", "crypto", "storage"],
+  "hosts": ["ws.audioscrobbler.com", "api.listenbrainz.org"],
+  "events": ["track.start", "track.end"],
+  "replaces": ["lastfm", "listenbrainz"],
+  "settings": [
+    { "key": "username", "label": "Last.fm username" },
+    { "key": "password", "label": "Last.fm password", "type": "password", "description": "Used once to get a session key, which is what's kept." },
+    { "key": "apiKey", "label": "Last.fm API key" },
+    { "key": "apiSecret", "label": "Last.fm API secret", "type": "password" },
+    { "key": "token", "label": "ListenBrainz user token", "type": "password", "description": "From listenbrainz.org/settings." }
+  ]
+}

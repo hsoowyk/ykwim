@@ -62,9 +62,10 @@ class Main(map: Map<String, Any?>) {
                     ?: pipe.artist(url, a?.str("name").orEmpty())
             }
             "explore" -> p.str("id").let { id -> if (id.isEmpty()) explore.top(p.str("country")) else explore.page(id) }
-            "link" -> pipe.link(p.str("url"))
+            "link" -> p.str("url").let { if (Spotify.isLink(it)) Spotify.link(it) else pipe.link(it) }
             "track" -> obj("track" to pipe.track(videoId(p.optJSONObject("track"))))
-            "resolve" -> streams.resolve(videoId(p.optJSONObject("track")), p.optInt("attempt", 0), p.str("quality"), p.str("codec"))
+            // Tracks that aren't YouTube videos (Spotify links): null, and the app finds them on YouTube by name.
+            "resolve" -> runCatching { videoId(p.optJSONObject("track")) }.getOrNull()?.let { streams.resolve(it, p.optInt("attempt", 0), p.str("quality"), p.str("codec")) }
             "playlists" -> arr(music.playlists())
             "account" -> music.account() ?: JSONObject()
             "event" -> { event(p.str("name"), p.optJSONObject("payload")); null }
@@ -95,6 +96,7 @@ class Main(map: Map<String, Any?>) {
 
     /** Public playlists through NewPipe; Liked songs and private ones through the signed-in web API. */
     private fun open(url: String, page: String): JSONObject {
+        if (Spotify.isCollection(url)) return Spotify.open(url)
         val list = Regex("[?&]list=([A-Za-z0-9_-]+)").find(url)?.groupValues?.get(1)
         // Mixes and radios (an artist's radio, "Shuffle"): the watch queue, not a playlist page.
         if (list != null && list.startsWith("RD") && page.isEmpty()) runCatching { return music.mix(list) }.onFailure { host.log("W:mix: ${it.message}") }

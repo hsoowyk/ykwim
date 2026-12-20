@@ -48,7 +48,7 @@ object Looks {
             icons = pack?.let { runCatching { loadIcons(it) }.onFailure { e -> it.log.add('E', "Icon pack: ${e.message}") }.getOrNull() }.orEmpty()
             pack?.log?.add('I', "Icon pack: ${icons.size} icons")
         }
-        val anis = enabled.filter { Manifest.T_ANI in it.manifest.kinds && it.manifest.animations.isNotEmpty() }
+        val anis = enabled.filter { it.manifest.animations.isNotEmpty() }
         val aniKey = anis.joinToString { it.id + it.manifest.version }
         if (aniKey != appliedAni) {
             appliedAni = aniKey

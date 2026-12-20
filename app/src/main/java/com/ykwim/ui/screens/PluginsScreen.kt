@@ -60,8 +60,10 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.ykwim.plugins.Cap
+import com.ykwim.plugins.groups
 import com.ykwim.plugins.CatalogEntry
 import com.ykwim.plugins.Installer
+import com.ykwim.plugins.labels
 import com.ykwim.plugins.Manifest
 import com.ykwim.plugins.Plugin
 import com.ykwim.plugins.Plugins
@@ -252,8 +254,7 @@ private fun PluginCard(p: Plugin, on: Boolean, first: Boolean, last: Boolean, on
         Row(verticalAlignment = Alignment.CenterVertically) {
             Row(Modifier.weight(1f).horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 if (unsupported != null) Badge("Desktop only", warn = true)
-                m.kinds.forEach { Badge(it) }
-                if (m.isScript) Badge("js", soft = true)
+                p.implemented.groups().forEach { Badge(it) }
             }
             SmallIcon(YkIcons.up, enabled = !first) { Plugins.move(p.id, -1) }
             SmallIcon(YkIcons.down, enabled = !last) { Plugins.move(p.id, +1) }
@@ -358,19 +359,17 @@ private fun DetailPage(p: Plugin, bottomPad: Dp, onLog: () -> Unit, onGone: () -
             Spacer(Modifier.height(10.dp))
             Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 m.unsupported?.let { Badge(it, warn = true) }
-                m.kinds.forEach { Badge(it) }
                 Badge(m.runtime.ifBlank { "assets" }, soft = true)
             }
         }
 
         if (m.unsupported == null) {
             SettingCard("Can do") {
-                if (p.allowed.isEmpty() && p.blocked.isEmpty()) Txt("Nothing ykwim can use.", size = 13.sp, weight = FontWeight.SemiBold, color = c.muted, modifier = Modifier.padding(vertical = 6.dp))
+                if (p.implemented.isEmpty()) Txt("Nothing ykwim can use.", size = 13.sp, weight = FontWeight.SemiBold, color = c.muted, modifier = Modifier.padding(vertical = 6.dp))
                 Row(Modifier.horizontalScroll(rememberScrollState()).padding(vertical = 6.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    p.allowed.forEach { Badge(it.label) }
-                    p.blocked.forEach { Badge("${it.label} (needs ${it.type})", strike = true) }
+                    p.implemented.sortedBy { it.ordinal }.forEach { Badge(it.label) }
                 }
-                if (Cap.LYRICS in p.allowed) Txt("Pick it in Settings → Lyrics to use it as a lyrics source.", size = 12.sp, weight = FontWeight.SemiBold, color = c.muted, maxLines = 2, modifier = Modifier.padding(bottom = 4.dp))
+                if (Cap.LYRICS in p.implemented) Txt("Pick it in Settings → Lyrics to use it as a lyrics source.", size = 12.sp, weight = FontWeight.SemiBold, color = c.muted, maxLines = 2, modifier = Modifier.padding(bottom = 4.dp))
                 if (m.source?.resolver == "match" || m.source?.resolver == "ytdlp") Txt("Its tracks play through YouTube (matched by artist and title).", size = 12.sp, weight = FontWeight.SemiBold, color = c.muted, maxLines = 2, modifier = Modifier.padding(bottom = 4.dp))
             }
         }
@@ -533,7 +532,7 @@ private fun InstallPage(bottomPad: Dp, onInstalled: (String) -> Unit) {
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         SettingCard("From a link") {
-            Txt("A .yk plugin (name.yk.src…), a .zip, a plugin.json or a .js.", size = 12.sp, weight = FontWeight.SemiBold, color = c.muted, maxLines = 2, modifier = Modifier.padding(bottom = 8.dp))
+            Txt("A .ykp plugin, a .zip, a plugin.json or a .js.", size = 12.sp, weight = FontWeight.SemiBold, color = c.muted, maxLines = 2, modifier = Modifier.padding(bottom = 8.dp))
             Field(url, { url = it }, placeholder = "https://…/plugin.zip")
             Spacer(Modifier.height(10.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -541,7 +540,7 @@ private fun InstallPage(bottomPad: Dp, onInstalled: (String) -> Unit) {
                     val u = url; run { Installer.fromUrl(u) }
                 }
                 Button("From file", YkIcons.file, enabled = !busy, modifier = Modifier.weight(1f)) {
-                    picker.launch(arrayOf("*/*")) // .yk.TYPE files have no MIME type of their own
+                    picker.launch(arrayOf("*/*")) // .ykp files have no MIME type of their own
                 }
             }
             Spacer(Modifier.height(6.dp))
@@ -571,10 +570,10 @@ private fun InstallPage(bottomPad: Dp, onInstalled: (String) -> Unit) {
                         if (cs.entries.isEmpty()) Txt("No plugins in this catalog.", size = 13.sp, weight = FontWeight.SemiBold, color = c.muted, modifier = Modifier.padding(vertical = 10.dp))
                         cs.entries.forEach { e ->
                             val have = plugins.firstOrNull { it.id == e.id }
-                            val desktop = e.runtime == "process" || (e.types.isNotEmpty() && e.types.all { it == "ani" || it == "xtm" })
+                            val desktop = e.runtime == "process"
                             SettingRow(e.name, listOfNotNull(
                                 e.version.takeIf { it.isNotBlank() }?.let { "v$it" },
-                                e.types.joinToString(" ").takeIf { it.isNotBlank() },
+                                e.labels.joinToString(" · ").takeIf { it.isNotBlank() },
                                 "desktop only".takeIf { desktop },
                             ).joinToString(" · ") + (if (e.description.isNotBlank()) "\n" + e.description else "")) {
                                 val label = when {

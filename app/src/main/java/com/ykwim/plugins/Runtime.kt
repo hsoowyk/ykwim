@@ -26,12 +26,7 @@ class Plugin internal constructor(val manifest: Manifest, val dir: File) {
             else -> Declarative.caps(manifest)
         }
     }
-    /** …of which its types allow these. */
-    val allowed: Set<Cap> by lazy { implemented.filter { it.type in manifest.kinds }.toSet() }
-    /** …and these it implements but may not use. */
-    val blocked: Set<Cap> get() = implemented - allowed
-
-    fun can(c: Cap) = c in allowed
+    fun can(c: Cap) = c in implemented
 
     @Volatile internal var runtime: Runtime? = null
 

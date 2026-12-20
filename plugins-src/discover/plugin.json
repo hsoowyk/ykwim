@@ -1,0 +1,24 @@
+{
+  "id": "discover",
+  "name": "Discover",
+  "version": "2.0.0",
+  "author": "ykwim",
+  "description": "Deezer charts, search and artist radios (with real album covers), plus thousands of internet radios from radio-browser.info. Deezer songs play through YouTube Music, matched by artist and title; radios play straight from the station.",
+  "homepage": "https://www.radio-browser.info",
+  "types": ["src"],
+  "capabilities": ["search", "home", "recommend"],
+  "runtime": "script",
+  "entry": "main.js",
+  "modules": ["http"],
+  "hosts": ["api.deezer.com", "*.api.radio-browser.info", "all.api.radio-browser.info"],
+  "replaces": ["deezer", "radio-browser"],
+  "settings": [
+    { "key": "deezer", "label": "Deezer", "type": "bool", "default": true },
+    { "key": "limit", "label": "Deezer results", "type": "number", "default": "40" },
+    { "key": "chart", "label": "Chart genre id on the home page (0 = all)", "type": "number", "default": "0" },
+    { "key": "radio", "label": "Internet radios", "type": "bool", "default": true },
+    { "key": "country", "label": "Radio country code for the home page", "default": "BR" },
+    { "key": "radioLimit", "label": "Radios per search", "type": "number", "default": "30" },
+    { "key": "server", "label": "Radio Browser server", "default": "https://de1.api.radio-browser.info", "description": "Any mirror listed at all.api.radio-browser.info" }
+  ]
+}

@@ -1,7 +1,7 @@
 # ykwim plugin API 3 — the new capabilities
 
 API 1 is meofishes' plugin API plus ykwim's extensions (suggest, artist, link, track, account).
-API 2 added script logins (`login.script`, `ykwim.done(value)`). API 3 adds the types and
+API 2 added script logins (`login.script`, `ykwim.done(value)`). API 3 adds the
 capabilities below. A plugin that needs them sets `"api": 3` in plugin.json.
 
 All calls work the same in every runtime:
@@ -14,16 +14,18 @@ Results are JSON. Tracks, collections and artists are the usual shapes (see `PTr
 `PCollection`, `PArtist` in `plugins/Model.kt`). Unknown fields are ignored, so plugins may send
 more.
 
-## New types
+## One plugin, many functions
 
-| type | what it is | runtime |
-|---|---|---|
-| `thm` | theme: palette, font, shapes (asset plugin, `theme` block in plugin.json) | asset |
-| `vis` | visualizer presets (asset) or a native renderer | asset / dex |
-| `dsp` | audio effect on PCM | dex only |
-| `out` | other devices: cast, DLNA, Sonos, Kodi… | script / dex |
-| `brn` | AI ("the brain"): chat models | script / dex |
-| `pod` | podcasts and audiobooks | script / dex |
+A plugin lists everything it can do in `"capabilities"` (`search`, `lyrics`, `events`, `stream`,
+`link`…); ykwim uses exactly that list (script plugins without it are scanned for their exports).
+There are no plugin types to match any more: `"types"` is read and ignored, so keep it only if
+older ykwim versions must load the plugin. Packages are `NAME.ykp` (zips with plugin.json at the
+root); older `NAME.yk.TYPE` files still install.
+
+`"replaces": ["old-id", …]` lets a merged plugin take over old ones: installing it (or updating
+to it from a repository) moves their settings and on/off state over and removes them. Keep the old
+setting keys so nothing needs renaming. Examples in the default repository: `scrobble` (Last.fm +
+ListenBrainz), `discover` (Deezer + Radio Browser), `youtube-music` (also opens Spotify links).
 
 ## New capabilities
 

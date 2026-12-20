@@ -49,9 +49,15 @@ object Updates {
         val found = entries.mapNotNull { e ->
             val have = installed[e.id] ?: return@mapNotNull null
             if (newer(e.version, have.manifest.version)) Available(e, have.manifest.version) else null
-        }.groupBy { it.entry.id }.values.map { same -> same.reduce { a, b -> if (newer(b.entry.version, a.entry.version)) b else a } }
-        _available.value = found
-        return found
+        } + entries.mapNotNull { e ->
+            // A merged plugin that takes over installed ones counts as their update.
+            if (e.id in installed) return@mapNotNull null
+            val old = e.replaces.firstNotNullOfOrNull { installed[it] } ?: return@mapNotNull null
+            Available(e, old.manifest.version)
+        }
+        val merged = found.groupBy { it.entry.id }.values.map { same -> same.reduce { a, b -> if (newer(b.entry.version, a.entry.version)) b else a } }
+        _available.value = merged
+        return merged
     }
 
     /** Installs [list] (default: everything available). Returns the names that failed. */

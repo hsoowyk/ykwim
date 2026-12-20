@@ -48,7 +48,7 @@
                 <data android:host="youtu.be" />
                 <data android:host="metrolist.cc" />
             </intent-filter>
-            <!-- ykwim plugin packages: NAME.yk.TYPE (file managers rarely know a MIME type for them). -->
+            <!-- ykwim plugin packages: NAME.ykp or the older NAME.yk.TYPE (file managers rarely know a MIME type for them). -->
             <intent-filter>
                 <action android:name="android.intent.action.VIEW" />
                 <category android:name="android.intent.category.DEFAULT" />
@@ -60,6 +60,8 @@
                 <data android:pathPattern=".*\\.yk\\..*" />
                 <data android:pathPattern=".*\\..*\\.yk\\..*" />
                 <data android:pathPattern=".*\\..*\\..*\\.yk\\..*" />
+                <data android:pathPattern=".*\\.ykp" />
+                <data android:pathPattern=".*\\..*\\.ykp" />
             </intent-filter>
             <intent-filter>
                 <action android:name="android.intent.action.VIEW" />
